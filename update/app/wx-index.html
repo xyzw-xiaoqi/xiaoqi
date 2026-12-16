@@ -85,9 +85,14 @@ var fsm={
     return enc?new TextDecoder().decode(new Uint8Array(buf)):buf;
   },
   readFile:function(o){log('fsm.readFile '+o.filePath);
+    /* downloadFile 存 memFS 的 wxfile://tmp 文件必须先查内存，直接 fetch wxfile:// 必失败，
+       游戏会反复重下 remote/config 卡在加载配置。 */
+    if(memFS[o.filePath]!==undefined){var v=memFS[o.filePath];
+      var d=o.encoding?(typeof v==='string'?v:new TextDecoder().decode(v)):(typeof v==='string'?new TextEncoder().encode(v).buffer:v);
+      setTimeout(function(){o.success&&o.success({data:d});o.complete&&o.complete({});},0);return;}
     fetch(o.filePath).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return o.encoding?r.text():r.arrayBuffer();})
     .then(function(d){o.success&&o.success({data:d});o.complete&&o.complete({});})
-    .catch(function(e){o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
+    .catch(function(e){log('fsm.readFile fail '+o.filePath+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
   },
   writeFileSync:function(p,data){memFS[p]=data;},
   writeFile:function(o){memFS[o.filePath]=o.data;o.success&&o.success({});o.complete&&o.complete({});},
