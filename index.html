@@ -2056,7 +2056,7 @@ const FUNC_TAB_HINTS={
   "怪异塔":"先填爬塔次数（默认 100 次），点按钮就直接对上面已勾选的号逐个执行。用任务模板里的爬塔阵容；爬之前会自动补领未领的章节奖励，爬的过程中顺手领每日任务奖励。",
   "资源":"点按钮就直接对上面已勾选的号逐个执行。批量开箱/钓鱼/招募先选类型和数量（10 的倍数）；按积分开箱木质宝箱保留 200 个；兑换码已用过的会自动跳过；升星会逐个英雄尝试，碎片不够的自动跳过。",
   "功法":"点按钮就直接对上面已勾选的号逐个执行。赠送先填接收者 ID、安全密码和数量，查询确认接收者后再开始赠送；安全密码只用这一次，不保存、不进导出配置。",
-  "月度":"点按钮就直接对上面已勾选的号逐个执行。钓鱼补齐按当月进度补到 320 次的目标线，竞技场补齐补到 240 场的目标线（用任务模板里的竞技场阵容）；月赛助威只在每月第四个周日 00:00–19:55 开放，先刷新俱乐部列表选一个再助威。"
+  "月度":"点按钮就直接对上面已勾选的号逐个执行。月度任务一次做到满，不按日期比例补：普通钓鱼直接补满 320 次（先用免费次数，再用普通鱼竿），竞技场直接补满 240 场（用任务模板里的竞技场阵容）；已经满了的自动跳过，鱼竿或门票不够时会停下并在日志里报还差多少。月赛助威只在每月第四个周日 00:00–19:55 开放，先刷新俱乐部列表选一个再助威。"
 };
 /* 其他分类的按钮：点一下直接对已勾选账号执行；config 表示先打开设置面板 */
 const ACTION_TABS={
@@ -2097,8 +2097,8 @@ const ACTION_TABS={
     {key:"legacyGift",label:"批量功法残卷赠送",config:"legacyGift"}
   ],
   "月度":[
-    {key:"topUpFish",label:"一键钓鱼补齐",run:actTopUpFish},
-    {key:"topUpArena",label:"一键竞技场补齐",run:actTopUpArena},
+    {key:"topUpFish",label:"一键普通钓鱼补满320次",run:actTopUpFish},
+    {key:"topUpArena",label:"一键竞技场补满240场",run:actTopUpArena},
     {key:"warGuess",label:"月赛助威",config:"warGuess"}
   ]
 };
@@ -4009,13 +4009,6 @@ async function runBatchAction(label,fn){
     renderBatchRoles();renderRoles();updateButtons();buildFuncChips();
   }
 }
-function monthShouldBe(target){
-  const now=new Date();
-  const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const remainingDays=Math.max(0,daysInMonth-now.getDate());
-  if(remainingDays===0)return target;
-  return Math.min(target,Math.ceil(now.getDate()/daysInMonth*target));
-}
 async function claimArtifactExchange(agent,role){
   let points=Number(((role&&role.statistics)||{})["artifact:point"]||0);
   if(!points){
@@ -5155,7 +5148,7 @@ async function actLegacyGift(agent,role,recipientId,quantity,password,info){
 }
 /* ---- 月度 ---- */
 async function actTopUpFish(agent,role){
-  const target=320,shouldBe=monthShouldBe(target);
+  const target=320,shouldBe=target; /* 月度做到满：普通钓鱼直接补满 320 次，不按日期比例 */
   const readProgress=async()=>{
     const res=await agent.send("activity_get",{},10000);
     const info=res&&res.activity&&res.activity.myMonthInfo;
@@ -5163,8 +5156,8 @@ async function actTopUpFish(agent,role){
     return Number((entry&&entry.num)||0);
   };
   let progress=await readProgress();
-  log("月度钓鱼进度 "+progress+"/"+target+"，按日期应到 "+shouldBe+"。");
-  if(progress>=shouldBe)return "月度钓鱼进度 "+progress+" 已达到本月应到 "+shouldBe+"，不用补";
+  log("月度普通钓鱼进度 "+progress+"/"+target+"，本次直接补满 "+target+" 次。");
+  if(progress>=shouldBe)return "月度普通钓鱼已满 "+progress+"/"+target+"，不用补";
   const current=await readRole(agent);
   const dayStart=Math.floor(new Date().setHours(0,0,0,0)/1000);
   const freeTime=Number(((current.statisticsTime)||{})["artifact:normal:lottery:time"]||0);
@@ -5197,12 +5190,12 @@ async function actTopUpFish(agent,role){
     progress=await readProgress();
   }
   const claimed=await claimArtifactExchange(agent,null);
-  return "钓鱼补齐完成：本次钓 "+fished+" 次，月度进度 "+progress+"/"+target+
+  return "普通钓鱼补满完成：本次钓 "+fished+" 次，月度进度 "+progress+"/"+target+
     (progress<shouldBe?"（鱼竿不够，还差 "+(shouldBe-progress)+" 次）":"")+
     (claimed?"，累计奖励领 "+claimed+" 次":"");
 }
 async function actTopUpArena(agent,role){
-  const target=240,shouldBe=monthShouldBe(target);
+  const target=240,shouldBe=target; /* 月度做到满：竞技场直接补满 240 场，不按日期比例 */
   const hour=new Date().getHours();
   if(hour<6||hour>=22)return "竞技场只在 06:00–22:00 开放，现在不在时段内，跳过补齐";
   const readProgress=async()=>{
@@ -5211,16 +5204,16 @@ async function actTopUpArena(agent,role){
     return Number((info&&info.num)||0);
   };
   let progress=await readProgress();
-  log("月度竞技场进度 "+progress+"/"+target+"，按日期应到 "+shouldBe+"。");
-  if(progress>=shouldBe)return "月度竞技场进度 "+progress+" 已达到本月应到 "+shouldBe+"，不用补";
+  log("月度竞技场进度 "+progress+"/"+target+"，本次直接补满 "+target+" 场。");
+  if(progress>=shouldBe)return "月度竞技场已满 "+progress+"/"+target+"，不用补";
   let fought=0;
-  for(let round=0;round<20&&progress<shouldBe&&fought<100;round++){
+  for(let round=0;round<40&&progress<shouldBe&&fought<target;round++){
     throwIfStopped();
     const current=await readRole(agent);
     const tickets=itemQty(current,1007);
     if(tickets<=0){log("竞技场门票用完了，停下补齐。","warn");break;}
     const remaining=shouldBe-progress;
-    const plan=Math.min(Math.ceil(remaining/2),tickets,100-fought);
+    const plan=Math.min(Math.ceil(remaining/2),tickets,target-fought);
     log("竞技场补齐第 "+(round+1)+" 轮：还差 "+remaining+"，门票 "+tickets+" 张，这轮打 "+plan+" 场。");
     const done=await runArena(agent,plan);
     fought+=done;
@@ -5228,7 +5221,7 @@ async function actTopUpArena(agent,role){
     progress=await readProgress();
     log("竞技场补齐后进度 "+progress+"/"+target+"。");
   }
-  return "竞技场补齐完成：本次打 "+fought+" 场，月度进度 "+progress+"/"+target+
+  return "竞技场补满完成：本次打 "+fought+" 场，月度进度 "+progress+"/"+target+
     (progress<shouldBe?"（还差 "+(shouldBe-progress)+"，门票不够或没打过）":"");
 }
 async function actWarGuess(agent,role,legionId,coin){
