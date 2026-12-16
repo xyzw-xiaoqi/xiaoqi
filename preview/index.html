@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>咸鱼之王日常助手 · 核心版预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:#1c2733}
+header{background:#3b6fe0;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header b{font-size:17px}header .tag{background:#ffffff33;padding:2px 8px;border-radius:10px;font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{background:transparent;border:0;color:#dbe7ff;font-size:15px;padding:7px 16px;cursor:pointer;border-radius:8px 8px 0 0}
+nav button.on{background:#fff;color:#3b6fe0;font-weight:700}
+main{display:flex;gap:10px;padding:10px;align-items:stretch}
+aside{width:320px;flex:0 0 320px;background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;max-height:calc(100vh - 76px)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.btn{border:1px solid #cfd9e6;background:#f4f7fc;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+.btn.primary{background:#22a55b;color:#fff;border-color:#22a55b}.btn.danger{background:#fff1f1;color:#c0392b}
+.btn.blue{background:#3b6fe0;color:#fff;border-color:#3b6fe0}.btn:disabled{opacity:.5;cursor:default}
+#search{flex:1;padding:7px;border:1px solid #cfd9e6;border-radius:8px;min-width:120px}
+#accounts{overflow:auto;flex:1;border-top:1px solid #e6ecf4}
+.acct{display:flex;align-items:center;gap:7px;padding:8px 4px;border-bottom:1px solid #eef2f7;font-size:14px}
+.acct .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .st{font-size:12px;color:#7a8794}.acct .st.ok{color:#22a55b}.acct .st.err{color:#c0392b}
+.acct button{border:1px solid #cfd9e6;background:#fff;border-radius:6px;cursor:pointer;padding:3px 7px}
+section{flex:1;background:#fff;border-radius:12px;padding:14px;min-width:0}
+section h3{margin:4px 0 10px}
+iframe#engine{width:100%;height:calc(100vh - 130px);border:0;border-radius:8px}
+iframe#game{width:100%;height:560px;border:1px solid #dbe3ee;border-radius:8px;background:#000}
+.hidden{display:none!important}
+.note{background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6}
+.card{border:1px solid #e6ecf4;border-radius:10px;padding:12px;margin-bottom:10px}
+label.sw{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:15px}
+input[type=time]{padding:6px;border:1px solid #cfd9e6;border-radius:8px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:99}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:50}
+.modal .box{background:#fff;border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto;padding:18px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+#drop{border:2px dashed #9db8e8;border-radius:12px;padding:26px;text-align:center;color:#5a6b7d;cursor:pointer}
+#drop.over{background:#eaf1ff}
+input[type=text],input[type=tel]{width:100%;padding:10px;border:1px solid #cfd9e6;border-radius:8px;margin:6px 0;font-size:15px}
+@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:46vh}iframe#engine{height:70vh}}
+</style>
+</head>
+<body>
+<header><b>咸鱼之王日常助手</b><span class="tag">核心版预览 · 网页版</span>
+<nav>
+<button data-tab="acct" class="on">账号</button><button data-tab="game">游戏</button>
+<button data-tab="script">脚本</button><button data-tab="set">设置</button>
+</nav></header>
+<main>
+<aside>
+  <div class="row">
+    <button class="btn primary" id="btnOpen">▶ 打开</button>
+    <button class="btn danger" id="btnClose">■ 关闭</button>
+    <button class="btn" id="btnSwitch">⇄ 切号</button>
+    <button class="btn blue" id="btnHost">托管日常</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="btnAdd">＋ 添加账号</button>
+    <button class="btn" id="btnRun">一键自动日常</button>
+    <button class="btn danger hidden" id="btnStop">停止</button>
+  </div>
+  <div class="row"><label><input type="checkbox" id="all"> 全选</label>
+    <input id="search" placeholder="搜索角色名 / 区服…"></div>
+  <div id="accounts"><p style="color:#7a8794;font-size:14px">还没账号。点「添加账号」导入 bin，或在右侧原界面导入，左边会自动同步。</p></div>
+  <p style="font-size:12px;color:#7a8794;margin:8px 0 0">打开=点亮登录验证；托管/自动日常=逐个账号跑日常；账号只存这台设备浏览器，不上传。</p>
+</aside>
+
+<section id="tab-acct">
+  <div class="note" style="margin-bottom:10px">这是核心版预览：左边是新账号列表，右边保留已验证的日常引擎（批量日常/副本/月度/模板/黑市清单都在里面）。你检查功能后告诉我怎么调，再做桌面便携版。</div>
+  <iframe id="engine" src="engine.html" title="日常引擎"></iframe>
+</section>
+
+<section id="tab-game" class="hidden">
+  <h3>游戏窗口</h3>
+  <div class="note">网页预览版先尝试内嵌打开游戏官方页面。纯网页里没法把 bin 登录态注入游戏窗口，多半会停在登录页或被拦截；真正的「点账号直接进游戏多开」要在桌面版做（每个账号独立窗口+登录态隔离）。先看这里能不能加载，加载不了属预期。</div>
+  <p><button class="btn blue" id="btnGame">尝试打开游戏</button>
+     <button class="btn" id="btnGameNew">新窗口打开</button></p>
+  <iframe id="game" title="游戏窗口"></iframe>
+  <div class="card"><b>游戏优化（桌面版 v2）</b><br>窗口同步、帧率限制、引擎加速、游戏静音、内存优化、窗口排列、IP 代理——核心版先不做，确认核心功能后再加。</div>
+</section>
+
+<section id="tab-script" class="hidden">
+  <h3>脚本</h3>
+  <div class="card"><b>自动日常（已内置）</b><br>日常 10 项 + 竞技场 3 场 + 普通钓鱼 3 次 + 招募补齐 + 每日咸王考验 + 咸王梦境（开放日）+ 黑市购物清单，在「账号」页点「一键自动日常」或「托管日常」执行，日志在引擎界面里看。玄武抽奖、营地挑战、答题按你要求不做。</div>
+  <div class="card"><b>本地脚本 / 十殿管理（桌面版 v2）</b><br>加载本地 js 脚本、十殿队伍管理，核心版先留位，确认后再做。</div>
+</section>
+
+<section id="tab-set" class="hidden">
+  <h3>设置</h3>
+  <div class="card"><b>定时自动日常</b>
+    <label class="sw"><input type="checkbox" id="timerOn"> 每天定时自动跑勾选账号日常</label>
+    <label class="sw">时间 <input type="time" id="timerAt" value="00:00"></label>
+    <p style="font-size:13px;color:#7a8794">网页版限制：这个页面要一直开着才会到点执行，关掉就不跑。桌面版做托盘常驻+禁止休眠，电脑开着就能半夜自动跑。</p>
+  </div>
+  <div class="card"><b>桌面版设置（v2）</b>
+    <label class="sw"><input type="checkbox" disabled> 禁止系统休眠（桌面版）</label>
+    <label class="sw"><input type="checkbox" disabled> 开机自启（桌面版）</label>
+    <label class="sw"><input type="checkbox" disabled> 关窗最小化到托盘（桌面版）</label>
+  </div>
+  <div class="card"><b>账号导入导出</b><br>
+    <p style="font-size:14px">在「账号」页引擎界面里可导出/导入配置；账号数据只存本机浏览器。</p>
+  </div>
+</section>
+</main>
+
+<div class="modal hidden" id="addModal"><div class="box">
+  <h3 style="margin-top:0">添加账号</h3>
+  <div class="tabs">
+    <button class="btn blue" data-add="bin">bin 文件</button>
+    <button class="btn" data-add="wx">微信扫码</button>
+    <button class="btn" data-add="phone">手机号</button>
+    <button class="btn" disabled title="后续版本">QQ/抖音（后续）</button>
+  </div>
+  <div id="add-bin">
+    <div id="drop">拖拽 bin 文件到这里，或点这里选择（可多选）<br><small>识别出全部角色后，在引擎弹窗里点「添加」选号</small></div>
+    <input type="file" id="file" accept=".bin" multiple class="hidden">
+  </div>
+  <div id="add-wx" class="hidden">
+    <div class="note">微信扫码登录在纯静态网页里会被微信/游戏服务器跨域拦截（CORS），预览版先做入口和流程，真正扫码要在桌面版或加代理转发后才能通。点下面按钮会实际请求一次，失败会如实提示，不会假装成功。</div>
+    <p><button class="btn blue" id="btnWx">获取微信扫码二维码</button></p>
+    <div id="wxOut" style="font-size:14px"></div>
+  </div>
+  <div id="add-phone" class="hidden">
+    <div class="note">手机号验证码登录同样受跨域限制，预览版先做界面流程，桌面版/代理版才能真正登录。</div>
+    <input type="tel" id="phone" placeholder="手机号">
+    <div class="row"><input type="text" id="code" placeholder="验证码" style="flex:1">
+      <button class="btn" id="btnCode">发送验证码</button></div>
+    <button class="btn blue" id="btnPhoneLogin" style="width:100%">登录并添加账号</button>
+    <div id="phoneOut" style="font-size:14px;margin-top:8px"></div>
+  </div>
+  <p style="text-align:right"><button class="btn" id="addClose">关闭</button></p>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const engine=$("engine");
+let accounts=[],running=false;
+function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
+  clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",3200);}
+function xq(){try{return engine.contentWindow.__xq;}catch(_){return null;}}
+window.addEventListener("message",e=>{
+  if(!e.data||e.data.type!=="xq-state")return;
+  accounts=e.data.accounts||[];running=!!e.data.running;render();
+});
+function render(){
+  const q=$("search").value.trim();
+  const list=accounts.filter(a=>!q||a.name.includes(q)||String(a.serverId||"").includes(q));
+  $("accounts").innerHTML=list.length?list.map((a,i)=>
+    `<div class="acct"><input type="checkbox" data-k="${a.key}" ${a.checked?"checked":""}>
+     <span>${i+1}</span><span class="nm" title="${a.name}">${a.name}${a.serverId?"-"+a.serverId+"服":""}</span>
+     <span class="st ${a.lit?"ok":""}">${a.lit?"已点亮":(a.status||"未连接")}${a.sync?" · "+a.sync:""}</span>
+     <button data-open="${a.key}" title="打开/点亮">▶</button>
+     <button data-del="${a.key}" title="删除">🗑</button></div>`).join("")
+    :'<p style="color:#7a8794;font-size:14px">没有匹配的账号。点「添加账号」导入 bin。</p>';
+  $("accounts").querySelectorAll("input[type=checkbox]").forEach(c=>
+    c.onchange=()=>{const api=xq();if(api)api.checkOnly(c.dataset.k,c.checked);});
+  $("accounts").querySelectorAll("[data-open]").forEach(b=>
+    b.onclick=()=>{const api=xq();if(api)api.toggle(b.dataset.open,true);toast("正在点亮登录…");});
+  $("accounts").querySelectorAll("[data-del]").forEach(b=>
+    b.onclick=()=>{if(confirm("删除这个账号？本机保存的也会一起删。")){const api=xq();if(api)api.remove(b.dataset.del);}});
+  $("btnStop").classList.toggle("hidden",!running);
+  $("all").checked=accounts.length>0&&accounts.every(a=>a.checked);
+}
+$("search").oninput=render;
+$("all").onchange=e=>{const api=xq();if(!api)return;
+  accounts.forEach(a=>api.checkOnly(a.key,e.target.checked));};
+$("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+  if(!accounts.some(a=>a.checked))return toast("先勾选账号");
+  api.lightChecked();toast("逐个点亮勾选账号中…");};
+$("btnClose").onclick=()=>{const api=xq();if(!api)return;
+  accounts.filter(a=>a.checked).forEach(a=>api.toggle(a.key,false));toast("已关闭勾选账号");};
+$("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
+  const cur=accounts.findIndex(a=>a.lit);
+  const next=accounts[(cur+1)%Math.max(accounts.length,1)];
+  if(!next)return toast("还没有账号");
+  accounts.forEach(a=>api.checkOnly(a.key,a.key===next.key));
+  api.toggle(next.key,true);toast("切到「"+next.name+"」");};
+async function runDaily(){
+  const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+  if(!accounts.some(a=>a.checked))return toast("先勾选要跑日常的账号");
+  toast("开始自动日常，日志看右侧引擎界面");
+  try{await api.runChecked();toast("自动日常跑完了");}
+  catch(e){toast(e.message||"执行失败，看引擎日志");}
+}
+$("btnRun").onclick=runDaily;$("btnHost").onclick=runDaily;
+$("btnStop").onclick=()=>{const api=xq();if(api)api.stop();toast("正在停止…");};
+/* 页签 */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["acct","game","script","set"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+});
+/* 添加账号 */
+$("btnAdd").onclick=()=>$("addModal").classList.remove("hidden");
+$("addClose").onclick=()=>$("addModal").classList.add("hidden");
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("[data-add]").forEach(x=>x.classList.toggle("blue",x===b));
+  ["bin","wx","phone"].forEach(t=>$("add-"+t).classList.toggle("hidden",t!==b.dataset.add));
+});
+const drop=$("drop"),file=$("file");
+drop.onclick=()=>file.click();
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>importFiles(e.dataTransfer.files));
+file.onchange=()=>{importFiles(file.files);file.value="";};
+function importFiles(files){
+  const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+  if(!files||!files.length)return;
+  $("addModal").classList.add("hidden");
+  document.querySelector('[data-tab="acct"]').click();
+  api.importFiles(Array.from(files));
+  toast("正在识别 bin 里的全部号，识别完在弹窗里点添加");
+}
+/* 微信扫码/手机：实际请求，跨域失败如实提示 */
+$("btnWx").onclick=async()=>{
+  $("wxOut").textContent="正在请求微信扫码二维码…";
+  try{
+    const r=await fetch("https://open.weixin.qq.com/connect/app/qrconnect",{mode:"cors"});
+    $("wxOut").textContent="请求返回 "+r.status+"，但纯网页拿不到可用的扫码登录态，需要桌面版/代理转发。";
+  }catch(e){
+    $("wxOut").innerHTML="❌ 被跨域拦截了（预期内）：纯静态网页直连微信/游戏登录接口会被浏览器拦下。桌面版在本地转发就能通，预览版先保留入口。";
+  }
+};
+$("btnCode").onclick=async()=>{
+  if(!/^1\d{10}$/.test($("phone").value.trim()))return toast("先填对手机号");
+  $("phoneOut").textContent="正在请求发送验证码…";
+  try{
+    await fetch("https://comb-platform.hortorgames.com/comb-login-server/api/v1/send-code",{method:"POST",mode:"cors"});
+    $("phoneOut").textContent="请求已发出，但纯网页无法完成登录校验，需要桌面版/代理转发。";
+  }catch(e){
+    $("phoneOut").innerHTML="❌ 被跨域拦截了（预期内）：需要桌面版/代理转发才能发验证码登录。";
+  }
+};
+$("btnPhoneLogin").onclick=()=>toast("预览版手机登录还通不过跨域，桌面版做");
+/* 游戏窗口尝试 */
+const GAME_URL="https://xxz-xyzw.hortorgames.com/";
+$("btnGame").onclick=()=>{$("game").src=GAME_URL;toast("尝试加载游戏页面，停在登录页/空白属预期");};
+$("btnGameNew").onclick=()=>window.open(GAME_URL,"_blank");
+/* 定时（页面开着才有效） */
+const timerCfg=JSON.parse(localStorage.getItem("xq-preview-timer")||'{"on":false,"at":"00:00"}');
+$("timerOn").checked=!!timerCfg.on;$("timerAt").value=timerCfg.at||"00:00";
+function saveTimer(){localStorage.setItem("xq-preview-timer",
+  JSON.stringify({on:$("timerOn").checked,at:$("timerAt").value||"00:00"}));}
+$("timerOn").onchange=saveTimer;$("timerAt").onchange=saveTimer;
+let lastTimerDay="";
+setInterval(()=>{
+  if(!$("timerOn").checked||running)return;
+  const now=new Date();
+  const hm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  const day=now.toDateString();
+  if(hm===($("timerAt").value||"00:00")&&lastTimerDay!==day){
+    lastTimerDay=day;toast("定时到点，开始自动日常");runDaily();
+  }
+},20000);
+</script>
+</body>
+</html>
