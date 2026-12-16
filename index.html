@@ -607,10 +607,7 @@
         <span class="picked">已选 <b id="pickedCount">0</b> 个</span>
         <button id="roleAll" type="button">全部点亮</button>
         <button id="roleNone" type="button">全部断开</button>
-        <button id="lightBtn" type="button" class="amber" disabled>🎮 批量进入游戏（0）</button>
-        <button id="openGameBtn" type="button" class="blue" disabled>🎮 打开游戏</button>
         <button id="batchFuncBtn" type="button" class="green">☰ 批量功能</button>
-        <button id="mainlineBtn" type="button" class="orange">🚀 主线推关</button>
         <button id="addTokenBtn" type="button" class="green">＋ 添加Token</button>
         <button id="bgBtn" type="button" aria-expanded="false">🎨 换背景</button>
         <button id="batchOpsBtn" type="button" aria-expanded="false">☰ 批量操作</button>
@@ -2889,9 +2886,9 @@ function updateButtons(){
   $("accountCount").textContent="（"+entries.length+"个）";
   $("mainListCount").textContent="已添加 "+entries.length+" 个";
   $("pickedCount").textContent=String(picked);
-  $("lightBtn").textContent="🎮 批量进入游戏（"+picked+"）";
-  $("lightBtn").disabled=state.running||picked===0;
-  $("openGameBtn").disabled=state.running||picked===0;
+  ($("lightBtn")||{}).textContent="🎮 批量进入游戏（"+picked+"）";
+  ($("lightBtn")||{}).disabled=state.running||picked===0;
+  ($("openGameBtn")||{}).disabled=state.running||picked===0;
   $("batchFuncBtn").disabled=state.running;
   $("deleteChecked").disabled=state.running||picked===0;
   $("runBtn").textContent="开始执行";
@@ -5821,8 +5818,8 @@ function init(){
     renderRoles();updateBinStatus();updateButtons();
     closeAddModal(true);
   });
-  $("lightBtn").addEventListener("click",()=>lightSelected());
-  $("openGameBtn").addEventListener("click",()=>{
+  ($("lightBtn")||{addEventListener(){}}).addEventListener("click",()=>lightSelected());
+  ($("openGameBtn")||{addEventListener(){}}).addEventListener("click",()=>{
     const first=selectedRoles()[0];
     if(first)lightSelected([first]);
   });
@@ -5839,7 +5836,7 @@ function init(){
       showBatch();
     }
   });
-  $("mainlineBtn").addEventListener("click",()=>notice("主线推关还没接入，先用批量功能跑日常。"));
+  ($("mainlineBtn")||{addEventListener(){}}).addEventListener("click",()=>notice("主线推关还没接入，先用批量功能跑日常。"));
   $("schedBtn").addEventListener("click",()=>notice("定时自动跑还没接入，现在点「开始执行」手动跑。"));
   $("blackMarketBtn").addEventListener("click",openBlackMarketModal);
   $("templateBtn").addEventListener("click",openTemplateModal);
