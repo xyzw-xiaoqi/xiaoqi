@@ -3070,29 +3070,26 @@ async function runDream(agent,role){
   log("咸王梦境"+respSummary(body),"ok");
   return "咸王梦境已进入打完";
 }
-/* 黑市按采购清单买：先把清单同步进游戏（store_setpurchase），再一键采购（store_purchase）。
-   商品折扣不高于清单条件时才买，次数按预计采购总次数，金砖不够游戏会自己停。 */
-async function syncBlackMarketList(agent){
-  const cfg=normalizeBlackMarket(state.blackMarket);
-  if(!cfg.list.length)throw new Error("黑市采购清单是空的，先点「黑市采购清单配置」添加商品");
-  const current=await agent.send("store_getpurchase",{},10000);
-  const currentList=normalizeBlackMarket({purchaseCnt:current&&current.purchaseCnt,
-    list:(current&&current.purchaseItemList)||[]});
-  const same=JSON.stringify(currentList.list)===JSON.stringify(cfg.list)&&
-    Number(current&&current.purchaseCnt||0)===cfg.purchaseCnt;
-  if(same){
-    log("黑市采购清单已是目标配置："+blackMarketSummary(cfg)+"。");
-    return cfg;
+/* 黑市按游戏内采购清单一键采购：清单由号主自己上线在游戏里设置，这里不改清单，只点采购。 */
+async function runBlackMarket(agent){
+  let cfg=null;
+  try{
+    const current=await agent.send("store_getpurchase",{},10000);
+    const rawList=(current&&current.purchaseItemList)||[];
+    cfg=normalizeBlackMarket({purchaseCnt:current&&current.purchaseCnt,list:rawList});
+    if(rawList.length&&!cfg.list.length)cfg={purchaseCnt:cfg.purchaseCnt,list:rawList.map(x=>({itemId:Number(x.itemId)||0,discount:Number(x.discount)||10}))};
+  }catch(e){/*读不到清单也直接采购，游戏按自己清单执行*/}
+  if(cfg&&!cfg.list.length)return "黑市游戏内采购清单是空的，跳过（号主上线在游戏黑市里设置好要买什么）";
+  log("按游戏内采购清单一键采购中"+(cfg?"（"+blackMarketSummary(cfg)+"）":"")+"…");
+  try{
+    const res=await agent.send("store_purchase",{},15000);
+    log("黑市采购"+respSummary(res),"ok");
+  }catch(e){
+    if(/金砖|金币|不足/.test(e.message))return "黑市采购：金砖不够，游戏已停止采购";
+    if(/已采购|已购买|次数|上限|清单|为空|没有/.test(e.message))return "黑市今天已按游戏内清单采购过或清单为空，跳过";
+    throw e;
   }
-  log("正在把黑市采购清单同步进游戏："+blackMarketSummary(cfg)+"…");
-  await agent.send("store_setpurchase",{purchaseCnt:cfg.purchaseCnt,purchaseItemList:cfg.list},10000);
-  const verified=await agent.send("store_getpurchase",{},10000);
-  const verifiedList=normalizeBlackMarket({purchaseCnt:verified&&verified.purchaseCnt,
-    list:(verified&&verified.purchaseItemList)||[]});
-  if(JSON.stringify(verifiedList.list)!==JSON.stringify(cfg.list))
-    throw new Error("黑市采购清单同步后校验对不上，没敢采购，进游戏看一下清单");
-  log("黑市采购清单已同步（"+cfg.list.length+" 项，预计采购 "+cfg.purchaseCnt+" 次）。","ok");
-  return cfg;
+  return "黑市已按游戏内采购清单购买"+(cfg?"（"+blackMarketSummary(cfg)+"）":"");
 }
 async function runBlackMarket(agent){
   const cfg=await syncBlackMarketList(agent);
@@ -5377,7 +5374,7 @@ function closeBlackMarketModal(){$("blackMarketOverlay").classList.add("hidden")
 function renderBlackMarketForm(){
   const form=$("blackMarketForm");form.innerHTML="";
   const note=document.createElement("p");note.className="template-note";note.style.marginTop="0";
-  note.textContent="当商品折扣不高于采购条件时，才采购该商品。执行日常黑市采购时会先把这份清单同步进游戏，再按清单一键采购（金砖不够游戏自动停下一轮），不再固定买铂金宝箱。";
+  note.textContent="当商品折扣不高于采购条件时，才采购该商品。黑市购买需号主自己上线提前调好（按游戏里采购清单一键采购），这里的配置不再写入游戏。";
   form.appendChild(note);
   const head=document.createElement("div");head.className="bm-row";
   const h1=document.createElement("span");h1.textContent="采购商品";h1.style.flex="1";
@@ -5455,7 +5452,7 @@ function saveBlackMarketFromForm(syncNow){
   if(syncNow){
     runBatchAction("同步黑市采购清单",async(agent)=>{
       await syncBlackMarketList(agent);
-      return "采购清单已同步进游戏（"+blackMarketSummary(cfg)+"）";
+      return "黑市按游戏内采购清单购买（号主上线提前调好）";
     });
   }
 }

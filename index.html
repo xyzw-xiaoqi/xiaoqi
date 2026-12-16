@@ -1491,10 +1491,6 @@ const state={
   dreamList:["1-5","1-6","2-6","2-7","3-5","3-6","3-7"],
   legacy:{recipientId:"",quantity:10,recipientInfo:null},
   warGuess:{coin:20,legionId:null,list:[],loading:false},
-  blackMarket:{purchaseCnt:2,list:[
-    {itemId:2002,discount:10},{itemId:2003,discount:10},
-    {itemId:2004,discount:10},{itemId:1012,discount:7}
-  ]}
 };
 const BLACK_MARKET_ITEMS=[
   {itemId:1001,label:"招募令",def:10},{itemId:1011,label:"普通鱼竿",def:10},
@@ -1526,7 +1522,7 @@ function normalizeBlackMarket(raw){
   return out;
 }
 function blackMarketSummary(cfg){
-  cfg=cfg||state.blackMarket;
+  cfg=cfg||{purchaseCnt:0,list:[]};
   if(!cfg.list.length)return "清单是空的";
   return cfg.list.map(x=>blackMarketItemName(x.itemId)+"（"+x.discount+"折内买）").join("、")+
     "，预计采购 "+cfg.purchaseCnt+" 次";
@@ -5334,7 +5330,6 @@ function exportConfig(){
     funcs:Array.from(state.funcs),options,arenaCount:3,
     settings:state.settings,templateName:state.templateName,
     templates:state.templates.map(t=>({name:t.name,settings:t.settings})),
-    blackMarket:state.blackMarket,
     helper:state.helper,weirdCount:state.weirdCount,footballPick:state.footballPick,
     dreamList:state.dreamList,redeemCodes:state.redeemCodes,redeemPlatform:state.redeemPlatform,
     legacy:{recipientId:state.legacy.recipientId,quantity:state.legacy.quantity},
@@ -5361,7 +5356,7 @@ async function importConfig(file){
         .filter(t=>t&&typeof t.name==="string"&&t.name.trim())
         .map(t=>({id:++state.templateSeq,name:t.name.trim(),settings:normalizeSettings(t.settings)}));
     }
-    if(parsed.blackMarket)state.blackMarket=normalizeBlackMarket(parsed.blackMarket);
+    /* 旧黑市配置已删除：导入旧配置也不恢复，黑市只按游戏内清单采购 */
     if(parsed.helper&&typeof parsed.helper==="object"){
       state.helper={
         boxType:[2001,2002,2003,2004].includes(Number(parsed.helper.boxType))?Number(parsed.helper.boxType):2001,
@@ -5651,6 +5646,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217e";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261217f";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
