@@ -104,6 +104,7 @@ var fsm={
 };
 
 /* ---- wx API ---- */
+var NativeImage=window.Image; // 游戏会替换 window.Image，createImage 用原生避免递归栈溢出
 var canvas=document.getElementById('GameCanvas');
 var firstCanvas=true;
 function touchList(e){
@@ -130,7 +131,7 @@ var loggedUnknown={};
 var wxTarget={
   env:{USER_DATA_PATH:'wxfile://usr'},
   createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
-  createImage:function(){return new Image();},
+  createImage:function(){return new NativeImage();},
   getSystemInfoSync:function(){return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:window.devicePixelRatio||1,
     screenWidth:window.innerWidth,screenHeight:window.innerHeight,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
