@@ -98,7 +98,7 @@
       var cc = window.cc;
       if (!cc || !cc.assetManager || !cc.assetManager.downloader) return false;
       var dl = cc.assetManager.downloader;
-      dl.maxConcurrency = 4; dl.maxRequestsPerFrame = 4;
+      dl.maxConcurrency = 12; dl.maxRequestsPerFrame = 12;
       if (xqBundleVers) {
         dl.bundleVers = dl.bundleVers || {};
         Object.keys(xqBundleVers).forEach(function (k) { dl.bundleVers[k] = xqBundleVers[k]; });

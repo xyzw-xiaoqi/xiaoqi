@@ -427,7 +427,7 @@ var wxTarget={
       return dummy;}
     ws.binaryType='arraybuffer';
     var n=window.__xqWsCount;
-    ws.addEventListener('open',function(){if(n<=3)log('ws open #'+n);});
+    ws.addEventListener('open',function(){if(n<=3)log('ws open #'+n+' ms='+(Date.now()-(window.__xqT0||Date.now())));});
     ws.addEventListener('message',function(e){if(n<=3)log('ws msg #'+n+' len='+(e.data&&e.data.byteLength!==undefined?e.data.byteLength:String(e.data||'').length));});
     ws.addEventListener('close',function(e){if(n<=3)log('ws close #'+n+' code='+e.code+' reason='+e.reason);});
     ws.addEventListener('error',function(){if(n<=3)log('ws error #'+n);});
@@ -548,12 +548,13 @@ try{
 /* 诊断：RAF 帧循环是否在跑（不再覆盖 window.WebSocket，避免与游戏适配层互相递归） */
 try{var __frames=0;var __raf=function(){__frames++;requestAnimationFrame(__raf);};requestAnimationFrame(__raf);
 setInterval(function(){log('raf frames/5s='+__frames);__frames=0;},5000);}catch(e){}
+window.__xqT0=Date.now();
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
 <script>
-(function waitSize(n){if(window.innerWidth>0&&window.innerHeight>0||n>50){console.log('[xq] wxshim start game.js size='+window.innerWidth+'x'+window.innerHeight);window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');}).catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});}else setTimeout(function(){waitSize(n+1);},100);})(0);
-if(false)window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');})
+(function waitSize(n){if(window.innerWidth>0&&window.innerHeight>0||n>50){console.log('[xq] wxshim start game.js size='+window.innerWidth+'x'+window.innerHeight);window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded ms='+(Date.now()-(window.__xqT0||Date.now())));}).catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});}else setTimeout(function(){waitSize(n+1);},100);})(0);
+if(false)window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded ms='+(Date.now()-(window.__xqT0||Date.now())));})
 .catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});
 </script>
 </body></html>
