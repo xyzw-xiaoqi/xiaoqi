@@ -1534,6 +1534,28 @@ function allEntries(){
 function selectedRoles(){return allEntries().filter(e=>e.checked);}
 function litRoles(){return allEntries().filter(e=>e.lit);}
 function batchSelected(){return litRoles().filter(e=>e.batchChecked);}
+/* 点日常/开始执行时自动选号：已勾选优先；没勾选就自动勾已点亮的；
+   一个都没点亮（比如刚刷新重开，点亮状态不恢复）就直接用已勾选/全部账号，
+   执行时逐个自动登录，不用先回账号列表点亮。 */
+function pickedForRun(){
+  const picked=batchSelected();
+  if(picked.length)return picked;
+  const lit=litRoles();
+  if(lit.length){
+    for(const e of lit)e.batchChecked=true;
+    log("批量列表还没勾选，自动勾选已点亮的 "+lit.length+" 个号执行。","warn");
+    renderBatchRoles();
+    return lit;
+  }
+  const checked=selectedRoles();
+  const cand=checked.length?checked:allEntries();
+  if(cand.length){
+    for(const e of cand){e.checked=true;e.batchChecked=true;}
+    log("账号还没点亮/勾选，自动用"+(checked.length?"已勾选的":"全部")+" "+cand.length+" 个号逐个登录执行，不用先点亮。","warn");
+    renderBatchRoles();renderRoles();
+  }
+  return cand;
+}
 function funcOn(key){return state.funcs.has(key);}
 
 function roleIdentity(entry){
@@ -2102,7 +2124,7 @@ function setBgPhotoFromFile(file){
 }
 
 const FUNC_TAB_HINTS={
-  "日常":"点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
+  "日常":"点哪个标签就直接做哪一项，点「开始执行」跑全部日常；没勾选账号会自动用全部账号逐个登录执行，不用先点亮。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
   "副本":"点按钮就直接对上面已勾选的号逐个执行。爬塔用任务模板里的爬塔阵容；梦境周日/周一/周三/周四开放；购买梦境商品先勾选要买的清单（默认金币商品）；竞猜先选主胜/平局/客胜再点；逐鹿盐山自动选助威最高的队伍，只在淘汰赛竞猜开放时能押。",
   "宝库":"点按钮就直接对上面已勾选的号逐个执行。按当前宝库层数打：前 3 层打 BOSS 并开箱，4、5 层只打 BOSS；不在对应层数会自动跳过。",
   "怪异塔":"先填爬塔次数（默认 100 次），点按钮就直接对上面已勾选的号逐个执行。用任务模板里的爬塔阵容；爬之前会自动补领未领的章节奖励，爬的过程中顺手领每日任务奖励。",
@@ -2491,10 +2513,10 @@ function renderGear(){
 function renderBatchRoles(){
   const list=$("batchRoleList");
   list.innerHTML="";state.batchEls.clear();
-  const lit=litRoles();
+  const lit=allEntries();
   if(!lit.length){
     const li=document.createElement("li");li.className="dim";li.style.padding="14px 0";
-    li.textContent="还没有点亮的账号。回账号列表点一下账号，自动点亮接入后再进来。";
+    li.textContent="还没有账号。回账号列表点「＋ 添加Token」导入 bin 添加账号。";
     list.appendChild(li);
   }
   for(const entry of lit){
@@ -2512,7 +2534,7 @@ function renderBatchRoles(){
     if(entry.serverId!=null)bmeta.appendChild(serverTag(entry));
     const st=document.createElement("span");
     st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
-    st.textContent=(entry.runText||"已点亮")+(entrySyncToday(entry)?(" · "+entrySyncShort(entry)):"");
+    st.textContent=(entry.runText&&entry.runText!=="已断开"?entry.runText:(entry.lit?"已点亮":"未点亮，执行时自动登录"))+(entrySyncToday(entry)?(" · "+entrySyncShort(entry)):"");
     bmeta.appendChild(st);
     bmain.appendChild(bname);bmain.appendChild(bmeta);
     label.appendChild(input);label.appendChild(bmain);
@@ -2873,13 +2895,13 @@ function updateButtons(){
   $("batchFuncBtn").disabled=state.running;
   $("deleteChecked").disabled=state.running||picked===0;
   $("runBtn").textContent="开始执行";
-  $("runBtn").disabled=state.running||batchPicked===0;
-  $("batchCount").textContent="已点亮 "+lit+" 个，已勾选 "+batchPicked+" 个";
+  $("runBtn").disabled=state.running||entries.length===0;
+  $("batchCount").textContent="账号 "+entries.length+" 个，已点亮 "+lit+" 个，已勾选 "+batchPicked+" 个（没勾选点执行会自动用全部）";
   const batchAll=$("batchAll");
-  batchAll.checked=lit>0&&batchPicked===lit;
-  batchAll.indeterminate=batchPicked>0&&batchPicked<lit;
-  batchAll.disabled=state.running||lit===0;
-  $("connectBtn").disabled=state.running||batchPicked===0;
+  batchAll.checked=entries.length>0&&batchPicked===entries.length;
+  batchAll.indeterminate=batchPicked>0&&batchPicked<entries.length;
+  batchAll.disabled=state.running||entries.length===0;
+  $("connectBtn").disabled=state.running||entries.length===0;
   $("stopBtn").disabled=!state.running;
   $("backBtn").disabled=state.running;
   $("disconnectBtn").disabled=!state.agent||state.running;
@@ -3773,12 +3795,13 @@ async function lightSelected(pickedOverride){
 }
 async function runDaily(pickedOverride){
   if(state.running)return;
-  const picked=pickedOverride&&pickedOverride.length?pickedOverride:batchSelected();
+  const picked=pickedOverride&&pickedOverride.length?pickedOverride:pickedForRun();
   if(!picked.length){
-    notice("先在上面账号列表勾选已点亮的号，再点功能。没点亮的号先回账号列表点一下点亮。");
-    log("批量账号列表里还没勾选账号。勾选已点亮的号再点。","warn");
+    notice("还没有账号。先回账号列表点「＋ 添加Token」导入 bin 添加账号，再回来点日常。");
+    log("还没有账号，没法执行日常。先导入 bin 添加账号。","warn");
     return;
   }
+  const logBox=$("log");if(logBox)logBox.scrollIntoView({behavior:"smooth",block:"nearest"});
   const funcNames=BATCH_FUNCS.filter(f=>funcOn(f.key)).map(f=>f.label);
   log("开始执行："+picked.length+" 个账号，功能："+(funcNames.join("、")||"（只跑日常基础项）"));
   state.running=true;state.stop=false;updateButtons();renderBatchRoles();buildFuncChips();
@@ -3796,6 +3819,7 @@ async function runDaily(pickedOverride){
         const dailyPoint=await runDailyOnce(entry);
         entry.lastUsed=Date.now();entry.lastRunAt=Date.now();
         entry.lastDailyPoint=dailyPoint;entry.lastStatus="完成";
+        entry.lit=true;entry.batchChecked=true;
         doneCount++;
         setRoleStatus(entry,dailyPoint!=null?("完成 · 日活跃 "+dailyPoint):"完成","ok");
       }catch(e){
@@ -4013,12 +4037,13 @@ async function withFormation(agent,teamId,label,fn){
 /* 其他分类按钮：对已勾选账号逐个登录执行单个功能 */
 async function runBatchAction(label,fn){
   if(state.running)return;
-  const picked=batchSelected();
+  const picked=pickedForRun();
   if(!picked.length){
-    notice("先在上面勾选已点亮的号，再点「"+label+"」。没点亮的号先回账号列表点一下点亮。");
-    log("「"+label+"」还没勾选账号，勾选已点亮的号再点。","warn");
+    notice("还没有账号。先回账号列表点「＋ 添加Token」导入 bin 添加账号，再回来点「"+label+"」。");
+    log("「"+label+"」还没有账号，先导入 bin 添加账号。","warn");
     return;
   }
+  const logBox2=$("log");if(logBox2)logBox2.scrollIntoView({behavior:"smooth",block:"nearest"});
   state.running=true;state.stop=false;
   updateButtons();buildFuncChips();renderBatchRoles();
   let doneCount=0;const failedNames=[];
@@ -4033,7 +4058,7 @@ async function runBatchAction(label,fn){
       try{
         const agent=await connectRole(entry);
         const result=await fn(agent,state.role,entry);
-        entry.lastUsed=Date.now();
+        entry.lastUsed=Date.now();entry.lit=true;entry.batchChecked=true;
         doneCount++;
         setRoleStatus(entry,"已点亮","ok");
         log("✔「"+entry.name+"」"+label+"："+(result||"完成"),"ok");
@@ -4439,8 +4464,8 @@ function parseRedeemCodes(raw){
 }
 async function queryLegacyRecipient(recipientId){
   if(state.running)return;
-  const entry=batchSelected()[0];
-  if(!entry){notice("先勾选一个已点亮的号，用它查询接收者。");return;}
+  const entry=pickedForRun()[0];
+  if(!entry){notice("还没有账号，先导入 bin 添加账号。");return;}
   state.running=true;state.stop=false;updateButtons();buildFuncChips();
   try{
     log("正在用「"+entry.name+"」查询接收者 ID "+recipientId+"…");
@@ -4482,8 +4507,8 @@ function warGuessOpenInfo(now){
 }
 async function fetchWarGuessRank(){
   if(state.running||state.warGuess.loading)return;
-  const entry=batchSelected()[0];
-  if(!entry){notice("先勾选一个已点亮的号，用它获取月赛助威数据。");return;}
+  const entry=pickedForRun()[0];
+  if(!entry){notice("还没有账号，先导入 bin 添加账号。");return;}
   state.warGuess.loading=true;
   state.running=true;state.stop=false;updateButtons();
   try{
@@ -5863,13 +5888,13 @@ function init(){
     renderRoles();updateButtons();
   });
   $("batchAll").addEventListener("change",e=>{
-    for(const entry of litRoles())entry.batchChecked=e.target.checked;
+    for(const entry of allEntries()){entry.batchChecked=e.target.checked;entry.checked=e.target.checked;}
     renderBatchRoles();updateButtons();
   });
   $("connectBtn").addEventListener("click",async()=>{
     if(state.running)return;
-    const entry=batchSelected()[0]||null;
-    if(!entry){log("先在批量账号列表里勾选一个号，再点「重新同步日常状态」。","warn");return;}
+    const entry=pickedForRun()[0]||null;
+    if(!entry){log("还没有账号，先导入 bin 添加账号。","warn");return;}
     state.running=true;updateButtons();
     try{
       await connectRole(entry); /* 连接后 readRole 自动同步日常状态 */
