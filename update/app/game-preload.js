@@ -194,10 +194,17 @@
     } catch (_) { return ''; }
   }
   function proxy(u){ return (typeof u==='string' && /^https?:/.test(u) && location.protocol==='http:') ? '/__proxy?u='+encodeURIComponent(u) : u; }
+  // wx.request 先把地址改成 /__proxy?u=<编码> 再 fetch，明文匹配会失效，先解码
+  function realUrl(u){
+    try{
+      if(typeof u==='string'&&u.indexOf('/__proxy?u=')>=0)return decodeURIComponent(u.split('/__proxy?u=')[1].split('&')[0]);
+    }catch(_){}
+    return u;
+  }
   var origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function (input, init) {
-      var url = typeof input === 'string' ? input : (input && input.url);
+      var url = realUrl(typeof input === 'string' ? input : (input && input.url));
       try {
         if (isLoginUrl(url)) {
           var buf = binBytes();
@@ -234,7 +241,7 @@
   var origOpen = XMLHttpRequest.prototype.open;
   var origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
-    this.__xqUrl = url; this.__xqMethod = method;
+    this.__xqUrl = realUrl(url); this.__xqMethod = method;
     return origOpen.call(this, method, proxy(url), arguments[2], arguments[3], arguments[4]);
   };
   XMLHttpRequest.prototype.send = function (body) {

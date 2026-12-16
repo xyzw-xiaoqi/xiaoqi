@@ -175,7 +175,21 @@ var wxTarget={
   setStorage:function(o){wxTarget.setStorageSync(o.key,o.data);o.success&&o.success({});o.complete&&o.complete({});},
   removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
-  request:function(o){ if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
+  request:function(o){
+    // wx.login 是假 code，comb 登录真接口必被拒循环；bin 的 info 就是 combUser，直接放行
+    if(o.url&&o.url.indexOf('comb-login-server/api/v1/login')>=0){
+      try{
+        var li=JSON.parse(localStorage.getItem('xq_login_info')||'null');
+        if(li&&li.info){
+          log('comb-login bypass (wx.request) combUser len='+String(li.info).length);
+          var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:li.info,isNewUser:false}};
+          setTimeout(function(){o.success&&o.success({data:resp,statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);
+          return{abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
+        }
+        log('comb-login bypass miss: no xq_login_info');
+      }catch(e){log('comb-login bypass err '+e);}
+    }
+    if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
