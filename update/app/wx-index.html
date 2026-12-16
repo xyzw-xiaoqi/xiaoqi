@@ -128,6 +128,45 @@ function stubObj(){return{show:function(){},hide:function(){},destroy:function()
   play:function(){},pause:function(){},stop:function(){},seek:function(){},
   onPlay:function(){},onPause:function(){},onStop:function(){},onEnded:function(){},onError:function(){},onCanplay:function(){},onTimeUpdate:function(){},onWaiting:function(){},onSeeking:function(){},onSeeked:function(){}};}
 var loggedUnknown={};
+/* 登录预取放适配层内：game-preload 注入钩子时有时无（v1.5.0 日志无 prefetch），
+   wx.request 是游戏必经之路。窗口一开用 bin 预发 authuser/serverlist 缓存，
+   游戏请求直接给缓存，避开上游慢响应（实测 7.85s）触发游戏超时。 */
+function xqBinBytes(){try{var id=localStorage.getItem('current_bin_id');var hex=id&&localStorage.getItem('bin_data_'+id);if(!hex)return null;var b=new Uint8Array(hex.length/2);for(var i=0;i<b.length;i++)b[i]=parseInt(hex.substr(i*2,2),16);return b;}catch(_){return null;}}
+function xqBonDecode(bytes){var pos=0,strs=[],view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  function vint(){var r=0,sh=0,b;do{b=bytes[pos++];r|=(b&0x7f)<<sh;sh+=7;}while(b&0x80);return r>>>0;}
+  function val(){var tag=bytes[pos++];
+    if(tag===0)return null;
+    if(tag===1){var v=view.getInt32(pos,true);pos+=4;return v;}
+    if(tag===2){var lo=view.getUint32(pos,true),hi=view.getInt32(pos+4,true);pos+=8;return hi*4294967296+lo;}
+    if(tag===3){var f=view.getFloat32(pos,true);pos+=4;return f;}
+    if(tag===4){var d=view.getFloat64(pos,true);pos+=8;return d;}
+    if(tag===5){var n=vint(),s=new TextDecoder().decode(bytes.subarray(pos,pos+n));pos+=n;strs.push(s);return s;}
+    if(tag===6)return bytes[pos++]===1;
+    if(tag===7){var m=vint(),b=bytes.slice(pos,pos+m);pos+=m;return b;}
+    if(tag===8){var c=vint(),o={};for(var i=0;i<c;i++){var k=val();o[k]=val();}return o;}
+    if(tag===9){var c2=vint(),a=[];for(var j=0;j<c2;j++)a.push(val());return a;}
+    if(tag===10){pos+=8;return null;}
+    if(tag===99)return strs[vint()];
+    throw new Error('BON tag '+tag);}
+  if(bytes.length>4&&bytes[0]===0x70&&bytes[1]===0x78){var e=bytes,k=(((e[2]>>6)&1)<<7)|(((e[2]>>4)&1)<<6)|(((e[2]>>2)&1)<<5)|((e[2]&1)<<4)|(((e[3]>>6)&1)<<3)|(((e[3]>>4)&1)<<2)|(((e[3]>>2)&1)<<1)|(e[3]&1);var out=e.slice();for(var i=out.length-1;i>=4;i--)out[i]^=k;return xqBonDecode(out.subarray(4));}
+  return val();}
+var xqLoginCache={};
+function xqPrefetchLogin(){
+  var buf=xqBinBytes();if(!buf){log('prefetch skip no bin');return;}
+  ['authuser','serverlist'].forEach(function(name){
+    if(xqLoginCache[name])return;
+    var url='https://xxz-xyzw.hortorgames.com/login/'+name+'?_seq=1';var t0=Date.now();
+    xqLoginCache[name]=fetch('/__proxy?u='+encodeURIComponent(url),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf})
+    .then(function(r){return r.arrayBuffer().then(function(ab){
+      var info='';try{var msg=xqBonDecode(new Uint8Array(ab));var d=(msg&&msg.body instanceof Uint8Array)?xqBonDecode(msg.body):msg;
+        if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','errCode','errorCode','ret','status'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+d[k];});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;}
+      }catch(e){info=' bonErr='+(e&&e.message||e);}
+      log('prefetch '+name+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
+      return{status:r.status,ab:ab};});})
+    .catch(function(e){log('prefetch '+name+' fail '+e);delete xqLoginCache[name];return null;});
+  });
+}
+xqPrefetchLogin();
 var wxTarget={
   env:{USER_DATA_PATH:'wxfile://usr'},
   createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
@@ -196,8 +235,21 @@ var wxTarget={
         log('comb-login bypass miss: no xq_login_info');
       }catch(e){log('comb-login bypass err '+e);}
     }
-    if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
+    var lm=/\/login\/(authuser|serverlist)(\?|$)/.test(o.url||'')?(o.url.indexOf('authuser')>=0?'authuser':'serverlist'):null;
+    if(lm){
+      if(!xqLoginCache[lm])xqPrefetchLogin();
+      if(xqLoginCache[lm]){
+        log('wx.request login cache hit '+lm);
+        xqLoginCache[lm].then(function(c){
+          if(c){o.success&&o.success({data:c.ab.slice(0),statusCode:c.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});}
+          else{o.fail&&o.fail({errMsg:'prefetch failed'});o.complete&&o.complete({});}
+        });
+        return task;
+      }
+      log('wx.request login no cache '+lm);
+    }
+    if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
     if(o.data!==undefined&&init.method!=='GET')init.body=(typeof o.data==='string'||o.data instanceof ArrayBuffer||ArrayBuffer.isView(o.data))?o.data:JSON.stringify(o.data);
