@@ -172,10 +172,10 @@ var wxTarget={
   env:{USER_DATA_PATH:'wxfile://usr'},
   createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
   createImage:function(){return new NativeImage();},
-  getSystemInfoSync:function(){return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1,
-    screenWidth:window.innerWidth,screenHeight:window.innerHeight,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
+  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1,
+    screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
-    SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight,width:window.innerWidth,height:window.innerHeight}};},
+    SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
   getSystemInfo:function(o){var r=wxTarget.getSystemInfoSync();o.success&&o.success(r);o.complete&&o.complete(r);},
   getWindowInfo:function(){return wxTarget.getSystemInfoSync();},
   getDeviceInfo:function(){return{brand:'xiaoqi',model:'xiaoqi-desktop',system:'Android 12',platform:'android'};},
@@ -201,7 +201,7 @@ var wxTarget={
   getDeviceBenchmarkInfo:function(o){var r={benchmarkLevel:30,modelLevel:3};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
   showActionSheet:function(o){o&&o.success&&o.success({tapIndex:0});},
   login:function(o){log('wx.login stack='+String(new Error().stack||'').split('\n').slice(1,4).join(' | ').slice(0,500));o&&o.success&&o.success({code:'xq-bin-login',errMsg:'login:ok'});o&&o.complete&&o.complete({});},
-  checkSession:function(o){log('wx.checkSession');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  checkSession:function(o){log('wx.checkSession fail->wx.login');o&&o.fail&&o.fail({errMsg:'checkSession:fail'});o&&o.complete&&o.complete({errMsg:'checkSession:fail'});},
   getUserInfo:function(o){log('wx.getUserInfo');o&&o.success&&o.success({userInfo:{nickName:'咸鱼玩家',avatarUrl:'',gender:0},errMsg:'getUserInfo:ok'});o&&o.complete&&o.complete({});},
   getUserProfile:function(o){wxTarget.getUserInfo(o);},
   createUserInfoButton:function(){return stubObj();},
@@ -395,7 +395,8 @@ log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
 <script>
-window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');})
+(function waitSize(n){if(window.innerWidth>0&&window.innerHeight>0||n>50){console.log('[xq] wxshim start game.js size='+window.innerWidth+'x'+window.innerHeight);window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');}).catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});}else setTimeout(function(){waitSize(n+1);},100);})(0);
+if(false)window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');})
 .catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});
 </script>
 </body></html>
