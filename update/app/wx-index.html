@@ -161,7 +161,7 @@ function xqPrefetchLogin(){
     xqLoginCache[name]=fetch('/__proxy?u='+encodeURIComponent(url),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf})
     .then(function(r){return r.arrayBuffer().then(function(ab){
       var info='';try{var msg=xqBonDecode(new Uint8Array(ab));var d=(msg&&msg.body instanceof Uint8Array)?xqBonDecode(msg.body):msg;
-        if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','errCode','errorCode','ret','status'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+d[k];});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;}
+        if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','errCode','errorCode','ret','status'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+d[k];});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;if(msg)info+=' msgKeys='+Object.keys(msg).join(',')+' seq='+msg.seq+' ack='+msg.ack;}
       }catch(e){info=' bonErr='+(e&&e.message||e);}
       log('prefetch '+name+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
       return{status:r.status,ab:ab};});})
@@ -251,15 +251,15 @@ var wxTarget={
       /* 游戏自建包体直连转发（经本地代理），响应 seq 与请求匹配 */
       var t0=Date.now();
       var body=o.data;
-      log('wx.request login forward '+lm+' bodyType='+(body instanceof ArrayBuffer?'ab':ArrayBuffer.isView(body)?'view':typeof body)+' bodyLen='+(body&&body.byteLength!==undefined?body.byteLength:String(body||'').length));
+      try{var __rq=xqBonDecode(new Uint8Array(body instanceof ArrayBuffer?body:body.buffer));log('wx.request login req '+lm+' cmd='+(__rq&&__rq.cmd)+' seq='+(__rq&&__rq.seq)+' ack='+(__rq&&__rq.ack)+' keys='+(__rq?Object.keys(__rq).join(','):''));}catch(e){log('req bon err '+e);}log('wx.request login forward '+lm+' bodyType='+(body instanceof ArrayBuffer?'ab':ArrayBuffer.isView(body)?'view':typeof body)+' bodyLen='+(body&&body.byteLength!==undefined?body.byteLength:String(body||'').length));
       fetch('/__proxy?u='+encodeURIComponent(o.url),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:body})
       .then(function(r){return r.arrayBuffer().then(function(ab){
         var info='';try{var msg=xqBonDecode(new Uint8Array(ab));var d=(msg&&msg.body instanceof Uint8Array)?xqBonDecode(msg.body):msg;
-          if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','error','errCode'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+String(d[k]).slice(0,80);});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;}
+          if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','error','errCode'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+String(d[k]).slice(0,80);});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;if(msg)info+=' msgKeys='+Object.keys(msg).join(',')+' seq='+msg.seq+' ack='+msg.ack;}
         }catch(e){info=' bonErr='+(e&&e.message||e);}
         log('wx.request login resp '+lm+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
         var res={data:ab,statusCode:r.status,header:{},cookies:[],errMsg:'request:ok'};
-        try{o.success&&o.success(res);log('wx.request login success returned '+lm);if(lm==='authuser'){[1000,3000,6000].forEach(function(ms){setTimeout(function(){log('heartbeat +'+ms+'ms hidden='+document.hidden+' state='+document.visibilityState);},ms);});}}catch(e){log('wx.request login success throw '+e);}
+        try{o.success&&o.success(res);log('wx.request login success returned '+lm);if(lm==='authuser')window.__xqAfterAuth=1;if(lm==='authuser'){[1000,3000,6000].forEach(function(ms){setTimeout(function(){log('heartbeat +'+ms+'ms hidden='+document.hidden+' state='+document.visibilityState);},ms);});}}catch(e){log('wx.request login success throw '+e);}
         try{o.complete&&o.complete(res);}catch(e){log('wx.request login complete throw '+e);}
       });})
       .catch(function(e){log('wx.request login forward fail '+lm+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
@@ -339,6 +339,7 @@ var wxTarget={
 };
 window.wx=new Proxy(wxTarget,{
   get:function(t,p){
+    if(window.__xqAfterAuth&&typeof p==='string')log('wx-after-auth wx.'+p);
     if(p in t)return t[p];
     if(typeof p==='symbol'||p==='then')return undefined;
     if(!loggedUnknown[p]){loggedUnknown[p]=1;log('wx.'+String(p)+' 未实现，用空函数');}

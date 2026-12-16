@@ -130,7 +130,7 @@ function ensureLocalServer() {
       }
       let fp = path.join(root, decodeURIComponent(u.pathname));
       if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(root, 'index.html');
-      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       fs.createReadStream(fp).pipe(res);
     } catch (e) { xqLog('proxy error '+(e.message||e)); res.writeHead(502); res.end(String(e.message || e)); }
   });
@@ -147,7 +147,7 @@ function gameUrl() {
       const tpl = path.join(__dirname, 'wx-index.html');
       if (fs.existsSync(tpl)) { fs.copyFileSync(tpl, path.join(extDir, 'game.html')); fs.copyFileSync(tpl, path.join(extDir, 'index.html')); }
       const port = ensureLocalServer();
-      if (port) return 'http://127.0.0.1:' + port + '/game.html';
+      if (port) return 'http://127.0.0.1:' + port + '/game.html?v=' + Date.now();
       return pathToFileURL(path.join(extDir, 'index.html')).href;
     }
   } catch (_) {}
@@ -322,7 +322,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.15';
+const APP_VERSION = '1.5.16';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
