@@ -207,6 +207,19 @@
             if (typeof input !== 'string') input = url; }
         }
       } catch (e) { log('fetch hook err ' + e); }
+      // wx.login 是假 code，comb 登录必被拒循环；bin 的 info 就是 combUser，直接放行
+      try {
+        if (url && url.indexOf('comb-login-server/api/v1/login') >= 0) {
+          var li = JSON.parse(localStorage.getItem('xq_login_info') || 'null');
+          if (li && li.info) {
+            log('comb-login bypass combUser len=' + String(li.info).length);
+            return Promise.resolve(new Response(JSON.stringify({
+              meta: { errCode: 0, errMsg: 'success' },
+              data: { combUser: li.info, isNewUser: false }
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+          }
+        }
+      } catch (e) { log('comb bypass err ' + e); }
       var p = origFetch.call(this, proxy(typeof input==='string'?input:url), init);
       try { p.then(function (r) {
         if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0) {
