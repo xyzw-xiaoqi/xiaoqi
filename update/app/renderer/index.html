@@ -1157,17 +1157,21 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       ['mousedown','mousemove','mouseup','wheel'].forEach(function(t){
         window.addEventListener(t,function(e){
           if(!st.main)return;
-          var c=canvas();if(!c||e.target!==c)return;
+          var c=canvas();if(!c)return; /* 不限定 target：覆盖层挡住时也要捕获，靠坐标范围过滤 */
           if(t!=='wheel'&&e.button===2)return; // 右键留给连点
           if(t==='mousemove'&&!(e.buttons&1))return;
           var now=Date.now();
           if(t==='mousemove'){if(now-st.lastMove<16)return;st.lastMove=now;}
           var n=norm(e);if(!n)return;
+          if(n.x<-0.02||n.x>1.02||n.y<-0.02||n.y>1.02)return;
+          if(!st.queue.length)try{console.log('[xq] sync capture '+t);}catch(_){}
           st.queue.push({t:t,x:n.x,y:n.y,b:e.button||0,bs:e.buttons||0,dy:e.deltaY||0});
           if(st.queue.length>600)st.queue.splice(0,st.queue.length-600);
         },true);
       });
       st.apply=function(list){
+        /* 优先走适配层 wx 触摸回调，合成鼠标会被游戏过滤 */
+        if(window.__xqSyncApply)return window.__xqSyncApply(list);
         var c=canvas();if(!c||!list)return 0;var r=c.getBoundingClientRect();var n=0;
         list.forEach(function(ev){
           var cx=r.left+ev.x*r.width,cy=r.top+ev.y*r.height;
@@ -1229,8 +1233,16 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       let evs=await mw.executeJavaScript('window.__xqSync?window.__xqSync.queue.splice(0):null');
       if(evs===null){await syncInject(mw,true);evs=[];}
       if(evs&&evs.length){
-        const js='window.__xqSync?window.__xqSync.apply('+JSON.stringify(evs)+'):0';
-        await Promise.all(targets.map(w=>w.executeJavaScript(js).catch(()=>0)));
+        console.log('[xq] sync relay n='+evs.length+' targets='+targets.length);
+        const js='window.__xqSync?window.__xqSync.apply('+JSON.stringify(evs)+'):-1';
+        await Promise.all(targets.map(async w=>{
+          let r=await w.executeJavaScript(js).catch(()=>-1);
+          if(r===-1){ /* 从窗页面重载后注入丢失，自愈重注入再补发 */
+            await syncInject(w,false);
+            r=await w.executeJavaScript(js).catch(()=>-1);
+          }
+          return r;
+        }));
       }
     }catch(_){}finally{syncPolling=false;}
   },60);

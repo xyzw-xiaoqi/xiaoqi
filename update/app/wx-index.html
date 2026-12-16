@@ -201,6 +201,26 @@ try{var rcSaved=JSON.parse(localStorage.getItem('xq-rightclick')||'null');if(rcS
   window.addEventListener('contextmenu',function(e){if(cfg().on){e.preventDefault();e.stopPropagation();}},{capture:true});
   log('rightclick ready');
 })();
+/* ---- 主窗口同步从窗执行：直接调 wx 触摸回调（合成 MouseEvent 会被
+   Cocos 适配层过滤，v1.5.32 实测从窗不跟随就是这个原因） ---- */
+window.__xqSyncApply=function(list){
+  if(!list||!list.length)return 0;
+  var r=canvas.getBoundingClientRect();if(!r.width||!r.height)return 0;
+  var n=0;
+  list.forEach(function(ev){
+    var x=r.left+ev.x*r.width,y=r.top+ev.y*r.height;
+    if(ev.t==='mousedown')fireTouchCbs('start',x,y);
+    else if(ev.t==='mousemove')fireTouchCbs('move',x,y);
+    else if(ev.t==='mouseup')fireTouchCbs('end',x,y);
+    else if(ev.t==='wheel'){
+      var we=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:ev.dy||0,clientX:x,clientY:y});
+      we.__xqSynthetic=true;canvas.dispatchEvent(we);
+    }else return;
+    n++;
+  });
+  log('sync apply n='+n+' touchCbs='+touchCbs.start.length);
+  return n;
+};
 function stubObj(){return{show:function(){},hide:function(){},destroy:function(){},onTap:function(){},offTap:function(){},
   play:function(){},pause:function(){},stop:function(){},seek:function(){},
   onPlay:function(){},onPause:function(){},onStop:function(){},onEnded:function(){},onError:function(){},onCanplay:function(){},onTimeUpdate:function(){},onWaiting:function(){},onSeeking:function(){},onSeeked:function(){}};}
