@@ -195,7 +195,7 @@ var wxTarget={
   vibrateShort:function(o){o&&o.success&&o.success({});},vibrateLong:function(o){o&&o.success&&o.success({});},
   showToast:function(o){log('toast '+(o&&o.title));o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
   hideToast:function(){},showLoading:function(o){o&&o.success&&o.success({});},hideLoading:function(){},
-  showModal:function(o){var k=(o&&o.title)+' '+(o&&o.content);if(window.__xqModal!==k){window.__xqModal=k;log('modal '+k);}var fail=/加载失败|网络/.test(k);o&&o.success&&o.success(fail?{confirm:false,cancel:true}:{confirm:true,cancel:false});o&&o.complete&&o.complete({});},
+  showModal:function(o){var k=(o&&o.title)+' '+(o&&o.content);if(window.__xqModal!==k){window.__xqModal=k;log('modal '+k+' stack='+String(new Error().stack||'').split('\n').slice(1,6).join(' | ').slice(0,900));}var fail=/加载失败|网络/.test(k);o&&o.success&&o.success(fail?{confirm:false,cancel:true}:{confirm:true,cancel:false});o&&o.complete&&o.complete({});},
   getUpdateManager:function(){return{onCheckForUpdate:function(cb){try{cb&&cb({hasUpdate:false});}catch(e){}},onUpdateReady:function(){},onUpdateFailed:function(){},applyUpdate:function(){}};},
   getStorageInfo:function(o){var r={keys:[],currentSize:0,limitSize:10240};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
   getDeviceBenchmarkInfo:function(o){var r={benchmarkLevel:30,modelLevel:3};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
@@ -220,6 +220,13 @@ var wxTarget={
   removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
   request:function(o){log('wx.request '+(o.method||'GET')+' '+String(o.url||'').slice(0,140)+' rt='+(o.responseType||'')+' dt='+(o.dataType||''));
+    // comb 登录态校验：bin 的 combUser 与 minigame 设备不匹配时真接口会拒，
+    // SDK 登录流程悬置，游戏 authuser 后不连 WS。bin 已证明账号，直接放行校验。
+    if(o.url&&/comb-login-server\/api\/v1\/login\/check(\?|$)/.test(o.url)){
+      log('comb-check bypass');
+      setTimeout(function(){o.success&&o.success({data:{meta:{errCode:0,errMsg:'success'},data:true},statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);
+      return{abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
+    }
     // wx.login 是假 code，comb 登录真接口必被拒循环；bin 的 info 就是 combUser，直接放行
     if(o.url&&/comb-login-server\/api\/v1\/login(\?|$)/.test(o.url)){
       try{
@@ -259,9 +266,13 @@ var wxTarget={
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
     if(o.data!==undefined&&init.method!=='GET')init.body=(typeof o.data==='string'||o.data instanceof ArrayBuffer||ArrayBuffer.isView(o.data))?o.data:JSON.stringify(o.data);
+    var rt0=Date.now(),rurl=String(o.url||'');
     fetch(o.url,init).then(function(r){
       var p=o.responseType==='arraybuffer'?r.arrayBuffer():(o.dataType==='json'||!o.responseType?r.text().then(function(t){try{return JSON.parse(t);}catch(_){return t;}}):r.text());
-      return p.then(function(data){o.success&&o.success({data:data,statusCode:r.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});});
+      return p.then(function(data){
+        var meta='';try{if(data&&typeof data==='object'&&data.meta)meta=' errCode='+data.meta.errCode;}catch(_){}
+        if(/hortorgames|datanexus/.test(rurl))log('wx.request done '+rurl.slice(0,110)+' status='+r.status+' ms='+(Date.now()-rt0)+meta);
+        o.success&&o.success({data:data,statusCode:r.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});});
     }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
   },
@@ -274,7 +285,10 @@ var wxTarget={
     return task;
   },
   uploadFile:function(o){o.fail&&o.fail({errMsg:'uploadFile not supported'});o.complete&&o.complete({});return{abort:function(){},onProgressUpdate:function(){}};},
+  createTCPSocket:function(){log('wx.createTCPSocket called stack='+String(new Error().stack||'').split('\n').slice(1,4).join(' | ').slice(0,500));
+    return{connect:function(){log('tcp connect');},send:function(){},close:function(){},onConnect:function(){},onMessage:function(){},onClose:function(){},onError:function(){},offConnect:function(){},offMessage:function(){},offClose:function(){},offError:function(){}};},
   connectSocket:function(o){
+    log('wx.connectSocket '+String(o.url||'').split('?')[0]);
     var ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);
     ws.binaryType='arraybuffer';
     var task={send:function(m){ws.send(m.data);m.success&&m.success({});m.complete&&m.complete({});},

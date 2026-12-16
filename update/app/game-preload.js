@@ -208,6 +208,11 @@
     window.fetch = function (input, init) {
       var url = realUrl(typeof input === 'string' ? input : (input && input.url));
       try {
+        if (url && /comb-login-server\/api\/v1\/login\/check(\?|$)/.test(url)) {
+          log('comb-check bypass (fetch)');
+          return Promise.resolve(new Response(JSON.stringify({ meta: { errCode: 0, errMsg: 'success' }, data: true }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
         if (url && /comb-login-server\/api\/v1\/login(\?|$)/.test(url)) {
           var li = JSON.parse(localStorage.getItem('xq_login_info') || 'null');
           if (li && li.info) {
