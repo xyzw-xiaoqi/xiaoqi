@@ -386,15 +386,27 @@ var wxTarget={
   createTCPSocket:function(){log('wx.createTCPSocket called stack='+String(new Error().stack||'').split('\n').slice(1,4).join(' | ').slice(0,500));
     return{connect:function(){log('tcp connect');},send:function(){},close:function(){},onConnect:function(){},onMessage:function(){},onClose:function(){},onError:function(){},offConnect:function(){},offMessage:function(){},offClose:function(){},offError:function(){}};},
   connectSocket:function(o){
-    log('wx.connectSocket '+String(o.url||'').split('?')[0]);
-    var ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);
+    window.__xqWsCount=(window.__xqWsCount||0)+1;
+    if(window.__xqWsCount<=3||window.__xqWsCount%1000===0)
+      log('wx.connectSocket #'+window.__xqWsCount+' '+String(o.url||'').split('?')[0]+
+        ' keys='+Object.keys(o||{}).join(',')+' header='+xqHeaderLog(o.header)+
+        ' protocols='+JSON.stringify(o.protocols||null));
+    var ws;
+    try{ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);}
+    catch(e){log('wx.connectSocket throw '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});return null;}
     ws.binaryType='arraybuffer';
-    var task={send:function(m){ws.send(m.data);m.success&&m.success({});m.complete&&m.complete({});},
-      close:function(m){ws.close();m&&m.success&&m.success({});},
-      onOpen:function(cb){ws.addEventListener('open',function(){cb({});});},
+    var n=window.__xqWsCount;
+    ws.addEventListener('open',function(){if(n<=3)log('ws open #'+n);});
+    ws.addEventListener('message',function(e){if(n<=3)log('ws msg #'+n+' len='+(e.data&&e.data.byteLength!==undefined?e.data.byteLength:String(e.data||'').length));});
+    ws.addEventListener('close',function(e){if(n<=3)log('ws close #'+n+' code='+e.code+' reason='+e.reason);});
+    ws.addEventListener('error',function(){if(n<=3)log('ws error #'+n);});
+    var task={send:function(m){try{ws.send(m.data);m.success&&m.success({});}catch(e){m.fail&&m.fail({errMsg:String(e)});}m.complete&&m.complete({});},
+      close:function(m){try{ws.close(m&&m.code,m&&m.reason);}catch(_){}m&&m.success&&m.success({});m&&m.complete&&m.complete({});},
+      onOpen:function(cb){ws.addEventListener('open',function(){cb({header:{}});});},
       onMessage:function(cb){ws.addEventListener('message',function(e){cb({data:e.data});});},
       onClose:function(cb){ws.addEventListener('close',function(e){cb({code:e.code,reason:e.reason});});},
-      onError:function(cb){ws.addEventListener('error',function(e){cb({errMsg:'socket error'});});}};
+      onError:function(cb){ws.addEventListener('error',function(){cb({errMsg:'socket error'});});}};
+    Object.defineProperty(task,'readyState',{get:function(){return ws.readyState;}});
     o.success&&o.success({});o.complete&&o.complete({});
     return task;
   },
@@ -434,7 +446,7 @@ var wxTarget={
 };
 window.wx=new Proxy(wxTarget,{
   get:function(t,p){
-    if(window.__xqAfterAuth&&typeof p==='string')log('wx-after-auth wx.'+p);
+    if(window.__xqAfterAuth&&typeof p==='string'&&p!=='connectSocket')log('wx-after-auth wx.'+p);
     if(p in t)return t[p];
     if(typeof p==='symbol'||p==='then')return undefined;
     if(!loggedUnknown[p]){loggedUnknown[p]=1;log('wx.'+String(p)+' 未实现，用空函数');}
