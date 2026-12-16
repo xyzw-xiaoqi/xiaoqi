@@ -149,20 +149,21 @@ ipcMain.handle('wx-qr', async () => {
   throw new Error('二维码获取失败：' + lastErr + '。可改用手机号登录或 bin 导入');
 });
 
+function xqLog(msg){try{fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'),new Date().toISOString()+' [xq] '+msg+'\n');}catch(_){}}
 ipcMain.handle('wx-poll', async (_e, uuid) => {
   const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&_=' + Date.now(), { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
   if (r.text.includes('wx_errcode=405')) {
     const cm = r.text.match(/wx_redirecturl='[^']*code=([a-zA-Z0-9]+)/);
-    if (!cm) return { state: 'waiting' };
+    if (!cm) { xqLog('wx 405 but no code in redirect'); return { state: 'waiting' }; } xqLog('wx 405 code captured, comb login...');
     const d = profile();
     const combUser = await combLogin({
       gameId: GAME_ID, code: cm[1], gameTp: 'app', sysInfo: SYS_INFO, channel: 'android',
       appFrom: 'com.tencent.mm', noLogin: '2', distinctId: d.distinctId, state: 'hortor',
       packageName: PACKAGE_NAME, tp: 'app-we', signPrint: SIGN_PRINT,
     });
-    return { state: 'done', combUser };
+    xqLog('wx combUser ok len='+String(combUser).length); return { state: 'done', combUser };
   }
-  if (r.text.includes('wx_errcode=404')) return { state: 'scanned' };
+  if (r.text.includes('wx_errcode=404')) { xqLog('wx scanned'); return { state: 'scanned' }; }
   if (r.text.includes('wx_errcode=403') || r.text.includes('wx_errcode=402')) return { state: 'expired' };
   return { state: 'waiting' };
 });
@@ -273,7 +274,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

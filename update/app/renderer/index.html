@@ -1204,7 +1204,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           if(r.state==='done'){await importCombUser(r.combUser,out);return;}
           if(r.state==='scanned'&&out.lastChild)out.lastChild.textContent='已扫码，在手机上确认登录';
           if(r.state==='expired'){out.textContent='二维码过期，重新获取';return;}
-        }catch(e){out.textContent='❌ '+(e.message||e);return;}
+        }catch(e){console.log('[xq] wx poll retry '+(e.message||e));}
         setTimeout(poll,2000);};
       setTimeout(poll,1500);
     }catch(e){out.textContent='❌ '+(e.message||e);}
