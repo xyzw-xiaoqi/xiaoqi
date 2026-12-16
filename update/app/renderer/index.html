@@ -1168,7 +1168,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
-        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}});
+        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}try{wv.focus();}catch(_){}});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
         (async()=>{
           let src=GAME_URL;

@@ -239,7 +239,7 @@ function createWindow() {
     title: '小柒之王', autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, fs.existsSync(path.join(__dirname,'preload.js'))?'preload.js':'preload.txt'),
-      contextIsolation: true, nodeIntegration: false, webviewTag: true,
+      contextIsolation: true, nodeIntegration: false, webviewTag: true, backgroundThrottling: false,
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -266,6 +266,7 @@ function createTray() {
 const corsSessions = new Set();
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return;
+  try { contents.setBackgroundThrottling(false); } catch (_) {}
   // 本地 file:// 游戏包 fetch 远程登录接口会被 CORS 拦（Failed to fetch），给响应补放行头
   try {
     const ses = contents.session;
@@ -315,7 +316,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.13';
+const APP_VERSION = '1.5.14';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

@@ -75,7 +75,7 @@ function fsErr(msg){var e=new Error(msg||'ENOENT');e.errMsg=msg||'ENOENT';return
 var fsm={
   accessSync:function(p){if(memFS[p]!==undefined)return;var r=syncRead(p);if(!r)throw fsErr('accessSync:fail '+p);},
   access:function(o){try{fsm.accessSync(o.path);o.success&&o.success({});}catch(e){o.fail&&o.fail(e);}o.complete&&o.complete({});},
-  readFileSync:function(p,enc){
+  readFileSync:function(p,enc){var __t0=Date.now();try{var __r=fsm.__readFileSync(p,enc);var __ms=Date.now()-__t0;if(__ms>200)log('fsm.readFileSync slow '+p+' ms='+__ms);return __r;}catch(e){log('fsm.readFileSync fail '+p+' ms='+(Date.now()-__t0)+' '+(e&&e.message||e));throw e;}},__readFileSync:function(p,enc){
     if(memFS[p]!==undefined){var v=memFS[p];return enc?(typeof v==='string'?v:new TextDecoder().decode(v)):(typeof v==='string'?new TextEncoder().encode(v).buffer:v);}
     var buf=syncRead(p);
     if(!buf)throw fsErr('readFileSync:fail '+p);
