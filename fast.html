@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>咸鱼之王日常任务</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#ffeef6,#e8f6ff);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#555}
+.box{text-align:center;padding:24px}
+.spin{width:42px;height:42px;margin:0 auto 16px;border-radius:50%;border:4px solid #ffd3e6;border-top-color:#ff7eb0;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+a{color:#e7548c}
+</style>
+</head>
+<body>
+<div class="box"><div class="spin"></div><div id="tip">正在快速加载…</div>
+<p id="fb" style="display:none">加载慢？<a href="https://xyzw-xiaoqi.github.io/xiaoqi/">点这里打开原链接</a></p></div>
+<script>
+// 国内快镜像加载器：同一页面(index.html)从多个 CDN 节点竞速拉取，先到先开。
+// 账号数据仍存在 xyzw-xiaoqi.github.io 这个域名下，和原链接共用，不丢号。
+(function(){
+  var hosts=[
+    'https://jsd.onmicrosoft.cn/gh/xyzw-xiaoqi/xiaoqi@main/index.html',
+    'https://fastly.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/index.html',
+    'https://gcore.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/index.html',
+    'https://testingcf.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/index.html',
+    'https://cdn.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/index.html',
+    'https://xyzw-xiaoqi.github.io/xiaoqi/index.html'
+  ];
+  var done=false, ctrls=[], started=[];
+  function open(html){
+    if(done)return; done=true;
+    ctrls.forEach(function(c){try{c.abort()}catch(e){}});
+    document.open();document.write(html);document.close();
+  }
+  function tryHost(i){
+    if(done||i>=hosts.length||started[i])return; started[i]=1;
+    var c=('AbortController' in window)?new AbortController():null;
+    if(c)ctrls.push(c);
+    var timer=setTimeout(function(){if(c)try{c.abort()}catch(e){}},12000);
+    fetch(hosts[i],{signal:c?c.signal:undefined,cache:'no-cache'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.text()})
+      .then(function(t){
+        clearTimeout(timer);
+        if(t&&t.length>10000&&t.indexOf('<html')>-1)open(t);
+        else tryHost(i+1);
+      })
+      .catch(function(){clearTimeout(timer);tryHost(i+1)});
+    // 错峰启动下一个节点竞速，避免同时下多份
+    if(i+1<hosts.length)setTimeout(function(){if(!done)tryHost(i+1)},900);
+  }
+  tryHost(0);
+  setTimeout(function(){if(!done)document.getElementById('fb').style.display='block'},8000);
+})();
+</script>
+</body>
+</html>
