@@ -182,7 +182,8 @@ ipcMain.handle('wx-qr', async () => {
   throw new Error('二维码获取失败：' + lastErr + '。可改用手机号登录或 bin 导入');
 });
 
-function xqLog(msg){try{fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'),new Date().toISOString()+' [xq] '+msg+'\n');}catch(_){}}
+let _lastLog='',_lastLogN=0;
+function xqLog(msg){if(msg===_lastLog){_lastLogN++;if(_lastLogN%500!==0)return;msg=msg+' (x'+_lastLogN+')';}else{_lastLog=msg;_lastLogN=0;}try{fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'),new Date().toISOString()+' [xq] '+msg+'\n');}catch(_){}}
 ipcMain.handle('wx-poll', async (_e, uuid) => { try{
   const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&f=url&_=' + Date.now(), { headers: { Referer: 'https://open.weixin.qq.com/', 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
   if (r.text.includes('wx_errcode=405')) {
@@ -287,9 +288,7 @@ app.on('web-contents-created', (_e, contents) => {
     if (navs > 1 || String(url).includes('[object')) e.preventDefault();
   });
   contents.on('console-message', (_ev, _level, message) => {
-    if (String(message).includes('[xq]')) {
-      try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' ' + String(message).slice(0,2600) + '\n'); } catch (_) {}
-    }
+    if (String(message).includes('[xq]')) xqLog(String(message).replace(/^\[xq\]\s*/,'').slice(0,2600));
   });
   try {
     contents.debugger.attach('1.3');
@@ -316,7 +315,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
