@@ -526,7 +526,7 @@ function acctName(a){if(!a)return"账号";const n=(typeof alias!=="undefined"&&a
 const DEF={fps:120,stopFps:30,engineSpeed:22.3,textureQ:100,mute:true,memOpt:true,render:true,
 loginPopup:false,hidePluginUI:false,pluginDock:false,hideChat:false,fastLoad:true,lessAnim:false,
 autoRefreshOn:false,autoRefreshH:6,reconnectOn:true,reconnectS:0,rightClickOn:true,rightClickMs:10,
-syncOn:false,winMode:"inner",winSort:"auto",winPerRow:2,winScale:1,winW:480,winH:843,keepRatio:true,wheelZoom:true,
+syncOn:false,winMode:"inner",winSort:"auto",winPerRow:8,winScale:1,winW:480,winH:843,keepRatio:true,wheelZoom:true,
 launchGap:240,outerLaunch:false,outerSort:true,topBtns:{},
 localResOn:false,localResDir:"",texMode:"DDS",resPack:"分包",resDds:true,resKtx2:true,gameVersion:"0.1.0-androidh5",
 proxyOn:false,proxyPerIp:3,scriptDir:"",localScriptOn:true,execConc:5,
@@ -535,12 +535,13 @@ noSleep:true,autostart:false,trayClose:true,bossKey:"Alt+`",vmDisk:"C:",vmSize:1
 loadAnim:true,dragMode:"无损拖拽",renderScheme:"自定义",force1x:false,softRender:true,bgLowRender:false,gpuRecover:true,unfocusDrop:false,unfocusFps:10,memGuardOn:false,memGuardMb:400};
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("xq-ui-settings")||"{}"));
 if(Number(S.winW)===380&&Number(S.winH)===667){S.winW=480;S.winH=843;localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
+if(!localStorage.getItem("xq-perrow8")){S.winPerRow=8;localStorage.setItem("xq-perrow8","1");localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function saveS(){localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function bindSettings(){
   document.querySelectorAll("[data-set]").forEach(el=>{
     const k=el.dataset.set;
     if(el.type==="checkbox")el.checked=!!S[k];else el.value=S[k];
-    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);};
+    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);if(k==="winPerRow"&&window.renderStage)window.renderStage();};
   });
   document.querySelectorAll("[data-setnum]").forEach(el=>{
     const k=el.dataset.setnum;el.value=S[k];
@@ -1142,7 +1143,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       document.getElementById('scene').classList.remove('hidden');
       grid.classList.add('hidden');grid.innerHTML='';return;}
     const s=uiSettings();
-    grid.style.gridTemplateColumns='repeat('+Math.max(1,Number(s.winPerRow)||2)+',auto)';
+    grid.style.gridTemplateColumns='repeat('+Math.min(8,Math.max(1,Number(s.winPerRow)||8))+',auto)';grid.style.gridAutoFlow='row';
     document.getElementById('scene').classList.add('hidden');
     grid.classList.remove('hidden');
     const keep=new Set(open.map(a=>a.key));
