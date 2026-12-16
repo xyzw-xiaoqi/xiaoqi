@@ -88,7 +88,7 @@ function maybeExtractWxapkg() {
     const pkgs = fs.readdirSync(srcDir).filter(f => f.endsWith('.wxapkg'));
     if (!pkgs.length) return;
     const destDir = extractedDir();
-    const marker = path.join(destDir, '.extracted-' + pkgs.map(p => p + ':' + fs.statSync(path.join(srcDir, p)).size).join(','));
+    const marker = path.join(destDir, '.extracted-' + pkgs.map(p => p.replace(/[^A-Za-z0-9_.-]/g,'_') + '-' + fs.statSync(path.join(srcDir, p)).size).join('_'));
     if (fs.existsSync(marker)) return;
     const lines = [];
     const log = (m) => { lines.push(m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' [xq] unpack ' + m + '\n'); } catch (_) {} };
@@ -103,10 +103,17 @@ function maybeExtractWxapkg() {
   }
 }
 function gameUrl() {
+  // 微信小游戏包已解包：生成 wx 适配层 index.html 到解包目录，用新版客户端进游戏
+  try {
+    const extDir = extractedDir();
+    if (fs.existsSync(path.join(extDir, 'game.js'))) {
+      const tpl = path.join(__dirname, 'wx-index.html');
+      if (fs.existsSync(tpl)) fs.copyFileSync(tpl, path.join(extDir, 'index.html'));
+      return pathToFileURL(path.join(extDir, 'index.html')).href;
+    }
+  } catch (_) {}
   const local = path.join(__dirname, 'game-client', 'index.html');
   if (fs.existsSync(local)) return pathToFileURL(local).href;
-  const ext = path.join(extractedDir(), 'index.html');
-  if (fs.existsSync(ext)) return pathToFileURL(ext).href;
   return 'https://xxz-xyzw-res.hortorgames.com/h5web/';
 }
 ipcMain.handle('game-url', () => gameUrl());
@@ -238,7 +245,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.2.4';
+const APP_VERSION = '1.2.5';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

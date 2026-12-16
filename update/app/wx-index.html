@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>咸鱼之王</title>
+<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
+#GameCanvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
+<body><canvas id="GameCanvas"></canvas>
+<script>
+(function(){
+'use strict';
+function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
+window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||''));});
+window.addEventListener('unhandledrejection',function(e){log('reject '+((e.reason&&e.reason.message)||e.reason));});
+window.GameGlobal=window;
+
+/* ---- define/require 模块系统（微信小游戏运行时提供） ---- */
+var modules={},cache={};
+function norm(n){n=String(n).replace(/^\.\//,'');return n;}
+window.define=function(name,fn){modules[norm(name)]=fn;};
+window.require=function(name){
+  var key=norm(name);
+  var candidates=[key,key+'.js',key.replace(/\.js$/,''),'./'+key];
+  var found=null;
+  for(var i=0;i<candidates.length;i++){if(modules[candidates[i]]){found=candidates[i];break;}}
+  if(!found){log('require missing '+name);throw new Error('Cannot find module '+name);}
+  if(cache[found])return cache[found].exports;
+  var mod={exports:{}};cache[found]=mod;
+  modules[found](window.require,mod,mod.exports);
+  return mod.exports;
+};
+
+/* ---- 文件系统（内存 + 同步 XHR 读本地包文件） ---- */
+var memFS={};
+function syncRead(path){
+  try{
+    var xhr=new XMLHttpRequest();
+    xhr.open('GET',path,false);
+    xhr.responseType='arraybuffer';
+    xhr.send();
+    if(xhr.status===200||xhr.status===0)return xhr.response;
+  }catch(e){log('syncRead fail '+path+' '+e);}
+  return null;
+}
+function fsErr(msg){var e=new Error(msg||'ENOENT');e.errMsg=msg||'ENOENT';return e;}
+var fsm={
+  accessSync:function(p){if(memFS[p]!==undefined)return;var r=syncRead(p);if(!r)throw fsErr('accessSync:fail '+p);},
+  access:function(o){try{fsm.accessSync(o.path);o.success&&o.success({});}catch(e){o.fail&&o.fail(e);}o.complete&&o.complete({});},
+  readFileSync:function(p,enc){
+    if(memFS[p]!==undefined){var v=memFS[p];return enc?(typeof v==='string'?v:new TextDecoder().decode(v)):(typeof v==='string'?new TextEncoder().encode(v).buffer:v);}
+    var buf=syncRead(p);
+    if(!buf)throw fsErr('readFileSync:fail '+p);
+    return enc?new TextDecoder().decode(new Uint8Array(buf)):buf;
+  },
+  readFile:function(o){
+    fetch(o.filePath).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return o.encoding?r.text():r.arrayBuffer();})
+    .then(function(d){o.success&&o.success({data:d});o.complete&&o.complete({});})
+    .catch(function(e){o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
+  },
+  writeFileSync:function(p,data){memFS[p]=data;},
+  writeFile:function(o){memFS[o.filePath]=o.data;o.success&&o.success({});o.complete&&o.complete({});},
+  appendFileSync:function(p,data){memFS[p]=(memFS[p]||'')+data;},
+  mkdirSync:function(){},mkdir:function(o){o.success&&o.success({});o.complete&&o.complete({});},
+  rmdirSync:function(){},rmdir:function(o){o.success&&o.success({});o.complete&&o.complete({});},
+  unlinkSync:function(p){delete memFS[p];},unlink:function(o){delete memFS[o.filePath];o.success&&o.success({});o.complete&&o.complete({});},
+  renameSync:function(a,b){memFS[b]=memFS[a];delete memFS[a];},
+  copyFileSync:function(a,b){memFS[b]=fsm.readFileSync(a);},
+  copyFile:function(o){try{fsm.copyFileSync(o.srcPath,o.destPath);o.success&&o.success({});}catch(e){o.fail&&o.fail(e);}o.complete&&o.complete({});},
+  readdirSync:function(){return [];},
+  statSync:function(p){if(memFS[p]!==undefined)return{isDirectory:function(){return false;},isFile:function(){return true;},size:(memFS[p].length||memFS[p].byteLength||0)};
+    var buf=syncRead(p);if(!buf)throw fsErr('statSync:fail '+p);
+    return{isDirectory:function(){return false;},isFile:function(){return true;},size:buf.byteLength};},
+  unzip:function(o){o.fail&&o.fail({errMsg:'unzip not supported'});o.complete&&o.complete({});},
+  saveFile:function(o){o.success&&o.success({savedFilePath:o.tempFilePath});o.complete&&o.complete({});},
+  getSavedFileList:function(o){o.success&&o.success({fileList:[]});o.complete&&o.complete({});},
+  removeSavedFile:function(o){o.success&&o.success({});o.complete&&o.complete({});}
+};
+
+/* ---- wx API ---- */
+var canvas=document.getElementById('GameCanvas');
+var firstCanvas=true;
+function touchList(e){
+  var out=[];
+  var list=e.changedTouches||e.touches;
+  if(list){for(var i=0;i<list.length;i++){var t=list[i];out.push({identifier:t.identifier,clientX:t.clientX,clientY:t.clientY,pageX:t.pageX,pageY:t.pageY,screenX:t.screenX,screenY:t.screenY});}}
+  else out.push({identifier:0,clientX:e.clientX,clientY:e.clientY,pageX:e.pageX,pageY:e.pageY,screenX:e.screenX,screenY:e.screenY});
+  return out;
+}
+function onTouch(type,cb){
+  var map={start:['touchstart','mousedown'],move:['touchmove','mousemove'],end:['touchend','mouseup'],cancel:['touchcancel']};
+  (map[type]||[]).forEach(function(ev){
+    canvas.addEventListener(ev,function(e){
+      if(ev.indexOf('mouse')===0&&type==='move'&&!e.buttons)return;
+      var changed=touchList(e);
+      cb({type:'touch'+type,timeStamp:e.timeStamp,touches:type==='end'||type==='cancel'?[]:changed,changedTouches:changed});
+    },{passive:false});
+  });
+}
+function stubObj(){return{show:function(){},hide:function(){},destroy:function(){},onTap:function(){},offTap:function(){},
+  play:function(){},pause:function(){},stop:function(){},seek:function(){},
+  onPlay:function(){},onPause:function(){},onStop:function(){},onEnded:function(){},onError:function(){},onCanplay:function(){},onTimeUpdate:function(){},onWaiting:function(){},onSeeking:function(){},onSeeked:function(){}};}
+var loggedUnknown={};
+var wxTarget={
+  env:{USER_DATA_PATH:'wxfile://usr'},
+  createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
+  createImage:function(){return new Image();},
+  getSystemInfoSync:function(){return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:window.devicePixelRatio||1,
+    screenWidth:window.innerWidth,screenHeight:window.innerHeight,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
+    statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
+    SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight,width:window.innerWidth,height:window.innerHeight}};},
+  getSystemInfo:function(o){var r=wxTarget.getSystemInfoSync();o.success&&o.success(r);o.complete&&o.complete(r);},
+  getWindowInfo:function(){return wxTarget.getSystemInfoSync();},
+  getDeviceInfo:function(){return{brand:'xiaoqi',model:'xiaoqi-desktop',system:'Android 12',platform:'android'};},
+  getAppBaseInfo:function(){return{SDKVersion:'3.4.0',version:'8.0.40',language:'zh_CN'};},
+  getAccountInfoSync:function(){return{miniProgram:{appId:'wx0840558555a454ed',envVersion:'release',version:'2.58.1'}};},
+  getLaunchOptionsSync:function(){return{scene:1001,query:{},referrerInfo:{}};},
+  getEnterOptionsSync:function(){return{scene:1001,query:{},referrerInfo:{}};},
+  getFileSystemManager:function(){return fsm;},
+  onTouchStart:function(cb){onTouch('start',cb);},onTouchMove:function(cb){onTouch('move',cb);},
+  onTouchEnd:function(cb){onTouch('end',cb);},onTouchCancel:function(cb){onTouch('cancel',cb);},
+  offTouchStart:function(){},offTouchMove:function(){},offTouchEnd:function(){},offTouchCancel:function(){},
+  onShow:function(){},onHide:function(){},offShow:function(){},offHide:function(){},
+  onError:function(cb){window.addEventListener('error',function(e){cb(e.message);});},
+  onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.innerWidth,windowHeight:window.innerHeight});});},
+  setKeepScreenOn:function(o){o.success&&o.success({});o.complete&&o.complete({});},
+  setPreferredFramesPerSecond:function(){},
+  vibrateShort:function(o){o&&o.success&&o.success({});},vibrateLong:function(o){o&&o.success&&o.success({});},
+  showToast:function(o){log('toast '+(o&&o.title));o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  hideToast:function(){},showLoading:function(o){o&&o.success&&o.success({});},hideLoading:function(){},
+  showModal:function(o){log('modal '+(o&&o.title)+' '+(o&&o.content));o&&o.success&&o.success({confirm:true,cancel:false});o&&o.complete&&o.complete({});},
+  showActionSheet:function(o){o&&o.success&&o.success({tapIndex:0});},
+  login:function(o){log('wx.login');o&&o.success&&o.success({code:'xq-bin-login',errMsg:'login:ok'});o&&o.complete&&o.complete({});},
+  checkSession:function(o){o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  getUserInfo:function(o){o&&o.success&&o.success({userInfo:{nickName:'咸鱼玩家',avatarUrl:'',gender:0},errMsg:'getUserInfo:ok'});o&&o.complete&&o.complete({});},
+  getUserProfile:function(o){wxTarget.getUserInfo(o);},
+  createUserInfoButton:function(){return stubObj();},
+  getSetting:function(o){o&&o.success&&o.success({authSetting:{'scope.userInfo':true}});o&&o.complete&&o.complete({});},
+  authorize:function(o){o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  getStorageSync:function(k){try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
+  setStorageSync:function(k,v){try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
+  removeStorageSync:function(k){try{localStorage.removeItem('wx_'+k);}catch(_){}},
+  clearStorageSync:function(){},
+  getStorage:function(o){o.success&&o.success({data:wxTarget.getStorageSync(o.key)});o.complete&&o.complete({});},
+  setStorage:function(o){wxTarget.setStorageSync(o.key,o.data);o.success&&o.success({});o.complete&&o.complete({});},
+  removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
+  getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
+  request:function(o){
+    var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
+    var init={method:o.method||'GET',headers:o.header||{}};
+    if(o.data!==undefined&&init.method!=='GET')init.body=(typeof o.data==='string'||o.data instanceof ArrayBuffer||ArrayBuffer.isView(o.data))?o.data:JSON.stringify(o.data);
+    fetch(o.url,init).then(function(r){
+      var p=o.responseType==='arraybuffer'?r.arrayBuffer():(o.dataType==='json'||!o.responseType?r.text().then(function(t){try{return JSON.parse(t);}catch(_){return t;}}):r.text());
+      return p.then(function(data){o.success&&o.success({data:data,statusCode:r.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});});
+    }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
+    return task;
+  },
+  downloadFile:function(o){
+    var task={abort:function(){},onProgressUpdate:function(){},offProgressUpdate:function(){},onHeadersReceived:function(){}};
+    fetch(o.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
+    .then(function(buf){var p=o.filePath||('wxfile://tmp/'+Date.now());memFS[p]=buf;
+      o.success&&o.success({tempFilePath:p,filePath:p,statusCode:200});o.complete&&o.complete({});})
+    .catch(function(e){log('downloadFile fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
+    return task;
+  },
+  uploadFile:function(o){o.fail&&o.fail({errMsg:'uploadFile not supported'});o.complete&&o.complete({});return{abort:function(){},onProgressUpdate:function(){}};},
+  connectSocket:function(o){
+    var ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);
+    ws.binaryType='arraybuffer';
+    var task={send:function(m){ws.send(m.data);m.success&&m.success({});m.complete&&m.complete({});},
+      close:function(m){ws.close();m&&m.success&&m.success({});},
+      onOpen:function(cb){ws.addEventListener('open',function(){cb({});});},
+      onMessage:function(cb){ws.addEventListener('message',function(e){cb({data:e.data});});},
+      onClose:function(cb){ws.addEventListener('close',function(e){cb({code:e.code,reason:e.reason});});},
+      onError:function(cb){ws.addEventListener('error',function(e){cb({errMsg:'socket error'});});}};
+    o.success&&o.success({});o.complete&&o.complete({});
+    return task;
+  },
+  loadSubpackage:function(o){
+    var name=o.name||String(o.root||'').replace(/^\/+|\/+$/g,'').split('/').pop();
+    var src='subpackages/'+name+'/game.js';
+    log('loadSubpackage '+name+' <- '+src);
+    var task={onProgressUpdate:function(){}};
+    var s=document.createElement('script');s.src=src;
+    s.onload=function(){log('subpackage ok '+name);o.success&&o.success({});o.complete&&o.complete({});};
+    s.onerror=function(){log('subpackage fail '+name);o.fail&&o.fail({errMsg:'loadSubpackage fail '+name});o.complete&&o.complete({});};
+    document.head.appendChild(s);
+    return task;
+  },
+  createInnerAudioContext:function(){return stubObj();},
+  createVideo:function(){return stubObj();},
+  getRecorderManager:function(){return stubObj();},
+  createRewardedVideoAd:function(){return stubObj();},
+  createInterstitialAd:function(){return stubObj();},
+  createBannerAd:function(){return stubObj();},
+  shareAppMessage:function(){},onShareAppMessage:function(){},showShareMenu:function(o){o&&o.success&&o.success({});},
+  reportAnalytics:function(){},reportEvent:function(){},reportPerformance:function(){},
+  triggerGC:function(){},onMemoryWarning:function(){},
+  getOpenDataContext:function(){return{canvas:document.createElement('canvas'),postMessage:function(){}};},
+  createWorker:function(){return{postMessage:function(){},onMessage:function(){},terminate:function(){}};},
+  canIUse:function(){return true;},
+  getBatteryInfoSync:function(){return{level:100,isCharging:true};},
+  getNetworkType:function(o){o.success&&o.success({networkType:'wifi'});o.complete&&o.complete({});},
+  onNetworkStatusChange:function(){},
+  setClipboardData:function(o){o&&o.success&&o.success({});},getClipboardData:function(o){o&&o.success&&o.success({data:''});},
+  openCustomerServiceConversation:function(o){o&&o.fail&&o.fail({errMsg:'not supported'});},
+  navigateToMiniProgram:function(o){o&&o.fail&&o.fail({errMsg:'not supported'});},
+  exitMiniProgram:function(){},
+  updateShareMenu:function(o){o&&o.success&&o.success({});},
+  createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
+  getMenuButtonBoundingClientRect:function(){return{top:0,left:window.innerWidth-90,right:window.innerWidth,bottom:32,width:90,height:32};},
+  getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
+  getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
+};
+window.wx=new Proxy(wxTarget,{
+  get:function(t,p){
+    if(p in t)return t[p];
+    if(typeof p==='symbol'||p==='then')return undefined;
+    if(!loggedUnknown[p]){loggedUnknown[p]=1;log('wx.'+String(p)+' 未实现，用空函数');}
+    return function(o){if(o&&typeof o==='object'){o.success&&o.success({});o.complete&&o.complete({});}return stubObj();};
+  }
+});
+log('shim ready '+window.innerWidth+'x'+window.innerHeight);
+})();
+</script>
+<script src="game.js"></script>
+</body></html>
