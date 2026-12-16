@@ -515,7 +515,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
 const $=id=>document.getElementById(id);
 const engine=$("engine");
 let accounts=[],running=false;
-const openedKeys=new Set();
+const openedKeys=new Set();const closedKeys=new Set();
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
   clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",3200);}
 function xq(){try{return engine.contentWindow.__xq;}catch(_){return null;}}
@@ -720,7 +720,7 @@ function render(){
   $("accounts").querySelectorAll("input[type=checkbox]").forEach(c=>
     c.onchange=()=>{const api=xq();if(api)api.checkOnly(c.dataset.k,c.checked);});
   $("accounts").querySelectorAll("[data-open]").forEach(b=>
-    b.onclick=()=>{openedKeys.add(b.dataset.open);renderStage();const api=xq();if(api)api.toggle(b.dataset.open,true);
+    b.onclick=()=>{closedKeys.delete(b.dataset.open);openedKeys.add(b.dataset.open);renderStage();const api=xq();if(api)api.toggle(b.dataset.open,true);
       toast("网页版先点亮登录；桌面版点这里直接进游戏窗口");});
   $("accounts").querySelectorAll("[data-edit]").forEach(b=>
     b.onclick=()=>{const a=accounts.find(x=>x.key===b.dataset.edit);
@@ -745,10 +745,10 @@ $("all").onchange=e=>{const api=xq();if(!api)return;
   accounts.forEach(a=>api.checkOnly(a.key,e.target.checked));};
 $("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加载好，等一下");
   if(!accounts.some(a=>a.checked))return toast("先勾选账号");
-  accounts.filter(a=>a.checked).forEach(a=>openedKeys.add(a.key));renderStage();
+  accounts.filter(a=>a.checked).forEach(a=>{closedKeys.delete(a.key);openedKeys.add(a.key);});renderStage();
   api.lightChecked();toast("逐个点亮勾选账号中…");};
 $("btnClose").onclick=()=>{const api=xq();if(!api)return;
-  accounts.filter(a=>a.checked).forEach(a=>{openedKeys.delete(a.key);api.toggle(a.key,false);});renderStage();toast("已关闭勾选账号");};
+  accounts.filter(a=>a.checked).forEach(a=>{closedKeys.add(a.key);a.lit=false;openedKeys.delete(a.key);views.delete(a.key);api.toggle(a.key,false);});renderStage();toast("已关闭勾选账号");};
 $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   const cur=accounts.findIndex(a=>a.lit);
   const next=accounts[(cur+1)%Math.max(accounts.length,1)];
@@ -1121,7 +1121,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   document.head.appendChild(style);
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
-    const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>a.lit||openedKeys.has(a.key));
+    const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
     if(!open.length){if(views.size)return; // 状态抖动时不销毁游戏窗口，避免重载循环黑屏
       document.getElementById('scene').classList.remove('hidden');
       grid.classList.add('hidden');grid.innerHTML='';return;}
@@ -1140,7 +1140,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
-        card.querySelector('button').onclick=()=>{openedKeys.delete(a.key);views.delete(a.key);card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
+        card.querySelector('button').onclick=(e)=>{e.stopPropagation();closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
         card.querySelector('.gh').title='双击放大 / 再双击恢复';
         card.querySelector('.gh').ondblclick=(e)=>{
           if(e.target.tagName==='BUTTON')return;

@@ -242,8 +242,11 @@ var wxTarget={
       if(xqLoginCache[lm]){
         log('wx.request login cache hit '+lm);
         xqLoginCache[lm].then(function(c){
-          if(c){o.success&&o.success({data:c.ab.slice(0),statusCode:c.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});}
-          else{o.fail&&o.fail({errMsg:'prefetch failed'});o.complete&&o.complete({});}
+          /* 必须异步投递：微任务里立刻 success，游戏包装层还没登记状态会丢响应，表现为卡登录超时 */
+          setTimeout(function(){
+            if(c){log('wx.request login cache deliver '+lm+' len='+c.ab.byteLength);o.success&&o.success({data:c.ab.slice(0),statusCode:c.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});}
+            else{o.fail&&o.fail({errMsg:'prefetch failed'});o.complete&&o.complete({});}
+          },30);
         });
         return task;
       }
