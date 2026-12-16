@@ -769,7 +769,6 @@
         <button id="schedBtn" type="button" class="green">新增定时任务</button>
         <button id="exportConfig2" type="button">导出配置</button>
         <button id="importConfigBtn2" type="button">导入配置</button>
-        <button id="blackMarketBtn" type="button">黑市采购清单配置</button>
       </div>
       <div class="batch-actions">
         <button class="startbtn" id="runBtn" type="button" disabled>开始执行</button>
@@ -805,7 +804,7 @@
       </div>
       <div class="funcchips" id="funcChips"></div>
       <div id="funcConfig"></div>
-      <p class="hint" id="funcHint">点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
+      <p class="hint" id="funcHint">点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按游戏里号主自己设置好的采购清单一键采购（先上线在游戏黑市里设置好要买什么）。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
     </section>
 
     <section class="card batch-progress">
@@ -923,21 +922,6 @@
     </div>
   </div>
 
-  <div class="modal-overlay hidden" id="blackMarketOverlay">
-    <div class="modal template-modal" role="dialog" aria-modal="true" aria-labelledby="blackMarketTitle">
-      <div class="modal-head">
-        <span style="width:42px" aria-hidden="true"></span>
-        <h2 id="blackMarketTitle">黑市采购清单</h2>
-        <button type="button" class="modal-close" id="blackMarketClose" aria-label="关闭黑市采购清单">✕</button>
-      </div>
-      <div class="template-form" id="blackMarketForm"></div>
-      <div class="template-foot">
-        <button type="button" id="blackMarketCancel">取消</button>
-        <button type="button" class="blue" id="blackMarketSync">保存并同步到勾选账号</button>
-        <button type="button" class="green" id="blackMarketSave">确定</button>
-      </div>
-    </div>
-  </div>
 </main>
 <script>
 "use strict";
@@ -2155,7 +2139,7 @@ function setBgPhotoFromFile(file){
 }
 
 const FUNC_TAB_HINTS={
-  "日常":"点哪个标签就直接做哪一项，点「开始执行」跑全部日常；没勾选账号会自动用全部账号逐个登录执行，不用先点亮。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
+  "日常":"点哪个标签就直接做哪一项，点「开始执行」跑全部日常；没勾选账号会自动用全部账号逐个登录执行，不用先点亮。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按游戏里号主自己设置好的采购清单一键采购（先上线在游戏黑市里设置好要买什么）。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
   "副本":"点按钮就直接对上面已勾选的号逐个执行。爬塔用任务模板里的爬塔阵容；梦境周日/周一/周三/周四开放；购买梦境商品先勾选要买的清单（默认金币商品）；竞猜先选主胜/平局/客胜再点；逐鹿盐山自动选助威最高的队伍，只在淘汰赛竞猜开放时能押。",
   "宝库":"点按钮就直接对上面已勾选的号逐个执行。按当前宝库层数打：前 3 层打 BOSS 并开箱，4、5 层只打 BOSS；不在对应层数会自动跳过。",
   "怪异塔":"先填爬塔次数（默认 100 次），点按钮就直接对上面已勾选的号逐个执行。用任务模板里的爬塔阵容；爬之前会自动补领未领的章节奖励，爬的过程中顺手领每日任务奖励。",
@@ -3050,42 +3034,26 @@ async function runDream(agent,role){
   log("咸王梦境"+respSummary(body),"ok");
   return "咸王梦境已进入打完";
 }
-/* 黑市按采购清单买：先把清单同步进游戏（store_setpurchase），再一键采购（store_purchase）。
-   商品折扣不高于清单条件时才买，次数按预计采购总次数，金砖不够游戏会自己停。 */
-async function syncBlackMarketList(agent){
-  const cfg=normalizeBlackMarket(state.blackMarket);
-  if(!cfg.list.length)throw new Error("黑市采购清单是空的，先点「黑市采购清单配置」添加商品");
-  const current=await agent.send("store_getpurchase",{},10000);
-  const currentList=normalizeBlackMarket({purchaseCnt:current&&current.purchaseCnt,
-    list:(current&&current.purchaseItemList)||[]});
-  const same=JSON.stringify(currentList.list)===JSON.stringify(cfg.list)&&
-    Number(current&&current.purchaseCnt||0)===cfg.purchaseCnt;
-  if(same){
-    log("黑市采购清单已是目标配置："+blackMarketSummary(cfg)+"。");
-    return cfg;
-  }
-  log("正在把黑市采购清单同步进游戏："+blackMarketSummary(cfg)+"…");
-  await agent.send("store_setpurchase",{purchaseCnt:cfg.purchaseCnt,purchaseItemList:cfg.list},10000);
-  const verified=await agent.send("store_getpurchase",{},10000);
-  const verifiedList=normalizeBlackMarket({purchaseCnt:verified&&verified.purchaseCnt,
-    list:(verified&&verified.purchaseItemList)||[]});
-  if(JSON.stringify(verifiedList.list)!==JSON.stringify(cfg.list))
-    throw new Error("黑市采购清单同步后校验对不上，没敢采购，进游戏看一下清单");
-  log("黑市采购清单已同步（"+cfg.list.length+" 项，预计采购 "+cfg.purchaseCnt+" 次）。","ok");
-  return cfg;
-}
+/* 黑市按游戏内采购清单一键采购：清单由号主自己上线在游戏里设置，这里不改清单，只点采购。 */
 async function runBlackMarket(agent){
-  const cfg=await syncBlackMarketList(agent);
-  log("按采购清单一键采购中（折扣不高于清单条件才买，金砖不够自动停）…");
+  let cfg=null;
+  try{
+    const current=await agent.send("store_getpurchase",{},10000);
+    const rawList=(current&&current.purchaseItemList)||[];
+    cfg=normalizeBlackMarket({purchaseCnt:current&&current.purchaseCnt,list:rawList});
+    if(rawList.length&&!cfg.list.length)cfg={purchaseCnt:cfg.purchaseCnt,list:rawList.map(x=>({itemId:Number(x.itemId)||0,discount:Number(x.discount)||10}))};
+  }catch(e){/*读不到清单也直接采购，游戏按自己清单执行*/}
+  if(cfg&&!cfg.list.length)return "黑市游戏内采购清单是空的，跳过（号主上线在游戏黑市里设置好要买什么）";
+  log("按游戏内采购清单一键采购中"+(cfg?"（"+blackMarketSummary(cfg)+"）":"")+"…");
   try{
     const res=await agent.send("store_purchase",{},15000);
     log("黑市采购"+respSummary(res),"ok");
   }catch(e){
-    if(/金砖|金币|不足/.test(e.message))return "黑市采购：金砖不够，游戏已停止采购（清单："+blackMarketSummary(cfg)+"）";
-    if(/已采购|已购买|次数|上限/.test(e.message))return "黑市今天已按清单采购过，跳过";
+    if(/金砖|金币|不足/.test(e.message))return "黑市采购：金砖不够，游戏已停止采购";
+    if(/已采购|已购买|次数|上限|清单|为空|没有/.test(e.message))return "黑市今天已按游戏内清单采购过或清单为空，跳过";
     throw e;
   }
-  return "黑市已按采购清单购买（"+blackMarketSummary(cfg)+"）";
+  return "黑市已按游戏内采购清单购买"+(cfg?"（"+blackMarketSummary(cfg)+"）":"");
 }
 async function runGenie(agent,role){
   try{role=await readRole(agent);}catch(e){/*刷新失败用旧快照继续*/}
@@ -5257,102 +5225,6 @@ async function actWarGuess(agent,role,legionId,coin){
   if(guessRes&&guessRes.guessLegion)return "月赛助威完成，用拍手器 "+coinToUse+" 个";
   return "月赛助威已发送（拍手器 "+coinToUse+" 个），进游戏确认到账";
 }
-/* 黑市采购清单配置弹窗 */
-let blackMarketDraft=null;
-function openBlackMarketModal(){
-  if(state.running){notice("正在执行，先等它跑完再改黑市采购清单。");return;}
-  blackMarketDraft=normalizeBlackMarket(JSON.parse(JSON.stringify(state.blackMarket)));
-  if(!blackMarketDraft.list.length)
-    blackMarketDraft.list=[{itemId:2004,discount:10}];
-  renderBlackMarketForm();
-  $("blackMarketOverlay").classList.remove("hidden");
-}
-function closeBlackMarketModal(){$("blackMarketOverlay").classList.add("hidden");}
-function renderBlackMarketForm(){
-  const form=$("blackMarketForm");form.innerHTML="";
-  const note=document.createElement("p");note.className="template-note";note.style.marginTop="0";
-  note.textContent="当商品折扣不高于采购条件时，才采购该商品。执行日常黑市采购时会先把这份清单同步进游戏，再按清单一键采购（金砖不够游戏自动停下一轮），不再固定买铂金宝箱。";
-  form.appendChild(note);
-  const head=document.createElement("div");head.className="bm-row";
-  const h1=document.createElement("span");h1.textContent="采购商品";h1.style.flex="1";
-  const h2=document.createElement("span");h2.textContent="采购条件";h2.style.flex="0 1 150px";
-  head.appendChild(h1);head.appendChild(h2);
-  form.appendChild(head);
-  blackMarketDraft.list.forEach((entry,index)=>{
-    const row=document.createElement("div");row.className="bm-row";
-    const itemSel=document.createElement("select");
-    itemSel.setAttribute("aria-label","采购商品 "+(index+1));
-    for(const item of BLACK_MARKET_ITEMS){
-      const opt=document.createElement("option");
-      opt.value=String(item.itemId);opt.textContent=item.label;
-      if(entry.itemId===item.itemId)opt.selected=true;
-      itemSel.appendChild(opt);
-    }
-    itemSel.addEventListener("change",()=>{
-      entry.itemId=Number(itemSel.value);
-      const catalog=BLACK_MARKET_ITEMS.find(x=>x.itemId===entry.itemId);
-      entry.discount=catalog?catalog.def:10;
-      renderBlackMarketForm();
-    });
-    const discountSel=document.createElement("select");
-    discountSel.className="bm-discount";
-    discountSel.setAttribute("aria-label",blackMarketItemName(entry.itemId)+"折扣条件");
-    for(let d=1;d<=10;d++){
-      const opt=document.createElement("option");
-      opt.value=String(d);opt.textContent=d===10?"10折（原价也买）":d+"折内买";
-      if(entry.discount===d)opt.selected=true;
-      discountSel.appendChild(opt);
-    }
-    discountSel.addEventListener("change",()=>{entry.discount=Number(discountSel.value)||10;});
-    const del=document.createElement("button");
-    del.type="button";del.className="danger-o";del.textContent="删除";
-    del.setAttribute("aria-label","删除 "+blackMarketItemName(entry.itemId));
-    del.addEventListener("click",()=>{
-      blackMarketDraft.list.splice(index,1);
-      renderBlackMarketForm();
-    });
-    row.appendChild(itemSel);row.appendChild(discountSel);row.appendChild(del);
-    form.appendChild(row);
-  });
-  const addBtn=document.createElement("button");
-  addBtn.type="button";addBtn.className="green bm-add";addBtn.textContent="添加商品";
-  addBtn.addEventListener("click",()=>{
-    const used=new Set(blackMarketDraft.list.map(x=>x.itemId));
-    const next=BLACK_MARKET_ITEMS.find(x=>!used.has(x.itemId));
-    if(!next){notice("清单里已经包含全部商品了。");return;}
-    blackMarketDraft.list.push({itemId:next.itemId,discount:next.def});
-    renderBlackMarketForm();
-  });
-  form.appendChild(addBtn);
-  const cntLabel=document.createElement("label");cntLabel.className="field-label";
-  cntLabel.textContent="预计采购总次数";cntLabel.htmlFor="bm-purchaseCnt";
-  form.appendChild(cntLabel);
-  const cntInput=document.createElement("input");
-  cntInput.type="number";cntInput.id="bm-purchaseCnt";
-  cntInput.min="1";cntInput.max="20";cntInput.step="1";
-  cntInput.value=String(blackMarketDraft.purchaseCnt);
-  cntInput.setAttribute("aria-label","预计采购总次数");
-  form.appendChild(cntInput);
-  const foot=document.createElement("p");foot.className="template-note";
-  foot.textContent="点「确定」保存清单，跑日常时自动同步到每个号；点「保存并同步到勾选账号」现在就把清单写进上面勾选的号（只同步清单，不采购）。清单可通过导出配置保存。";
-  form.appendChild(foot);
-}
-function saveBlackMarketFromForm(syncNow){
-  const cntInput=$("bm-purchaseCnt");
-  if(cntInput)blackMarketDraft.purchaseCnt=Math.floor(Number(cntInput.value)||0);
-  const cfg=normalizeBlackMarket(blackMarketDraft);
-  if(!cfg.list.length){notice("清单里至少留一个商品，或者点取消不改。");return;}
-  state.blackMarket=cfg;
-  closeBlackMarketModal();
-  log("黑市采购清单已保存："+blackMarketSummary(cfg)+"。","ok");
-  notice("黑市采购清单已保存，跑日常时按清单购买。");
-  if(syncNow){
-    runBatchAction("同步黑市采购清单",async(agent)=>{
-      await syncBlackMarketList(agent);
-      return "采购清单已同步进游戏（"+blackMarketSummary(cfg)+"）";
-    });
-  }
-}
 /* ============ 导入与按钮 ============ */
 function readFileBuffer(file){
   if(file&&typeof file.arrayBuffer==="function"){
@@ -5473,7 +5345,7 @@ function exportConfig(){
   a.href=URL.createObjectURL(blob);a.download="小柒咸鱼日常配置.json";
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  log("配置已导出（功能开关、任务模板、黑市采购清单和各功能设置，不含账号和安全密码）。","ok");
+  log("配置已导出（功能开关、任务模板和各功能设置，不含账号和安全密码）。","ok");
 }
 async function importConfig(file){
   try{
@@ -5513,8 +5385,8 @@ async function importConfig(file){
     if(Number.isFinite(parsed.warGuessCoin))
       state.warGuess.coin=Math.max(1,Math.min(20,Math.floor(parsed.warGuessCoin)));
     applySettingsToUI();updateArenaNote();
-    log("配置已导入，功能开关、任务模板和黑市采购清单已恢复。","ok");
-    notice("配置已导入，功能开关、任务模板和黑市采购清单已恢复。");
+    log("配置已导入，功能开关和任务模板已恢复。","ok");
+    notice("配置已导入，功能开关和任务模板已恢复。");
   }catch(e){
     log("导入配置失败：文件不是之前导出的配置 JSON。","err");
     notice("导入配置失败：文件不是之前导出的配置 JSON。");
@@ -5705,20 +5577,12 @@ function init(){
   });
   ($("mainlineBtn")||{addEventListener(){}}).addEventListener("click",()=>notice("主线推关还没接入，先用批量功能跑日常。"));
   $("schedBtn").addEventListener("click",()=>notice("定时自动跑还没接入，现在点「开始执行」手动跑。"));
-  $("blackMarketBtn").addEventListener("click",openBlackMarketModal);
   $("templateBtn").addEventListener("click",openTemplateModal);
   $("templateClose").addEventListener("click",closeTemplateModal);
   $("templateCancel").addEventListener("click",closeTemplateModal);
   $("templateSave").addEventListener("click",saveTemplateFromForm);
   $("templateOverlay").addEventListener("click",e=>{
     if(e.target===$("templateOverlay"))closeTemplateModal();
-  });
-  $("blackMarketClose").addEventListener("click",closeBlackMarketModal);
-  $("blackMarketCancel").addEventListener("click",closeBlackMarketModal);
-  $("blackMarketSave").addEventListener("click",()=>saveBlackMarketFromForm(false));
-  $("blackMarketSync").addEventListener("click",()=>saveBlackMarketFromForm(true));
-  $("blackMarketOverlay").addEventListener("click",e=>{
-    if(e.target===$("blackMarketOverlay"))closeBlackMarketModal();
   });
   $("funcTabs").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-tab]");if(!btn)return;
@@ -5787,6 +5651,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217c";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261217d";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
