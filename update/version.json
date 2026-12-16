@@ -1,0 +1,8 @@
+{"version":"1.1.0","files":[
+{"path":"main.js","url":"app/main.js"},
+{"path":"preload.js","url":"app/preload.js"},
+{"path":"hortor.js","url":"app/hortor.js"},
+{"path":"game-preload.js","url":"app/game-preload.js"},
+{"path":"package.json","url":"app/package.json"},
+{"path":"renderer/index.html","url":"app/renderer/index.html"},
+{"path":"renderer/engine.html","url":"app/renderer/engine.html"}]}

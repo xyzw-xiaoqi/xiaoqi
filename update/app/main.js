@@ -1,0 +1,220 @@
+// 小柒之王桌面版主进程：窗口/托盘/防休眠/自启/定时 + 微信扫码与手机登录本地转发
+const { app, BrowserWindow, Tray, Menu, ipcMain, powerSaveBlocker, nativeImage } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { encodePayload } = require('./hortor');
+
+const GAME_ID = 'xyzwapp';
+const PACKAGE_NAME = 'com.hortor.games.xyzw';
+const SIGN_PRINT = 'E6:F7:FE:A9:EC:8E:24:D0:4F:2A:32:50:28:78:E1:C5:5E:70:81:13';
+const SYS_INFO = JSON.stringify({ system: 'Android 12', hortorSDKVersion: '4.2.1-cn-release', model: 'ALN-AL80', brand: 'HUAWEI' });
+
+let win = null, tray = null, blockerId = null, quitting = false;
+let settings = { noSleep: false, autoStart: false, tray: true, timerOn: false, timerAt: '00:00' };
+let device = null, activeLoginMatchId = '';
+
+function profile() {
+  if (device) return device;
+  const file = path.join(app.getPath('userData'), 'device.json');
+  try { device = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) {}
+  if (!device || !device.androidId) {
+    device = { androidId: crypto.randomBytes(8).toString('hex'), distinctId: 'DID-' + crypto.randomUUID() };
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(device)); } catch (_) {}
+  }
+  return device;
+}
+
+async function http(url, opts) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch(url, { ...opts, signal: ctrl.signal });
+    return { status: r.status, text: await r.text() };
+  } finally { clearTimeout(t); }
+}
+
+async function combLogin(payload) {
+  const d = profile();
+  const q = new URLSearchParams({
+    gameId: GAME_ID, timestamp: String(Math.floor(Date.now() / 1000)),
+    version: 'android-4.2.1-cn-release', cryptVersion: '1.1.0', gameTp: 'app',
+    system: 'android', deviceUniqueId: d.distinctId, packageName: PACKAGE_NAME,
+  });
+  const r = await http('https://comb-platform.hortorgames.com/comb-login-server/api/v1/login?' + q, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', Accept: 'application/json' },
+    body: encodePayload(payload),
+  });
+  const json = JSON.parse(r.text);
+  if (!json.meta || json.meta.errCode !== 0) throw new Error((json.meta && json.meta.errMsg) || ('登录失败 HTTP ' + r.status));
+  if (!json.data || !json.data.combUser) throw new Error('登录响应缺少用户凭据');
+  return json.data.combUser;
+}
+
+function applySettings(s) {
+  settings = { ...settings, ...(s || {}) };
+  if (settings.noSleep && blockerId === null) blockerId = powerSaveBlocker.start('prevent-app-suspension');
+  if (!settings.noSleep && blockerId !== null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
+  try { app.setLoginItemSettings({ openAtLogin: !!settings.autoStart }); } catch (_) {}
+  return true;
+}
+
+// 定时：每 20 秒检查，到点通知渲染层跑勾选账号日常
+let lastFired = '';
+setInterval(() => {
+  if (!settings.timerOn || !win) return;
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const stamp = now.toDateString() + hhmm;
+  if (hhmm === settings.timerAt && stamp !== lastFired) {
+    lastFired = stamp;
+    win.webContents.send('timer-fire');
+  }
+}, 20000);
+
+ipcMain.handle('apply-settings', (_e, s) => applySettings(s));
+
+ipcMain.handle('wx-qr', async () => {
+  const scopes = ['snsapi_base,snsapi_userinfo,snsapi_friend,snsapi_message', 'snsapi_userinfo,snsapi_friend'];
+  let lastErr = '';
+  for (const scope of scopes) {
+    const url = 'https://open.weixin.qq.com/connect/app/qrconnect?appid=wxfb0d5667e5cb1c44'
+      + '&bundleid=com.hortor.games.xyzw&scope=' + encodeURIComponent(scope) + '&state=weixin';
+    const r = await http(url, { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } });
+    const m = r.text.match(/auth_qrcode[^>]*src=["']([^"']+)["']/i)
+      || r.text.match(/\/connect\/qrcode\/([A-Za-z0-9_-]+)/)
+      || r.text.match(/uuid["'=:\s]+([A-Za-z0-9_-]{10,})/);
+    if (m) {
+      const uuid = m[1].includes('/') ? m[1].split('/').pop().split('?')[0] : m[1];
+      return { qrUrl: 'https://open.weixin.qq.com/connect/qrcode/' + uuid, uuid };
+    }
+    const em = r.text.match(/weui_msg_title[^>]*>([^<]+)</);
+    lastErr = em ? em[1].trim() : ('HTTP ' + r.status);
+  }
+  throw new Error('二维码获取失败：' + lastErr + '。可改用手机号登录或 bin 导入');
+});
+
+ipcMain.handle('wx-poll', async (_e, uuid) => {
+  const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&_=' + Date.now(), {});
+  if (r.text.includes('wx_errcode=405')) {
+    const cm = r.text.match(/wx_redirecturl='[^']*code=([a-zA-Z0-9]+)/);
+    if (!cm) return { state: 'waiting' };
+    const d = profile();
+    const combUser = await combLogin({
+      gameId: GAME_ID, code: cm[1], gameTp: 'app', sysInfo: SYS_INFO, channel: 'android',
+      appFrom: 'com.tencent.mm', noLogin: '2', distinctId: d.distinctId, state: 'hortor',
+      packageName: PACKAGE_NAME, tp: 'app-we', signPrint: SIGN_PRINT,
+    });
+    return { state: 'done', combUser };
+  }
+  if (r.text.includes('wx_errcode=404')) return { state: 'scanned' };
+  if (r.text.includes('wx_errcode=403') || r.text.includes('wx_errcode=402')) return { state: 'expired' };
+  return { state: 'waiting' };
+});
+
+ipcMain.handle('phone-send', async (_e, phone) => {
+  const d = profile();
+  activeLoginMatchId = Date.now() + '_' + crypto.randomBytes(16).toString('hex');
+  const r = await http('https://comb-platform.hortorgames.com/ucenter-app-server/api/v1/login/verify/code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' },
+    body: JSON.stringify({
+      gameId: GAME_ID, gameTp: 'app', accountNum: phone, sysInfo: SYS_INFO,
+      activeLoginMatchId, channel: 'android', verifyCodeTp: 'login', distinctId: d.distinctId,
+      oaidThirdSdk: '', ipv6: '', limit: true, packageName: PACKAGE_NAME, signPrint: SIGN_PRINT,
+      androidId: d.androidId, oaId: '', oaid: '',
+    }),
+  });
+  const json = JSON.parse(r.text);
+  if (!json.meta || json.meta.errCode !== 0) throw new Error((json.meta && json.meta.errMsg) || '验证码发送失败');
+  return json.data || {};
+});
+
+ipcMain.handle('phone-login', async (_e, phone, code) => {
+  if (!activeLoginMatchId) throw new Error('请先获取验证码');
+  const d = profile();
+  const combUser = await combLogin({
+    gameId: GAME_ID, sysInfo: SYS_INFO, activeLoginMatchId, smsCode: code, mobile: phone,
+    channel: 'android', distinctId: d.distinctId, oaidThirdSdk: '', ipv6: '',
+    packageName: PACKAGE_NAME, signPrint: SIGN_PRINT, tp: 'app-mobile',
+    androidId: d.androidId, oaId: '', oaid: '',
+  });
+  return { combUser };
+});
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 900, minHeight: 600,
+    title: '小柒之王', autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, webviewTag: true,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.on('close', (e) => {
+    if (!quitting && settings.tray) { e.preventDefault(); win.hide(); }
+  });
+  win.on('closed', () => { win = null; });
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, 'icon.png');
+  const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
+  tray = new Tray(icon);
+  tray.setToolTip('小柒之王');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开小柒之王', click: () => { if (win) { win.show(); win.focus(); } else createWindow(); } },
+    { label: '退出', click: () => { quitting = true; app.quit(); } },
+  ]));
+  tray.on('double-click', () => { if (win) { win.show(); win.focus(); } else createWindow(); });
+}
+
+app.whenReady().then(() => {
+  profile();
+  createWindow();
+  try { createTray(); } catch (_) {}
+  app.on('activate', () => { if (!win) createWindow(); });
+});
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
+
+// ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
+const { dialog } = require('electron');
+const APP_VERSION = '1.1.0';
+const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
+async function checkUpdate(manual) {
+  try {
+    const r = await http(UPDATE_BASE + 'version.json?t=' + Date.now(), {});
+    if (r.status !== 200) throw new Error('版本信息获取失败 HTTP ' + r.status);
+    const meta = JSON.parse(r.text);
+    if (!meta.version || meta.version === APP_VERSION) {
+      if (manual && win) dialog.showMessageBox(win, { message: '已是最新版 v' + APP_VERSION });
+      return { updated: false, version: APP_VERSION };
+    }
+    const files = Array.isArray(meta.files) ? meta.files : [];
+    if (!files.length) throw new Error('更新包为空');
+    for (const f of files) {
+      const fr = await http(UPDATE_BASE + f.url + '?t=' + Date.now(), {});
+      if (fr.status !== 200 || !fr.text) throw new Error('下载失败：' + f.path);
+      const dest = path.join(__dirname, f.path);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      try { fs.copyFileSync(dest, dest + '.bak'); } catch (_) {}
+      fs.writeFileSync(dest, fr.text);
+    }
+    if (win) {
+      const { response } = await dialog.showMessageBox(win, {
+        message: '已更新到 v' + meta.version + '，重启生效', buttons: ['立即重启', '稍后'], defaultId: 0,
+      });
+      if (response === 0) { quitting = true; app.relaunch(); app.exit(0); }
+    }
+    return { updated: true, version: meta.version };
+  } catch (e) {
+    if (manual && win) dialog.showMessageBox(win, { message: '检查更新失败：' + (e.message || e) + '\n当前版本 v' + APP_VERSION + ' 可继续使用' });
+    return { updated: false, error: String(e.message || e) };
+  }
+}
+ipcMain.handle('check-update', () => checkUpdate(true));
+ipcMain.handle('app-version', () => APP_VERSION);
+app.whenReady().then(() => setTimeout(() => checkUpdate(false), 8000));
