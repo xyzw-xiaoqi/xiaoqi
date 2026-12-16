@@ -128,8 +128,10 @@ function ensureLocalServer() {
       fs.createReadStream(fp).pipe(res);
     } catch (e) { res.writeHead(502); res.end(String(e.message || e)); }
   });
-  srv.listen(0, '127.0.0.1', () => { localPort = srv.address().port; xqLog('local server port=' + localPort); });
-  return 0;
+  localPort = 39690;
+  srv.on('error', (e) => xqLog('local server error ' + e.message));
+  srv.listen(localPort, '127.0.0.1', () => xqLog('local server port=' + localPort));
+  return localPort;
 }
 function gameUrl() {
   // 微信小游戏包已解包：生成 wx 适配层 index.html 到解包目录，用新版客户端进游戏
@@ -307,7 +309,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.3.5';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
