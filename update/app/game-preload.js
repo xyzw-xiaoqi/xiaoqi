@@ -202,76 +202,30 @@
     return u;
   }
   var origFetch = window.fetch;
-  // 预取 authuser/serverlist：游戏请求时直接给缓存，避免上游慢响应触发游戏超时弹「加载失败」
-  var xqLoginCache = {};
-  function xqPrefetchLogin() {
-    if (!origFetch) return;
-    var buf = binBytes(); if (!buf) return;
-    ['authuser', 'serverlist'].forEach(function (name) {
-      var url = 'https://xxz-xyzw.hortorgames.com/login/' + name + '?_seq=1';
-      var t0 = Date.now();
-      xqLoginCache[name] = origFetch.call(window, proxy(url), {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf,
-      }).then(function (r) {
-        return r.arrayBuffer().then(function (ab) {
-          var info = '';
-          try {
-            var msg = xqBonDecode(new Uint8Array(ab));
-            var d = (msg && msg.body instanceof Uint8Array) ? xqBonDecode(msg.body) : msg;
-            if (d && typeof d === 'object') {
-              info = ' keys=' + Object.keys(d).join(',');
-              ['code', 'errCode', 'errorCode', 'ret', 'status'].forEach(function (k) {
-                if (d[k] !== undefined) info += ' ' + k + '=' + d[k];
-              });
-              if (msg && msg.cmd !== undefined) info += ' cmd=' + msg.cmd;
-            }
-          } catch (e) { info = ' bonErr=' + (e && e.message || e); }
-          log('prefetch ' + name + ' status=' + r.status + ' len=' + ab.byteLength + ' ms=' + (Date.now() - t0) + info);
-          return { status: r.status, ab: ab };
-        });
-      }).catch(function (e) { log('prefetch ' + name + ' fail ' + e); return null; });
-    });
-  }
+  /* v1.5.4 同源 game.html 结构：登录只走 wx.request 游戏自建包体直连转发，
+     这里不再预取/缓存/换包体（双重拦截导致 seq 不匹配、authuser 后不进 serverlist）。 */
   if (origFetch) {
-    xqPrefetchLogin();
     window.fetch = function (input, init) {
       var url = realUrl(typeof input === 'string' ? input : (input && input.url));
-      try {
-        if (isLoginUrl(url)) {
-          var buf = binBytes();
-          log('fetch req '+url); log('fetch login ' + url + ' bin=' + (buf ? buf.length : 0));
-          if (buf) { init = init || {}; init.method = 'POST'; init.body = buf;
-            init.headers = { 'Content-Type': 'application/octet-stream' };
-            if (typeof input !== 'string') input = url; }
-          var cname = url.indexOf('/login/authuser') >= 0 ? 'authuser' : 'serverlist';
-          if (xqLoginCache[cname]) {
-            log('fetch login cache hit ' + cname);
-            return xqLoginCache[cname].then(function (c) {
-              if (!c) return origFetch.call(window, proxy(url), init);
-              return new Response(c.ab.slice(0), { status: c.status, headers: { 'Content-Type': 'application/octet-stream' } });
-            });
-          }
-        }
-      } catch (e) { log('fetch hook err ' + e); }
-      // wx.login 是假 code，comb 登录必被拒循环；bin 的 info 就是 combUser，直接放行
       try {
         if (url && /comb-login-server\/api\/v1\/login(\?|$)/.test(url)) {
           var li = JSON.parse(localStorage.getItem('xq_login_info') || 'null');
           if (li && li.info) {
             log('comb-login bypass combUser len=' + String(li.info).length);
+            var cu = li.info; try { var pj = JSON.parse(li.info); if (pj && typeof pj === 'object') cu = pj; } catch (e) {}
+            var sdk = (cu && cu.combSdkInfo) || { uniqueId: (cu && cu.uniqueId) || '', userId: (cu && cu.userId) || '', isAuth: true, hasUserInfo: true, isNewUser: false };
             return Promise.resolve(new Response(JSON.stringify({
               meta: { errCode: 0, errMsg: 'success' },
-              data: { combUser: li.info, isNewUser: false }
+              data: { combUser: cu, combSdkInfo: sdk, envCombSdkInfo: null, isNewUser: false }
             }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
           }
         }
       } catch (e) { log('comb bypass err ' + e); }
-      var p = origFetch.call(this, proxy(typeof input==='string'?input:url), init);
+      var target = (typeof input === 'string') ? proxy(input) : input;
+      var p = origFetch.call(this, target, init);
       try { p.then(function (r) {
-        if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0) {
-          r.clone().arrayBuffer().then(function (ab) {
-            if(r.status!==200||/login|authuser|serverlist|manifest/.test(url))log('fetch resp '+String(url).slice(0,120)+' status='+r.status+' len='+ab.byteLength);
-          }).catch(function () {});
+        if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0 && (r.status !== 200 || /login|authuser|serverlist|manifest/.test(url))) {
+          log('fetch resp ' + String(url).slice(0, 120) + ' status=' + r.status);
         }
       }).catch(function () {}); } catch (_) {}
       return p;
@@ -286,11 +240,7 @@
   XMLHttpRequest.prototype.send = function (body) {
     var xhr = this;
     try {
-      if (isLoginUrl(xhr.__xqUrl)) {
-        var buf = binBytes();
-        log('xhr login ' + xhr.__xqUrl + ' bin=' + (buf ? buf.length : 0));
-        if (buf) { try { xhr.setRequestHeader('Content-Type', 'application/octet-stream'); } catch (_) {} body = buf; }
-      }
+      if (isLoginUrl(xhr.__xqUrl)) log('xhr login passthrough ' + xhr.__xqUrl);
       if (xhr.__xqUrl) { log('xhr req '+xhr.__xqMethod+' '+xhr.__xqUrl+' body='+(body?printable(body instanceof ArrayBuffer?new Uint8Array(body):(body instanceof Uint8Array?body:new TextEncoder().encode(String(body)))):'')); }
       if (xhr.__xqUrl && String(xhr.__xqUrl).indexOf('hortorgames') >= 0 && String(xhr.__xqUrl).indexOf('-res') < 0) {
         xhr.addEventListener('load', function () {

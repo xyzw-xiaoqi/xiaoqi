@@ -139,9 +139,9 @@ function gameUrl() {
     const extDir = extractedDir();
     if (fs.existsSync(path.join(extDir, 'game.js'))) {
       const tpl = path.join(__dirname, 'wx-index.html');
-      if (fs.existsSync(tpl)) fs.copyFileSync(tpl, path.join(extDir, 'index.html'));
+      if (fs.existsSync(tpl)) { fs.copyFileSync(tpl, path.join(extDir, 'game.html')); fs.copyFileSync(tpl, path.join(extDir, 'index.html')); }
       const port = ensureLocalServer();
-      if (port) return 'http://127.0.0.1:' + port + '/index.html';
+      if (port) return 'http://127.0.0.1:' + port + '/game.html';
       return pathToFileURL(path.join(extDir, 'index.html')).href;
     }
   } catch (_) {}
@@ -315,7 +315,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.3';
+const APP_VERSION = '1.5.4';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

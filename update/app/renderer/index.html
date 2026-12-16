@@ -1163,24 +1163,24 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         wv.setAttribute('allowpopups','');
         wv.setAttribute('webpreferences','webSecurity=no,allowRunningInsecureContent=yes,contextIsolation=no');
         wv.setAttribute('preload',new URL('../game-preload.txt',location.href).href);
-        let injected=false, navCount=0;
-        // 游戏包会反复自导航/刷新（[object Object]），打断所有 fetch 导致黑屏：拦掉后续导航
+        let navCount=0;
         wv.addEventListener('will-navigate',e=>{
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
-        wv.addEventListener('dom-ready',async()=>{
-          try{wv.setAudioMuted(s.mute!==false);}catch(_){}
-          if(injected)return;injected=true;
+        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}});
+        // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
+        (async()=>{
+          let src=GAME_URL;
           try{
             const api=xq();const login=api&&api.getLogin?await api.getLogin(a.key):null;
-            if(login){
-              await wv.executeJavaScript('localStorage.setItem("xq_login_info",'+JSON.stringify(JSON.stringify(login))+');localStorage.setItem("current_bin_id",'+JSON.stringify(String(a.key))+');'+(login.binHex?'localStorage.setItem("bin_data_"+'+JSON.stringify(String(a.key))+','+JSON.stringify(login.binHex)+');':'')+'localStorage.setItem("bin_file_list",'+JSON.stringify(JSON.stringify([{id:String(a.key),name:acctName(a)}]))+')');
-              wv.reload();
+            if(login&&login.binHex){
+              const hp=new URLSearchParams({binId:String(a.key),bin:login.binHex,login:JSON.stringify(login),name:acctName(a)});
+              src=GAME_URL+'#'+hp.toString();
             }
-          }catch(e){console.warn('login inject',e);}
-        });
-        wv.src=GAME_URL;
+          }catch(e){console.warn('login fragment',e);}
+          wv.src=src;
+        })();
         card.appendChild(wv);
         new ResizeObserver(()=>{if(card.dataset.big)return;const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
           all[a.key]={w:card.offsetWidth,h:card.offsetHeight};

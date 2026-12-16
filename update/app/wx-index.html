@@ -363,6 +363,19 @@ try{
     return origDispatch.call(this,ev);
   };
 }catch(e){log('dispatchEvent patch fail '+e);}
+/* 管理器同源传 bin：启动前经 fragment 传入，落 localStorage 后清掉 fragment，
+   游戏只加载一次（旧版 dom-ready 注入+reload 导致双重加载打断登录）。 */
+try{
+  if(location.hash&&location.hash.length>1){
+    var hp=new URLSearchParams(location.hash.slice(1));
+    var bid=hp.get('binId'), bhex=hp.get('bin'), blogin=hp.get('login');
+    if(bid&&bhex){localStorage.setItem('current_bin_id',bid);localStorage.setItem('bin_data_'+bid,bhex);
+      localStorage.setItem('bin_file_list',JSON.stringify([{id:bid,name:hp.get('name')||bid}]));}
+    if(blogin)localStorage.setItem('xq_login_info',blogin);
+    history.replaceState(null,'',location.pathname+location.search);
+    log('fragment bin intake id='+(bid||'none')+' binLen='+(bhex?bhex.length/2:0)+' login='+(blogin?'yes':'no'));
+  }
+}catch(e){log('fragment bin intake err '+e);}
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
