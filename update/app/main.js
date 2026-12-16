@@ -236,6 +236,7 @@ app.on('web-contents-created', (_e, contents) => {
 app.whenReady().then(() => {
   profile();
   maybeExtractWxapkg();
+  try { const u=gameUrl(); fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'), new Date().toISOString()+' [xq] gameUrl='+u+'\n'); } catch(e) {}
   createWindow();
   try { createTray(); } catch (_) {}
   app.on('activate', () => { if (!win) createWindow(); });
@@ -245,7 +246,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.2.6';
+const APP_VERSION = '1.2.7';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
