@@ -1051,6 +1051,26 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   document.title='小柒之王';
   let GAME_URL='https://xxz-xyzw-res.hortorgames.com/h5web/';
   if(window.xqDesktop.gameUrl)window.xqDesktop.gameUrl().then(u=>{if(u)GAME_URL=u;}).catch(()=>{});
+  /* 账号持久化到 userData 文件：启动恢复 + 每5秒保存（非空才存，防启动竞态覆盖） */
+  (function(){
+    if(!window.xqDesktop.accountsLoad)return;
+    let lastSaved='',restored=false;
+    function eng(){try{return document.getElementById('engine').contentWindow.__xq;}catch(_){return null;}}
+    window.xqDesktop.accountsLoad().then(str=>{
+      if(!str)return;
+      let tries=0;
+      const iv=setInterval(()=>{
+        const api=eng();tries++;
+        if(api&&api.restoreSnapshotString){restored=api.restoreSnapshotString(str);clearInterval(iv);}
+        else if(tries>40)clearInterval(iv);
+      },500);
+    }).catch(()=>{});
+    setInterval(()=>{
+      const api=eng();if(!api||!api.snapshotString)return;
+      const str=api.snapshotString();
+      if(str&&str!==lastSaved){lastSaved=str;window.xqDesktop.accountsSave(str).catch(()=>{});}
+    },5000);
+  })();
   const views=new Map();
   function uiSettings(){try{return JSON.parse(localStorage.getItem('xq-ui-settings')||'{}');}catch(_){return{};}}
   function syncSettings(){const s=uiSettings();const tOn=document.getElementById('timerOn'),tAt=document.getElementById('timerAt');

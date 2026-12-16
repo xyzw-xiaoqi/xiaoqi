@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('xqDesktop', {
   wxPoll: (uuid) => ipcRenderer.invoke('wx-poll', uuid),
   phoneSend: (phone) => ipcRenderer.invoke('phone-send', phone),
   phoneLogin: (phone, code) => ipcRenderer.invoke('phone-login', phone, code),
+  accountsLoad: () => ipcRenderer.invoke('accounts-load'),
+  accountsSave: (str) => ipcRenderer.invoke('accounts-save', str),
   checkUpdate: () => ipcRenderer.invoke('check-update'),
   appVersion: () => ipcRenderer.invoke('app-version'),
   onTimer: (cb) => ipcRenderer.on('timer-fire', () => cb()),

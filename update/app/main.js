@@ -117,6 +117,17 @@ function gameUrl() {
   return 'https://xxz-xyzw-res.hortorgames.com/h5web/';
 }
 ipcMain.handle('game-url', () => gameUrl());
+// 账号持久化：存 userData 文件（IndexedDB/localStorage 在 file:// 下重启会丢）
+ipcMain.handle('accounts-load', () => {
+  try { return fs.readFileSync(path.join(app.getPath('userData'), 'accounts.json'), 'utf8'); } catch (_) { return ''; }
+});
+ipcMain.handle('accounts-save', (_e, str) => {
+  try {
+    if (!str || typeof str !== 'string' || str.length > 20 * 1024 * 1024) return false;
+    const f = path.join(app.getPath('userData'), 'accounts.json');
+    fs.writeFileSync(f + '.tmp', str); fs.renameSync(f + '.tmp', f); return true;
+  } catch (_) { return false; }
+});
 
 ipcMain.handle('wx-qr', async () => {
   const scopes = ['snsapi_base,snsapi_userinfo,snsapi_friend,snsapi_message', 'snsapi_userinfo,snsapi_friend'];
@@ -246,7 +257,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.2.8';
+const APP_VERSION = '1.2.9';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

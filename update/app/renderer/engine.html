@@ -5923,6 +5923,10 @@ init();
   }
   function push(){try{parent.postMessage(snap(),"*");}catch(_){}}
   window.__xq={
+    snapshotString:function(){try{if(!state.bins.length)return "";return JSON.stringify(encodeForLocal(snapshotAccounts()));}catch(_){return "";}},
+    restoreSnapshotString:function(str){try{var snap=decodeFromLocal(JSON.parse(str));if(!snap||!snap.bins||!snap.bins.length)return false;
+      snap.savedAt=Date.now();localStorage.setItem("xq-xyzw-accounts",JSON.stringify(encodeForLocal(snap)));
+      restoreAccounts().then(push);return true;}catch(_){return false;}},
     importFiles:function(files){return importBins(files);},
     toggle:function(key,on){var e=allEntries().find(x=>x.key===key);if(!e)return;
       if(on)queueAutoLight(e);else unlightEntry(e);push();},
