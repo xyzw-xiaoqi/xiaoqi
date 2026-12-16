@@ -6,13 +6,14 @@
 <title>小柒之王 · 核心版预览</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:#1c2733}
-header{background:#3b6fe0;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-header b{font-size:17px}header .tag{background:#ffffff33;padding:2px 8px;border-radius:10px;font-size:12px}
-nav{display:flex;gap:4px;margin-left:auto}
-nav button{background:transparent;border:0;color:#dbe7ff;font-size:15px;padding:7px 16px;cursor:pointer;border-radius:8px 8px 0 0}
-nav button.on{background:#fff;color:#3b6fe0;font-weight:700}
 main{display:flex;gap:10px;padding:10px;align-items:stretch}
-aside{width:340px;flex:0 0 340px;background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;max-height:calc(100vh - 76px);overflow:auto}
+aside{width:340px;flex:0 0 340px;background:#fff;border-radius:12px;padding:0;display:flex;flex-direction:column;max-height:calc(100vh - 20px);overflow:hidden}
+.brand{background:#3b6fe0;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex:none}
+.brand b{font-size:16px}.brand .tag{background:#ffffff33;padding:2px 8px;border-radius:10px;font-size:12px}
+nav{display:flex;background:#fff;border-bottom:1px solid #dbe3ee;flex:none}
+nav button{flex:1;background:#fff;border:0;border-bottom:3px solid transparent;color:#33475e;font-size:15px;padding:10px 0 8px;cursor:pointer}
+nav button.on{color:#3b6fe0;font-weight:700;border-bottom-color:#3b6fe0}
+.panels{padding:12px;overflow:auto;flex:1;min-height:0}
 .subtabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
 .subtabs button{flex:1;border:1px solid #cfd9e6;background:#f4f7fc;border-radius:8px;padding:6px 2px;cursor:pointer;font-size:13px;white-space:nowrap}
 .subtabs button.on{background:#3b6fe0;color:#fff;border-color:#3b6fe0;font-weight:700}
@@ -28,7 +29,7 @@ aside{width:340px;flex:0 0 340px;background:#fff;border-radius:12px;padding:12px
 .acct .st{font-size:12px;color:#7a8794}.acct .st.ok{color:#22a55b}
 .acct button{border:1px solid #cfd9e6;background:#fff;border-radius:6px;cursor:pointer;padding:3px 7px}
 .acct button.play{background:#22a55b;color:#fff;border-color:#22a55b;font-weight:700}
-section{flex:1;background:#fff;border-radius:12px;padding:14px;min-width:0;max-height:calc(100vh - 76px);overflow:auto}
+section{flex:1;background:#fff;border-radius:12px;padding:14px;min-width:0;max-height:calc(100vh - 20px);overflow:auto}
 section h3{margin:4px 0 10px}
 iframe#engine{position:absolute;width:0;height:0;border:0;visibility:hidden}
 #runLog{background:#0f1722;color:#d7e3f2;border-radius:10px;padding:10px 12px;height:260px;overflow:auto;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
@@ -72,17 +73,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 .cal div{padding:5px 0;border-radius:6px;background:#f4f7fc}.cal div.today{background:#3b6fe0;color:#fff;font-weight:700}
 .cal div.hd{background:none;color:#7a8794}
 small.mut{color:#7a8794}
-@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:none}section{max-height:none}}
+@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:none}.panels{overflow:visible}section{max-height:none}}
 </style>
 </head>
 <body>
-<header><b>小柒之王</b><span class="tag">核心版预览 · 网页版</span>
+<main>
+<aside>
+<div class="brand"><b>小柒之王</b><span class="tag">核心版预览 · 网页版</span></div>
 <nav>
 <button data-tab="acct" class="on">账号</button><button data-tab="game">游戏</button>
 <button data-tab="script">脚本</button><button data-tab="set">设置</button>
-</nav></header>
-<main>
-<aside>
+</nav>
+<div class="panels">
 <!-- ===== 账号面板 ===== -->
 <div id="panel-acct">
   <div class="row">
@@ -100,6 +102,8 @@ small.mut{color:#7a8794}
     <button data-addicon="dy"><span>🎵</span>抖音</button>
     <button data-addicon="more"><span>▦</span>更多</button>
   </div>
+  <div class="row"><label><input type="checkbox" id="all"> 全选</label>
+    <input id="search" placeholder="搜索角色ID、大区、角色名称…"></div>
   <div id="drop">拖拽 bin 文件或文件夹到此处<br><small id="dropInfo">还没加载文件</small></div>
   <div class="row" style="margin-top:8px">
     <button class="btn sm" id="btnPickFiles">选择文件</button>
@@ -109,8 +113,6 @@ small.mut{color:#7a8794}
   </div>
   <input type="file" id="file" accept=".bin" multiple class="hidden">
   <input type="file" id="folder" webkitdirectory class="hidden">
-  <div class="row"><label><input type="checkbox" id="all"> 全选</label>
-    <input id="search" placeholder="搜索角色ID、大区、角色名称…"></div>
   <button class="btn primary hidden" id="btnPending" style="width:100%;margin-bottom:8px">继续添加账号</button>
   <div id="accounts"><p style="color:#7a8794;font-size:14px">还没账号。拖 bin 进来，或点上面图标添加，识别出全部角色后选号添加。</p></div>
   <p style="font-size:12px;color:#7a8794;margin:8px 0 0">绿色 ▶ = 进入游戏（桌面版多开进游戏，网页版先点亮登录验证）；托儿索 = 托管自动日常；账号只存这台设备浏览器，不上传。</p>
@@ -359,6 +361,7 @@ small.mut{color:#7a8794}
         <input type="number" data-setnum="memGuardMb" style="width:72px"> MB 拒绝启动</div>
     </div>
   </div>
+</div>
 </div>
 </aside>
 
