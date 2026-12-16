@@ -7,7 +7,7 @@
   // 版本门：官方 h5web 资源停在 1.90.3，服务器要求新客户端会弹强制下载。
   // 提前锁定版本号为新版，game-defines 的赋值会被 setter 吞掉。
   try {
-    var spoof = { GAME_VERSION: '2.36.8-h5web', CODE_VERSION: '2.36.8' };
+    var spoof = { GAME_VERSION: '2.58.1-h5web', CODE_VERSION: '2.58.1' };
     Object.keys(spoof).forEach(function (k) {
       Object.defineProperty(window, k, {
         configurable: true, enumerable: true,
