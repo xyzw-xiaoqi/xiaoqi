@@ -5895,13 +5895,34 @@ init();
 <script>
 /* 桌面核心版预览桥：把引擎状态同步给外壳界面（同源 iframe） */
 (function(){
+  function cleanLog(t){return String(t)
+    .replace(/Token列表/g,"账号列表").replace(/添加Token/g,"添加账号")
+    .replace(/批量功能/g,"一键自动日常").replace(/批量日常/g,"自动日常")
+    .replace(/这台手机/g,"这台设备").replace(/弹窗里/g,"选号弹窗里")
+    .replace(/弹窗的服务器角色列表/g,"选号弹窗").replace(/添加弹窗/g,"选号弹窗")
+    .replace(/完成，去账号列表/g,"完成").replace(/点「完成」[^。]*。/g,"");}
   function snap(){
     try{
-      return {type:"xq-state",running:!!state.running,
+      markPendingStates();
+      var logBox=document.getElementById("log");
+      var logs=logBox?Array.from(logBox.children)
+        .filter(function(el){return !el.classList.contains("logempty");})
+        .slice(-120).map(function(el,i){
+          var t=el.querySelector(".t"),m=el.querySelector(".logmsg");
+          return {at:i+1,time:t?t.textContent.trim():"",text:cleanLog(m?m.textContent:el.textContent)};
+        }):[];
+      var bar=document.getElementById("bar"),pt=document.getElementById("progressText");
+      return {type:"xq-state",running:!!state.running,logs:logs,
+        progress:{text:pt?pt.textContent:"",pct:bar?parseFloat(bar.style.width)||0:0},
+        pending:state.pendingBins.map(function(b){return {id:b.id,name:b.name,status:b.status,error:b.error||"",
+          entries:b.entries.map(function(e){return {key:e.key,name:e.name,serverId:e.serverId,
+            roleId:e.roleId,power:e.power?formatPower(e.power):"",level:e.level||0,
+            isCurrent:!!e.isCurrent,alreadyAdded:!!e.alreadyAdded,dupPending:!!e.dupPending,
+            pickChecked:!!e.pickChecked};})};}),
         accounts:allEntries().map(e=>({key:e.key,name:e.displayName||e.name,serverId:e.serverId,
           checked:!!e.checked,lit:!!e.lit,batchChecked:!!e.batchChecked,
           status:e.runText||"",sync:(typeof entrySyncShort==="function"?entrySyncShort(e):"")}))};
-    }catch(err){return {type:"xq-state",running:false,accounts:[]};}
+    }catch(err){return {type:"xq-state",running:false,accounts:[],pending:[],logs:[]};}
   }
   function push(){try{parent.postMessage(snap(),"*");}catch(_){}}
   window.__xq={
@@ -5925,7 +5946,16 @@ init();
       if(!ready.length)throw new Error("账号都没点亮成功，看日志");
       await runDaily(ready);push();},
     stop:function(){state.stop=true;push();},
-    openAdd:function(){openAddModal("bin");}
+    openAdd:function(){openAddModal("bin");},
+    pendingPick:function(key,on){var e=pendingEntries().find(x=>x.key===key);
+      if(e){e.pickChecked=!!on;renderPending();}push();},
+    pendingAll:function(on){pendingEntries().forEach(e=>{
+      if(!e.alreadyAdded&&!e.dupPending)e.pickChecked=!!on;});renderPending();push();},
+    pendingAdd:function(keys){var list=keys?pendingEntries().filter(e=>keys.indexOf(e.key)>=0)
+      :pendingPicked();addPendingEntries(list);push();},
+    pendingCancel:function(){cancelPending();push();},
+    pendingCancelBin:function(id){state.pendingBins=state.pendingBins.filter(b=>b.id!==id);
+      renderPending();renderRoles();updateButtons();push();}
   };
   setInterval(push,1500);
   window.addEventListener("load",function(){setTimeout(push,800);});

@@ -30,7 +30,10 @@ aside{width:340px;flex:0 0 340px;background:#fff;border-radius:12px;padding:12px
 .acct button.play{background:#22a55b;color:#fff;border-color:#22a55b;font-weight:700}
 section{flex:1;background:#fff;border-radius:12px;padding:14px;min-width:0;max-height:calc(100vh - 76px);overflow:auto}
 section h3{margin:4px 0 10px}
-iframe#engine{width:100%;height:calc(100vh - 150px);border:0;border-radius:8px}
+iframe#engine{position:absolute;width:0;height:0;border:0;visibility:hidden}
+#runLog{background:#0f1722;color:#d7e3f2;border-radius:10px;padding:10px 12px;height:260px;overflow:auto;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
+#runLog .lt{color:#7d93ad}#progressWrap{height:10px;background:#e6ecf4;border-radius:6px;overflow:hidden;margin:8px 0}
+#progressBar{height:100%;width:0;background:#22a55b;transition:width .3s}
 iframe#game{width:100%;height:520px;border:1px solid #dbe3ee;border-radius:8px;background:#000}
 .hidden{display:none!important}
 .note{background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px}
@@ -69,7 +72,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 .cal div{padding:5px 0;border-radius:6px;background:#f4f7fc}.cal div.today{background:#3b6fe0;color:#fff;font-weight:700}
 .cal div.hd{background:none;color:#7a8794}
 small.mut{color:#7a8794}
-@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:none}section{max-height:none}iframe#engine{height:70vh}}
+@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:none}section{max-height:none}}
 </style>
 </head>
 <body>
@@ -108,6 +111,7 @@ small.mut{color:#7a8794}
   <input type="file" id="folder" webkitdirectory class="hidden">
   <div class="row"><label><input type="checkbox" id="all"> 全选</label>
     <input id="search" placeholder="搜索角色ID、大区、角色名称…"></div>
+  <button class="btn primary hidden" id="btnPending" style="width:100%;margin-bottom:8px">继续添加账号</button>
   <div id="accounts"><p style="color:#7a8794;font-size:14px">还没账号。拖 bin 进来，或点上面图标添加，识别出全部角色后选号添加。</p></div>
   <p style="font-size:12px;color:#7a8794;margin:8px 0 0">绿色 ▶ = 进入游戏（桌面版多开进游戏，网页版先点亮登录验证）；托儿索 = 托管自动日常；账号只存这台设备浏览器，不上传。</p>
 </div>
@@ -358,12 +362,7 @@ small.mut{color:#7a8794}
 </div>
 </aside>
 
-<section id="tab-acct">
-  <div class="note">核心版预览：左边新界面对标全部模块，右边保留已验证的日常引擎（批量日常/副本/月度/模板/黑市清单都在里面）。标「桌面版生效」的设置现在能改能保存，进游戏多开、扫码、引擎加速等到桌面版真正生效。</div>
-  <iframe id="engine" src="engine.html" title="日常引擎"></iframe>
-</section>
-
-<section id="tab-dash" class="hidden">
+<section id="tab-dash">
   <div id="gameBox" class="hidden">
     <h3>游戏窗口</h3>
     <div class="note">网页版没法把 bin 登录态注入游戏窗口，内嵌打开多半停在登录页；点账号绿色 ▶ 直接多开进游戏在桌面版做。</div>
@@ -372,7 +371,15 @@ small.mut{color:#7a8794}
     <iframe id="game" title="游戏窗口"></iframe>
   </div>
   <div class="dash" id="dash"></div>
+  <div class="card" style="margin-top:10px"><h4>运行日志
+    <button class="btn sm" id="logCopy" style="float:right">复制日志</button>
+    <button class="btn sm" id="logClear" style="float:right;margin-right:6px">清空</button></h4>
+    <div id="progressText" style="font-size:13px;color:#5a6b7d">还没运行</div>
+    <div id="progressWrap"><div id="progressBar"></div></div>
+    <div id="runLog">导入 bin 添加账号、点亮或跑日常后，这里逐行显示进度。</div>
+  </div>
 </section>
+<iframe id="engine" src="engine.html" title="后台引擎" aria-hidden="true" tabindex="-1"></iframe>
 </main>
 
 <div class="modal hidden" id="addModal"><div class="box">
@@ -385,7 +392,7 @@ small.mut{color:#7a8794}
     <button class="btn" data-add="dy">抖音扫码</button>
   </div>
   <div id="add-bin">
-    <div id="drop2">拖拽 bin 文件到这里，或点这里选择（可多选）<br><small>识别出全部角色后，在引擎弹窗里点「添加」选号</small></div>
+    <div id="drop2">拖拽 bin 文件到这里，或点这里选择（可多选）<br><small>识别出全部角色后，在选号弹窗里点「添加」</small></div>
   </div>
   <div id="add-wx" class="hidden">
     <div class="note">微信扫码在纯静态网页里会被跨域拦截（CORS），预览版保留入口和流程，真正扫码在桌面版。点按钮会实际请求一次，失败如实提示。</div>
@@ -403,6 +410,19 @@ small.mut{color:#7a8794}
   <div id="add-qq" class="hidden"><div class="note">QQ 扫码需桌面版（还要本机装最新 NTQQ 客户端），网页版做不了，先留入口。</div></div>
   <div id="add-dy" class="hidden"><div class="note">抖音扫码需桌面版，网页版做不了，先留入口。</div></div>
   <p style="text-align:right"><button class="btn" id="addClose">关闭</button></p>
+</div></div>
+<div class="modal hidden" id="pendingModal"><div class="box" style="width:min(760px,96vw)">
+  <h3 style="margin-top:0">添加账号 · 选号</h3>
+  <p id="pendingSub" style="font-size:13px;color:#5a6b7d"></p>
+  <div id="pendingList"></div>
+  <div class="row" style="margin-top:12px">
+    <span id="pendingPicked" style="font-size:14px"></span>
+    <button class="btn sm" id="pendingAll">全选</button>
+    <button class="btn sm" id="pendingNone">清空</button>
+    <button class="btn sm danger" id="pendingCancel">取消本次导入</button>
+    <button class="btn sm primary" id="pendingConfirm">添加勾选的号</button>
+    <button class="btn sm blue" id="pendingDone">完成</button>
+  </div>
 </div></div>
 <div id="toast"></div>
 <script>
@@ -485,7 +505,7 @@ $("bossKey").addEventListener("keydown",e=>{
 });
 function updateCacheSize(){
   let n=0;for(const k in localStorage)if(k.startsWith("xq-"))n+=(localStorage.getItem(k)||"").length;
-  $("cacheSize").textContent="本机界面设置占用：约 "+(n/1024).toFixed(1)+" KB（账号数据在引擎里，不算这里）";
+  $("cacheSize").textContent="本机界面设置占用：约 "+(n/1024).toFixed(1)+" KB（账号数据另存本机，不算这里）";
 }
 $("cacheClean").onclick=()=>{
   if(S.cleanStatic){localStorage.removeItem("xq-schemes");toast("已清理静态资源缓存（方案等），账号没动");}
@@ -517,8 +537,6 @@ $("schemeLoad").onclick=()=>toast(schemes().length?"点下面方案的「加载�
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
   ["acct","game","script","set"].forEach(t=>$("panel-"+t).classList.toggle("hidden",t!==b.dataset.tab));
-  $("tab-acct").classList.toggle("hidden",b.dataset.tab!=="acct");
-  $("tab-dash").classList.toggle("hidden",b.dataset.tab==="acct");
   $("gameBox").classList.toggle("hidden",b.dataset.tab!=="game");
 });
 document.querySelectorAll(".subtabs").forEach(bar=>{
@@ -560,9 +578,12 @@ function renderGroups(){
         catch(_){toast("文件不对，导入失败");}});};
     inp.click();};
 }
+let pending=[],logLines=[],logCleared=[],pendingDismissedSig="";
 window.addEventListener("message",e=>{
   if(!e.data||e.data.type!=="xq-state")return;
-  accounts=e.data.accounts||[];running=!!e.data.running;render();
+  accounts=e.data.accounts||[];running=!!e.data.running;
+  pending=e.data.pending||[];logLines=e.data.logs||[];
+  render();renderPending();renderLog(e.data.progress);
 });
 function render(){
   const q=$("search").value.trim();
@@ -603,7 +624,7 @@ function render(){
 $("search").oninput=render;
 $("all").onchange=e=>{const api=xq();if(!api)return;
   accounts.forEach(a=>api.checkOnly(a.key,e.target.checked));};
-$("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+$("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加载好，等一下");
   if(!accounts.some(a=>a.checked))return toast("先勾选账号");
   api.lightChecked();toast("逐个点亮勾选账号中…");};
 $("btnClose").onclick=()=>{const api=xq();if(!api)return;
@@ -615,11 +636,11 @@ $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   accounts.forEach(a=>api.checkOnly(a.key,a.key===next.key));
   api.toggle(next.key,true);toast("切到「"+(alias[next.key]||next.name)+"」");};
 async function runDaily(){
-  const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+  const api=xq();if(!api)return toast("后台还没加载好，等一下");
   if(!accounts.some(a=>a.checked))return toast("先勾选要跑日常的账号");
-  goAcct();toast("开始自动日常，日志看右侧引擎界面");
+  goAcct();toast("开始自动日常，日志看右侧运行日志");
   try{await api.runChecked();toast("自动日常跑完了");}
-  catch(e){toast(e.message||"执行失败，看引擎日志");}
+  catch(e){toast(e.message||"执行失败，看运行日志");}
 }
 $("btnRun").onclick=runDaily;$("btnHost").onclick=runDaily;
 $("btnStop").onclick=()=>{const api=xq();if(api)api.stop();toast("正在停止…");};
@@ -637,7 +658,7 @@ $("addClose").onclick=()=>$("addModal").classList.add("hidden");
 document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 const file=$("file"),folder=$("folder");
 function importFiles(files){
-  const api=xq();if(!api)return toast("引擎还没加载好，等一下");
+  const api=xq();if(!api)return toast("后台还没加载好，等一下");
   const bins=Array.from(files||[]).filter(f=>/\.bin$/i.test(f.name));
   if(!bins.length)return toast("没找到 .bin 文件");
   $("dropInfo").textContent="已加载 "+bins.length+" 个文件";
@@ -839,6 +860,70 @@ setInterval(()=>{
   }
 },20000);
 setInterval(renderDash,Math.max(1,S.monitorSec||3)*1000);
+
+/* ===== 选号弹窗（新界面，后台引擎识别） ===== */
+function pendingSig(){return pending.map(b=>b.id+":"+b.status+":"+b.entries.length).join("|");}
+function pendingSelectable(){return pending.reduce((n,b)=>n+b.entries.filter(e=>!e.alreadyAdded&&!e.dupPending).length,0);}
+function renderPending(){
+  const sel=pendingSelectable();
+  const loading=pending.some(b=>b.status==="loading");
+  $("btnPending").classList.toggle("hidden",!(sel>0||loading));
+  $("btnPending").textContent=loading?"正在识别账号…":("继续添加账号（还有 "+sel+" 个没添加）");
+  if((sel>0||loading)&&pendingSig()!==pendingDismissedSig)
+    $("pendingModal").classList.remove("hidden");
+  const total=pending.reduce((n,b)=>n+b.entries.length,0);
+  const added=pending.reduce((n,b)=>n+b.entries.filter(e=>e.alreadyAdded).length,0);
+  $("pendingSub").textContent=loading?"正在识别 bin 里的全部号…":
+    ("识别到 "+total+" 个号"+(added?"，其中 "+added+" 个已添加":"")+"。想添加哪几个就点那几行的「添加」，或勾选后点「添加勾选的号」；没点的不会进账号列表。");
+  $("pendingList").innerHTML=pending.map(b=>
+    `<div class="listrow" style="background:#f4f7fc;font-weight:700"><span class="nm">${esc(b.name)}</span>
+     <small class="mut">${b.status==="loading"?"正在识别…":("识别 "+b.entries.length+" 个")}</small>
+     <button data-pendcancelbin="${b.id}">取消这个 bin</button></div>`+
+    (b.entries.length?b.entries.map(e=>
+      `<div class="listrow"><input type="checkbox" data-pendpick="${esc(e.key)}" ${e.pickChecked?"checked":""} ${e.alreadyAdded||e.dupPending?"disabled":""}>
+       <span class="nm">${esc(e.name)}${e.serverId?" · "+e.serverId+"服":""}${e.level?" · "+e.level+"级":""}${e.isCurrent?" · 当前角色":""}${e.alreadyAdded?" · 已添加":e.dupPending?" · 本次已识别":""}</span>
+       <small class="mut">${e.power?("战力 "+e.power):""}</small>
+       <button data-pendadd="${esc(e.key)}" ${e.alreadyAdded||e.dupPending?"disabled":""}>${e.alreadyAdded?"已添加":"添加"}</button></div>`).join("")
+     :`<div class="listrow"><small class="mut">${b.status==="loading"?"正在识别这个 bin 里的全部号…":("导入失败："+esc(b.error||""))}</small></div>`)
+  ).join("");
+  const picked=pending.reduce((n,b)=>n+b.entries.filter(e=>e.pickChecked&&!e.alreadyAdded&&!e.dupPending).length,0);
+  $("pendingPicked").textContent="已勾 "+picked+" 个";
+  $("pendingConfirm").disabled=picked===0;
+  $("pendingList").querySelectorAll("[data-pendpick]").forEach(c=>c.onchange=()=>{
+    const api=xq();if(api)api.pendingPick(c.dataset.pendpick,c.checked);});
+  $("pendingList").querySelectorAll("[data-pendadd]").forEach(btn=>btn.onclick=()=>{
+    const api=xq();if(api){api.pendingAdd([btn.dataset.pendadd]);toast("已添加，继续选或点完成");}});
+  $("pendingList").querySelectorAll("[data-pendcancelbin]").forEach(btn=>btn.onclick=()=>{
+    const api=xq();if(api)api.pendingCancelBin(+btn.dataset.pendcancelbin);});
+}
+$("btnPending").onclick=()=>{pendingDismissedSig="";renderPending();
+  $("pendingModal").classList.remove("hidden");};
+$("pendingDone").onclick=()=>{pendingDismissedSig=pendingSig();
+  $("pendingModal").classList.add("hidden");};
+$("pendingAll").onclick=()=>{const api=xq();if(api)api.pendingAll(true);};
+$("pendingNone").onclick=()=>{const api=xq();if(api)api.pendingAll(false);};
+$("pendingCancel").onclick=()=>{const api=xq();if(api)api.pendingCancel();
+  pendingDismissedSig=pendingSig();$("pendingModal").classList.add("hidden");};
+$("pendingConfirm").onclick=()=>{const api=xq();if(api){api.pendingAdd(null);toast("勾选的号已添加");}};
+
+/* ===== 运行日志（新界面） ===== */
+function renderLog(progress){
+  let cut=0;
+  while(cut<logCleared.length&&cut<logLines.length&&
+    logCleared[cut].time===logLines[cut].time&&logCleared[cut].text===logLines[cut].text)cut++;
+  const lines=logLines.slice(cut);
+  const box=$("runLog");
+  const html=lines.length?lines.map(l=>
+    `<div><span class="lt">${esc(l.time)}</span> ${esc(l.text)}</div>`).join("")
+    :"导入 bin 添加账号、点亮或跑日常后，这里逐行显示进度。";
+  if(box._html!==html){box._html=html;box.innerHTML=html;box.scrollTop=box.scrollHeight;}
+  if(progress){$("progressText").textContent=progress.text||"";
+    $("progressBar").style.width=(progress.pct||0)+"%";}
+}
+$("logClear").onclick=()=>{logCleared=logLines.slice();renderLog(null);};
+$("logCopy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(logLines.map(l=>l.time+" "+l.text).join("\n"));toast("日志已复制");}
+  catch(_){toast("复制失败，手动选中日志复制");}};
 
 /* 初始化 */
 renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();bindSettings();render();
