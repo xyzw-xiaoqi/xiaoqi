@@ -4,6 +4,18 @@
 (function () {
   if (window.__xqHooked) return;
   window.__xqHooked = true;
+  // 版本门：官方 h5web 资源停在 1.90.3，服务器要求新客户端会弹强制下载。
+  // 提前锁定版本号为新版，game-defines 的赋值会被 setter 吞掉。
+  try {
+    var spoof = { GAME_VERSION: '2.36.8-h5web', CODE_VERSION: '2.36.8' };
+    Object.keys(spoof).forEach(function (k) {
+      Object.defineProperty(window, k, {
+        configurable: true, enumerable: true,
+        get: function () { return spoof[k]; },
+        set: function () {}
+      });
+    });
+  } catch (_) {}
   function log(msg) {
     try {
       var a = JSON.parse(localStorage.getItem('xq_debug') || '[]');

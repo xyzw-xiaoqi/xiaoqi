@@ -1120,6 +1120,23 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('button').onclick=()=>{openedKeys.delete(a.key);const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
+        card.querySelector('.gh').title='双击放大 / 再双击恢复';
+        card.querySelector('.gh').ondblclick=(e)=>{
+          if(e.target.tagName==='BUTTON')return;
+          if(card.dataset.big){
+            delete card.dataset.big;
+            card.style.width=card.dataset.prevW||'300px';
+            card.style.height=card.dataset.prevH||'560px';
+          }else{
+            card.dataset.big='1';
+            card.dataset.prevW=card.offsetWidth+'px';
+            card.dataset.prevH=card.offsetHeight+'px';
+            const gw=grid.clientWidth-20, gh=grid.clientHeight-20;
+            card.style.width=Math.max(360,Math.min(gw,Math.round(gh*0.62)))+'px';
+            card.style.height=Math.max(560,gh)+'px';
+          }
+          card.scrollIntoView({block:'nearest'});
+        };
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
         wv.setAttribute('allowpopups','');
@@ -1138,7 +1155,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         });
         wv.src=GAME_URL;
         card.appendChild(wv);
-        new ResizeObserver(()=>{const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
+        new ResizeObserver(()=>{if(card.dataset.big)return;const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
           all[a.key]={w:card.offsetWidth,h:card.offsetHeight};
           localStorage.setItem('xq-winsize',JSON.stringify(all));}).observe(card);
         views.set(a.key,card);
