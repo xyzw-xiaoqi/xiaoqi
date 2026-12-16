@@ -704,7 +704,7 @@
       </div>
       <ul class="batchroles" id="batchRoleList"></ul>
       <div class="gearpanel hidden" id="gearPanel"></div>
-      <p class="hint">这里只显示已点亮（已登录）的号。开始执行后按列表顺序逐个跑，一个跑完再跑下一个；没勾的不会动。</p>
+      <p class="hint">这里只显示已点亮的号，每个号后面是连接时自动同步的今日日常状态。开始执行后按列表顺序逐个跑，一个跑完再跑下一个；没勾的不会动。</p>
     </section>
 
     <section class="card">
@@ -726,8 +726,8 @@
     <section class="card">
       <h2>执行进度</h2>
       <div class="row" style="margin-top:10px">
-        <span class="pill off" id="connPill">未连接</span>
-        <span class="dim" id="roleStatus">点「开始执行」，会逐个登录已勾选的号跑日常。</span>
+        <span class="pill off" id="connPill">未同步</span>
+        <span class="dim" id="roleStatus">点亮账号连接后，日常任务状态会自动同步到这里，不用再点刷新。</span>
       </div>
       <div class="points">
         <div class="point"><div class="v" id="dailyPoint">—</div><div class="k">日活跃（满 110）</div></div>
@@ -736,7 +736,7 @@
       <div class="barwrap" aria-hidden="true"><div class="bar" id="bar"></div></div>
       <p class="dim" id="progressText" role="status">还没开始。</p>
       <div class="row" style="margin-top:12px">
-        <button id="connectBtn" type="button" disabled>只连接 / 刷新状态</button>
+        <button id="connectBtn" type="button" disabled>重新同步日常状态</button>
         <button id="disconnectBtn" type="button" disabled>断开连接</button>
       </div>
     </section>
@@ -1412,7 +1412,7 @@ const TEMPLATE_SWITCHES=[
   {key:"payRecruit",label:"付费招募"}
 ];
 const state={
-  bins:[],pendingBins:[],importKeys:new Set(),binSeq:0,agent:null,role:null,currentKey:null,
+  bins:[],pendingBins:[],importKeys:new Set(),binSeq:0,agent:null,role:null,currentKey:null,lastSync:null,
   roleEls:new Map(),batchEls:new Map(),funcs:new Set(BATCH_FUNCS.filter(f=>f.def).map(f=>f.key)),
   running:false,stop:false,taskEls:new Map(),lightQueue:[],autoLighting:false,lightingKey:null,
   layout:"list",sort:"lastUsed",menuBinId:null,remarkBinId:null,funcTab:"日常",gearKey:null,consoleKey:null,
@@ -1520,7 +1520,8 @@ function snapshotAccounts(){
         name:e.name,displayName:e.displayName||"",power:e.power||0,level:e.level||0,
         isCurrent:!!e.isCurrent,tokenText:e.tokenText||"",createdAt:e.createdAt||0,
         lastUsed:e.lastUsed||0,lastRunAt:e.lastRunAt||0,lastDailyPoint:e.lastDailyPoint,
-        lastStatus:e.lastStatus||""}))}))};
+        lastStatus:e.lastStatus||"",dailySyncAt:e.dailySyncAt||0,dailyDone:e.dailyDone,
+        syncDailyPoint:e.syncDailyPoint,syncWeekPoint:e.syncWeekPoint}))}))};
 }
 function accountSig(snap){
   try{return JSON.stringify(snap,(k,v)=>v instanceof ArrayBuffer?("ab"+v.byteLength):
@@ -1638,7 +1639,8 @@ async function restoreAccounts(){
       isCurrent:!!e.isCurrent,tokenText:e.tokenText||"",
       pickChecked:false,checked:false,batchChecked:false,lit:false,runText:"已断开",runCls:"",
       createdAt:e.createdAt||Date.now(),lastUsed:e.lastUsed||0,lastRunAt:e.lastRunAt||0,
-      lastDailyPoint:e.lastDailyPoint,lastStatus:e.lastStatus||""
+      lastDailyPoint:e.lastDailyPoint,lastStatus:e.lastStatus||"",dailySyncAt:e.dailySyncAt||0,
+      dailyDone:e.dailyDone,syncDailyPoint:e.syncDailyPoint,syncWeekPoint:e.syncWeekPoint
     }));
     state.bins.push(bin);
     if(bin.importKey)state.importKeys.add(bin.importKey);
@@ -2210,6 +2212,7 @@ function removeBin(binId){
   if(state.running)return;
   const bin=state.bins.find(b=>b.id===binId);
   if(!bin)return;
+  if(state.lastSync&&bin.entries.some(e=>e.key===state.lastSync.key))state.lastSync=null;
   if(state.agent&&bin.entries.some(e=>e.key===state.currentKey))disconnect(true);
   const consoleGone=bin.entries.some(e=>e.key===state.consoleKey);
   if(consoleGone)state.consoleKey=null;
@@ -2316,6 +2319,11 @@ function renderRoles(){
     if(entry.level){const sp=document.createElement("span");sp.textContent=entry.level+" 级";meta.appendChild(sp);}
     if(entry.kind==="current"){const sp=document.createElement("span");sp.textContent="角色列表没拉到，按 bin 当前角色跑";meta.appendChild(sp);}
     if(entry.kind==="token"){const sp=document.createElement("span");sp.textContent="粘贴的 token";meta.appendChild(sp);}
+    if(entrySyncToday(entry)){
+      const sp=document.createElement("span");
+      sp.textContent="日常已同步 "+syncTimeText(entry.dailySyncAt)+" · "+entrySyncShort(entry);
+      meta.appendChild(sp);
+    }
     if(entry.lastRunAt){
       const sp=document.createElement("span");
       sp.textContent="上次 "+new Date(entry.lastRunAt).toLocaleString("zh-CN",{hour12:false})+
@@ -2415,10 +2423,11 @@ function renderGear(){
   if(!entry){panel.classList.add("hidden");panel.innerHTML="";return;}
   panel.classList.remove("hidden");panel.innerHTML="";
   const text=document.createElement("span");
-  text.textContent="「"+entry.name+"」"+(entry.lastRunAt?
+  text.textContent="「"+entry.name+"」"+(entrySyncToday(entry)?
+    ("日常已同步 "+syncTimeText(entry.dailySyncAt)+" · "+entrySyncShort(entry)):(entry.lastRunAt?
     ("上次 "+new Date(entry.lastRunAt).toLocaleString("zh-CN",{hour12:false})+
       (entry.lastDailyPoint!=null?" · 日活跃 "+entry.lastDailyPoint:"")+
-      (entry.lastStatus?" · "+entry.lastStatus:"")):"还没跑过日常");
+      (entry.lastStatus?" · "+entry.lastStatus:"")):"还没同步日常状态，点亮连接后自动同步"));
   const btn=document.createElement("button");btn.type="button";btn.className="green";
   btn.textContent="只跑这个号";btn.disabled=state.running;
   btn.addEventListener("click",()=>runDaily([entry]));
@@ -2445,10 +2454,16 @@ function renderBatchRoles(){
     if(entry.serverId!=null)label.appendChild(serverTag(entry));
     const st=document.createElement("span");
     st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
-    st.textContent=entry.runText||"已点亮";
+    st.textContent=(entry.runText||"已点亮")+(entrySyncToday(entry)?(" · "+entrySyncShort(entry)):"");
     label.appendChild(st);
     input.addEventListener("change",()=>{
       entry.batchChecked=input.checked;
+      if(input.checked&&entrySyncToday(entry)){setLastSyncFromEntry(entry);showSyncUI(!!state.agent);}
+      else if(!input.checked&&state.lastSync&&state.lastSync.key===entry.key){
+        const next=batchSelected().find(e=>entrySyncToday(e));
+        if(next)setLastSyncFromEntry(next);else state.lastSync=null;
+        showSyncUI(!!state.agent);
+      }
       updateButtons();
     });
     const gear=document.createElement("button");gear.type="button";gear.className="gearbtn";
@@ -2473,6 +2488,11 @@ function showBatch(){
   $("footNote").classList.remove("hidden");
   $("consoleBackBtn").classList.toggle("hidden",!consoleEntry());
   renderBatchRoles();
+  if(!state.lastSync||!isToday(state.lastSync.at)){
+    const first=batchSelected().find(e=>entrySyncToday(e))||litRoles().find(e=>entrySyncToday(e));
+    if(first)setLastSyncFromEntry(first);
+  }
+  showSyncUI(!!(state.agent&&state.agent.connected));
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function showMain(){
@@ -2517,6 +2537,7 @@ function updateConsole(){
   if(entry.level)chipTexts.push(entry.level+"级");
   chipTexts.push(entry.binName);
   chipTexts.push(entry.lit?"已点亮（已登录）":"未点亮");
+  if(entrySyncToday(entry))chipTexts.push("日常已同步 · "+entrySyncShort(entry));
   for(const text of chipTexts){
     const span=document.createElement("span");span.textContent=text;chips.appendChild(span);
   }
@@ -2692,6 +2713,56 @@ function taskProgress(role,task){
   const value=Number(raw);
   return{current:Number.isFinite(value)?Math.max(0,Math.min(task.target,value)):0,claimed:false};
 }
+/* 连接后直接同步日常任务状态：每次读到角色就存到该账号上，
+   之后为防顶号断开连接也不清掉，列表和执行进度一直显示今天的同步值。 */
+function isToday(ts){
+  if(!ts)return false;
+  const d=new Date(ts),n=new Date();
+  return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();
+}
+function syncTimeText(ts){
+  return new Date(ts).toLocaleTimeString("zh-CN",{hour12:false,hour:"2-digit",minute:"2-digit"});
+}
+function entrySyncToday(entry){return !!(entry&&isToday(entry.dailySyncAt)&&entry.syncDailyPoint!=null);}
+function entrySyncShort(entry){
+  return "日常 "+(entry.dailyDone!=null?entry.dailyDone:"?")+"/"+DAILY_TASKS.length+
+    " · 日活 "+(entry.syncDailyPoint!=null?entry.syncDailyPoint:"?")+" · 周活 "+(entry.syncWeekPoint!=null?entry.syncWeekPoint:"?");
+}
+function setLastSyncFromEntry(entry){
+  state.lastSync={key:entry.key,name:entry.name,at:entry.dailySyncAt,done:entry.dailyDone,
+    dailyPoint:entry.syncDailyPoint,weekPoint:entry.syncWeekPoint};
+}
+function syncDailyStatus(entry,role){
+  const daily=role&&role.dailyTask;
+  if(!entry||!daily)return null;
+  let done=0;
+  for(const task of DAILY_TASKS){
+    const p=taskProgress(role,task);
+    if(p.claimed||p.current>=task.target)done++;
+  }
+  entry.dailySyncAt=Date.now();entry.dailyDone=done;
+  entry.syncDailyPoint=daily.dailyPoint!=null?Number(daily.dailyPoint):null;
+  entry.syncWeekPoint=daily.weekPoint!=null?Number(daily.weekPoint):null;
+  setLastSyncFromEntry(entry);
+  saveAccounts();
+  return state.lastSync;
+}
+function lastSyncToday(){return state.lastSync&&isToday(state.lastSync.at)?state.lastSync:null;}
+function syncSummaryText(sync){
+  return "「"+sync.name+"」日常已同步 "+syncTimeText(sync.at)+"：任务 "+sync.done+"/"+DAILY_TASKS.length+
+    " · 日活跃 "+(sync.dailyPoint!=null?sync.dailyPoint:"?")+" · 周活跃 "+(sync.weekPoint!=null?sync.weekPoint:"?");
+}
+function showSyncUI(connected,updateProgress){
+  const sync=lastSyncToday();
+  setConnectedUI(connected,sync?syncSummaryText(sync):
+    "点亮账号连接后，日常任务状态会自动同步到这里，不用再点刷新。");
+  refreshTaskUI();
+  if(updateProgress===false)return;
+  const pct=sync&&sync.dailyPoint!=null?Math.max(0,Math.min(100,Math.floor(sync.dailyPoint/110*100))):0;
+  $("bar").style.width=pct+"%";
+  $("progressText").textContent=sync?
+    (syncSummaryText(sync)+"。点「开始执行」逐个跑日常，已完成的自动跳过。"):"还没同步。点亮一个账号，连接后自动同步。";
+}
 function refreshTaskUI(){
   const role=state.role;
   for(const task of DAILY_TASKS){
@@ -2704,7 +2775,10 @@ function refreshTaskUI(){
     if(done){el.li.classList.remove("failed");el.st.textContent="✓";}
     else if(!el.li.classList.contains("failed"))el.st.textContent="·";
   }
-  const daily=role&&role.dailyTask?role.dailyTask:{};
+  /* 没连着时显示最近一次同步值（断开防顶号不清掉），没同步过才显示 — */
+  const sync=lastSyncToday();
+  const daily=role&&role.dailyTask?role.dailyTask:
+    (sync?{dailyPoint:sync.dailyPoint,weekPoint:sync.weekPoint}:{});
   $("dailyPoint").textContent=daily.dailyPoint!=null?String(daily.dailyPoint):"—";
   $("weekPoint").textContent=daily.weekPoint!=null?String(daily.weekPoint):"—";
 }
@@ -2720,8 +2794,8 @@ function markFailed(taskId){
 }
 function setConnectedUI(connected,roleText){
   const pill=$("connPill");
-  pill.textContent=connected?"已连接":"未连接";
-  pill.className="pill "+(connected?"on":"off");
+  pill.textContent=connected?"已连接 · 已同步":(lastSyncToday()?"已同步":"未同步");
+  pill.className="pill "+(connected||lastSyncToday()?"on":"off");
   if(roleText)$("roleStatus").textContent=roleText;
   $("disconnectBtn").disabled=!connected||state.running;
 }
@@ -2761,14 +2835,20 @@ async function readRole(agent){
   state.role=role;
   const name=role.name||role.roleName||"未知角色";
   const level=role.level||role.lv||"";
-  setConnectedUI(true,"角色："+name+(level?" · "+level+" 级":"")+(role.roleId?" · ID "+role.roleId:""));
+  const entry=allEntries().find(e=>e.key===state.currentKey)||null;
+  const sync=syncDailyStatus(entry,role);
+  setConnectedUI(true,sync?syncSummaryText(sync):
+    ("角色："+name+(level?" · "+level+" 级":"")+(role.roleId?" · ID "+role.roleId:"")));
   refreshTaskUI();
   return role;
 }
 async function connectRole(entry){
   if(!entry)throw new Error("先勾选要点亮的账号");
   const key=entry.key;
-  if(state.agent&&state.agent.connected&&state.currentKey===key)return state.agent;
+  if(state.agent&&state.agent.connected&&state.currentKey===key){
+    try{await readRole(state.agent);updateButtons();return state.agent;}
+    catch(_){state.agent.close();state.agent=null;state.role=null;state.currentKey=null;}
+  }
   if(state.agent){state.agent.close();state.agent=null;state.role=null;state.currentKey=null;}
   let token;
   const where=entry.serverId!=null?
@@ -2791,7 +2871,7 @@ async function connectRole(entry){
   }
   const agent=new Agent(token,{onClose:(code)=>{
     log("连接已断开（code="+code+"）。如果游戏里同时登录，可能会互相顶号。","warn");
-    setConnectedUI(false,"连接已断开，重新点「开始执行」会重新登录。");
+    showSyncUI(false,false);
     if(state.agent===agent){state.agent=null;state.currentKey=null;}
     updateButtons();
   }});
@@ -2807,18 +2887,19 @@ async function connectRole(entry){
     saveAccounts();
     renderRoles();renderBatchRoles();
   }
-  const daily=role.dailyTask||{};
-  log("角色「"+(realName||"未知")+"」日活跃 "+(daily.dailyPoint!=null?daily.dailyPoint:"?")+
-      "，周活跃 "+(daily.weekPoint!=null?daily.weekPoint:"?"));
+  const sync=lastSyncToday();
+  log(sync?("日常任务状态已同步："+syncSummaryText(sync)):
+      ("角色「"+(realName||"未知")+"」已连接，日常状态没读到。"),sync?"ok":"warn");
   updateButtons();
   return agent;
 }
 function disconnect(silent){
   if(state.agent)state.agent.close();
   state.agent=null;state.role=null;state.currentKey=null;
-  setConnectedUI(false,"已断开。");
-  refreshTaskUI();updateButtons();
-  if(!silent)log("已断开连接。");
+  /* 断开只是防顶号，今天同步到的日常状态保留显示，不清成 — */
+  showSyncUI(false,state.running?false:true);
+  updateButtons();
+  if(!silent)log(lastSyncToday()?"已断开连接，日常同步状态保留显示。":"已断开连接。");
 }
 /* ============ 各任务执行 ============ */
 const BLACK_MARKET_CATALOG={
@@ -3516,6 +3597,11 @@ function queueAutoLight(entry){
 function unlightEntry(entry){
   if(!entry)return;
   entry.checked=false;entry.lit=false;entry.batchChecked=false;
+  if(state.lastSync&&state.lastSync.key===entry.key){
+    const next=litRoles().find(e=>e.key!==entry.key&&entrySyncToday(e));
+    if(next)setLastSyncFromEntry(next);else state.lastSync=null;
+    showSyncUI(!!(state.agent&&state.agent.connected&&state.currentKey!==entry.key));
+  }
   const i=state.lightQueue.indexOf(entry);
   if(i>=0)state.lightQueue.splice(i,1);
   if(state.currentKey===entry.key)disconnect(true);
@@ -3544,10 +3630,10 @@ async function processLightQueue(){
           entry.lit=true;entry.batchChecked=true;entry.lastUsed=Date.now();
           setRoleStatus(entry,"已点亮","ok");
           $("binStatus").className="status ok";
-          $("binStatus").textContent="✔「"+entry.name+"」已点亮，接入游戏了（绿点）。"+
+          $("binStatus").textContent="✔「"+entry.name+"」已点亮，日常已同步："+entrySyncShort(entry)+"。"+
             (state.lightQueue.length?("继续点亮排队的 "+state.lightQueue.length+" 个…"):
               "再点其他账号继续点亮，或点「批量功能」跑日常。");
-          log("✔ 已点亮「"+entry.name+"」（"+entry.binName+"），已登录接入游戏。","ok");
+          log("✔ 已点亮「"+entry.name+"」（"+entry.binName+"），日常已同步："+entrySyncShort(entry)+"。","ok");
         }else{
           entry.lit=false;entry.batchChecked=false;
           setRoleStatus(entry,"已断开","");
@@ -3575,7 +3661,7 @@ async function processLightQueue(){
     }
   }finally{
     state.autoLighting=false;state.lightingKey=null;state.running=false;
-    renderRoles();updateButtons();
+    renderRoles();renderBatchRoles();showSyncUI(false);updateButtons();
   }
 }
 /* 点亮 = 逐个登录已勾选账号，成功变绿点，然后跳转批量日常界面 */
@@ -3622,7 +3708,7 @@ async function lightSelected(pickedOverride){
       "。进入批量日常界面，选好功能点「开始执行」。",failedNames.length?"warn":"ok");
     log("说明：点亮时逐个登录验证；开始执行时也会按顺序逐个重新登录跑，避免多个号同时在线互相顶号。");
     $("binStatus").className="status ok";
-    $("binStatus").textContent="已点亮 "+litCount+" 个账号。";
+    $("binStatus").textContent="已点亮 "+litCount+" 个账号，日常任务状态已同步。";
     showBatch();
   }else{
     $("binStatus").className="status err";
@@ -5667,14 +5753,15 @@ function init(){
   $("connectBtn").addEventListener("click",async()=>{
     if(state.running)return;
     const entry=batchSelected()[0]||null;
-    if(!entry){log("先在批量账号列表里勾选一个号，再点「只连接 / 刷新状态」。","warn");return;}
+    if(!entry){log("先在批量账号列表里勾选一个号，再点「重新同步日常状态」。","warn");return;}
     state.running=true;updateButtons();
     try{
-      const agent=await connectRole(entry);
-      await readRole(agent);
-      log("状态已刷新。","ok");
+      await connectRole(entry); /* 连接后 readRole 自动同步日常状态 */
+      entry.lit=true;entry.batchChecked=true;setRoleStatus(entry,"已点亮","ok");
+      renderBatchRoles();renderRoles();
+      log("「"+entry.name+"」日常任务状态已重新同步："+entrySyncShort(entry)+"。","ok");
     }catch(e){log(e.message,"err");}
-    finally{state.running=false;updateButtons();}
+    finally{state.running=false;showSyncUI(!!(state.agent&&state.agent.connected));updateButtons();}
   });
   $("stopBtn").addEventListener("click",()=>{
     state.stop=true;
