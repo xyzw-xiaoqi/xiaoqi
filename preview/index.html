@@ -39,7 +39,6 @@ iframe#engine{position:absolute;width:0;height:0;border:0;visibility:hidden}
 #logBox .logbtns{float:right}
 #runLog .lt{color:#7d93ad}#progressWrap{height:10px;background:#e6ecf4;border-radius:6px;overflow:hidden;margin:8px 0}
 #progressBar{height:100%;width:0;background:#22a55b;transition:width .3s}
-iframe#game{width:100%;height:520px;border:1px solid #dbe3ee;border-radius:8px;background:#000}
 .hidden{display:none!important}
 .note{background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px}
 .card{border:1px solid #e6ecf4;border-radius:10px;padding:12px;margin-bottom:10px}
@@ -128,13 +127,6 @@ small.mut{color:#7a8794}
     <button data-s="gfunc" class="on">功能</button><button data-s="gwin">窗口</button>
     <button data-s="gres">资源</button><button data-s="gproxy">代理</button>
   </div>
-  <div id="gameBox" class="hidden">
-    <div class="note">网页版没法把 bin 登录态注入游戏窗口，内嵌打开多半停在登录页；点账号绿色 ▶ 直接多开进游戏在桌面版做。</div>
-    <p><button class="btn blue" id="btnGame">尝试打开游戏</button>
-       <button class="btn" id="btnGameNew">新窗口打开</button></p>
-    <iframe id="game" title="游戏窗口"></iframe>
-  </div>
-
   <div id="sub-gfunc">
     <div class="card"><h4>窗口同步 <span class="desk">桌面版生效</span></h4>
       <div class="row"><button class="btn sm primary" id="syncOn">开启</button>
@@ -522,7 +514,6 @@ $("schemeLoad").onclick=()=>toast(schemes().length?"点下面方案的「加载�
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
   ["acct","game","script","set"].forEach(t=>$("panel-"+t).classList.toggle("hidden",t!==b.dataset.tab));
-  $("gameBox").classList.toggle("hidden",b.dataset.tab!=="game");
 });
 document.querySelectorAll(".subtabs").forEach(bar=>{
   bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{
@@ -681,9 +672,6 @@ $("btnCode").onclick=async()=>{
   }
 };
 $("btnPhoneLogin").onclick=()=>toast("预览版手机登录还通不过跨域，桌面版做");
-const GAME_URL="https://xxz-xyzw.hortorgames.com/";
-$("btnGame").onclick=()=>{$("game").src=GAME_URL;toast("尝试加载游戏页面，停在登录页/空白属预期");};
-$("btnGameNew").onclick=()=>window.open(GAME_URL,"_blank");
 
 /* ===== 资源/代理/脚本列表 ===== */
 $("resDirPick").onclick=()=>$("resFolder").click();
