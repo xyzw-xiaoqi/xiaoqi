@@ -171,7 +171,7 @@ var wxTarget={
   setStorage:function(o){wxTarget.setStorageSync(o.key,o.data);o.success&&o.success({});o.complete&&o.complete({});},
   removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
-  request:function(o){
+  request:function(o){ if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
@@ -182,7 +182,7 @@ var wxTarget={
     }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
   },
-  downloadFile:function(o){
+  downloadFile:function(o){ if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onProgressUpdate:function(){},offProgressUpdate:function(){},onHeadersReceived:function(){}};
     fetch(o.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
     .then(function(buf){var p=o.filePath||('wxfile://tmp/'+Date.now());memFS[p]=buf;

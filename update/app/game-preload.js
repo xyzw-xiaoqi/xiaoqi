@@ -193,6 +193,7 @@
       return parts.join(' | ').slice(0, 1500);
     } catch (_) { return ''; }
   }
+  function proxy(u){ return (typeof u==='string' && /^https?:/.test(u) && location.protocol==='http:') ? '/__proxy?u='+encodeURIComponent(u) : u; }
   var origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function (input, init) {
@@ -206,7 +207,7 @@
             if (typeof input !== 'string') input = url; }
         }
       } catch (e) { log('fetch hook err ' + e); }
-      var p = origFetch.call(this, input, init);
+      var p = origFetch.call(this, proxy(typeof input==='string'?input:url), init);
       try { p.then(function (r) {
         if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0) {
           r.clone().arrayBuffer().then(function (ab) {
@@ -221,7 +222,7 @@
   var origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
     this.__xqUrl = url; this.__xqMethod = method;
-    return origOpen.apply(this, arguments);
+    return origOpen.call(this, method, proxy(url), arguments[2], arguments[3], arguments[4]);
   };
   XMLHttpRequest.prototype.send = function (body) {
     var xhr = this;

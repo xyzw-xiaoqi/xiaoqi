@@ -102,6 +102,35 @@ function maybeExtractWxapkg() {
     try { fs.writeFileSync(path.join(__dirname, 'game-client', 'UNPACK.txt'), 'ERROR ' + (e && e.stack || e)); } catch (_) {}
   }
 }
+
+// 本地服务器：file:// 跨域拦登录接口，改 http://127.0.0.1 提供游戏包 + /__proxy 转发远程请求
+const httpServer = require('http');
+let localPort = 0;
+function ensureLocalServer() {
+  if (localPort) return localPort;
+  const root = extractedDir();
+  const mime = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wasm':'application/wasm','.bin':'application/octet-stream','.txt':'text/plain'};
+  const srv = httpServer.createServer(async (req, res) => {
+    try {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      if (u.pathname === '/__proxy') {
+        const target = u.searchParams.get('u');
+        const chunks = []; for await (const c of req) chunks.push(c);
+        const headers = { ...req.headers }; delete headers.host; delete headers['content-length']; delete headers.origin; delete headers.referer;
+        const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
+        const buf = Buffer.from(await r.arrayBuffer());
+        res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+        return res.end(buf);
+      }
+      let fp = path.join(root, decodeURIComponent(u.pathname));
+      if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(root, 'index.html');
+      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream' });
+      fs.createReadStream(fp).pipe(res);
+    } catch (e) { res.writeHead(502); res.end(String(e.message || e)); }
+  });
+  srv.listen(0, '127.0.0.1', () => { localPort = srv.address().port; xqLog('local server port=' + localPort); });
+  return 0;
+}
 function gameUrl() {
   // 微信小游戏包已解包：生成 wx 适配层 index.html 到解包目录，用新版客户端进游戏
   try {
@@ -109,6 +138,8 @@ function gameUrl() {
     if (fs.existsSync(path.join(extDir, 'game.js'))) {
       const tpl = path.join(__dirname, 'wx-index.html');
       if (fs.existsSync(tpl)) fs.copyFileSync(tpl, path.join(extDir, 'index.html'));
+      const port = ensureLocalServer();
+      if (port) return 'http://127.0.0.1:' + port + '/index.html';
       return pathToFileURL(path.join(extDir, 'index.html')).href;
     }
   } catch (_) {}
@@ -150,7 +181,7 @@ ipcMain.handle('wx-qr', async () => {
 });
 
 function xqLog(msg){try{fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'),new Date().toISOString()+' [xq] '+msg+'\n');}catch(_){}}
-ipcMain.handle('wx-poll', async (_e, uuid) => {
+ipcMain.handle('wx-poll', async (_e, uuid) => { try{
   const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&_=' + Date.now(), { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
   if (r.text.includes('wx_errcode=405')) {
     const cm = r.text.match(/wx_redirecturl='[^']*code=([a-zA-Z0-9]+)/);
@@ -165,7 +196,8 @@ ipcMain.handle('wx-poll', async (_e, uuid) => {
   }
   if (r.text.includes('wx_errcode=404')) { xqLog('wx scanned'); return { state: 'scanned' }; }
   if (r.text.includes('wx_errcode=403') || r.text.includes('wx_errcode=402')) return { state: 'expired' };
-  return { state: 'waiting' };
+  const em=r.text.match(/wx_errcode=(\d+)/); xqLog('wx poll errcode='+(em?em[1]:'none')+' len='+r.text.length); return { state: 'waiting' };
+  }catch(e){ xqLog('wx poll error '+(e.message||e)); throw e; }
 });
 
 ipcMain.handle('phone-send', async (_e, phone) => {
@@ -264,6 +296,7 @@ app.on('web-contents-created', (_e, contents) => {
 app.whenReady().then(() => {
   profile();
   maybeExtractWxapkg();
+  try { ensureLocalServer(); } catch (_) {}
   try { const u=gameUrl(); fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'), new Date().toISOString()+' [xq] gameUrl='+u+'\n'); } catch(e) {}
   createWindow();
   try { createTray(); } catch (_) {}
@@ -274,7 +307,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
