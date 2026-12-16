@@ -8,8 +8,47 @@
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:#1c2733}
 main{display:flex;padding:0;height:100vh}
 aside{width:360px;flex:none;background:#fff;padding:0;display:flex;flex-direction:column;height:100vh;overflow:hidden;border-right:2px solid #8fb3e8}
-.blank{flex:1;background:#f4f7fc;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.blank span{font-size:64px;font-weight:800;color:#3b6fe014;letter-spacing:8px;white-space:nowrap;user-select:none}
+/* ===== 右边舞台：动漫动效背景 / 账号游戏区 ===== */
+.stage{flex:1;position:relative;overflow:hidden;background:linear-gradient(180deg,#8fd3f4 0%,#bde7fb 38%,#e8f9ff 62%,#a8e6e0 100%)}
+.scene{position:absolute;inset:0;overflow:hidden}
+.scene .sun{position:absolute;top:7%;right:9%;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,#fff7c2 0 42%,#ffd95e 68%,#ffb84d00 72%);animation:sunPulse 5s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.07);opacity:1}}
+.scene .cloud{position:absolute;width:150px;height:44px;background:#fff;border-radius:40px;opacity:.92;animation:drift linear infinite}
+.scene .cloud:before,.scene .cloud:after{content:"";position:absolute;background:#fff;border-radius:50%}
+.scene .cloud:before{width:64px;height:64px;left:24px;top:-30px}
+.scene .cloud:after{width:46px;height:46px;right:22px;top:-20px}
+.scene .c1{top:10%;left:-170px;animation-duration:58s}
+.scene .c2{top:22%;left:-220px;transform:scale(.7);animation-duration:82s;animation-delay:-34s;opacity:.75}
+.scene .c3{top:5%;left:-190px;transform:scale(1.15);animation-duration:70s;animation-delay:-18s}
+@keyframes drift{to{transform:translateX(calc(100vw + 260px))}}
+.scene .c2{animation-name:drift2}@keyframes drift2{to{transform:scale(.7) translateX(calc(100vw + 320px))}}
+.scene .star{position:absolute;color:#fff;font-size:16px;animation:twinkle 2.6s ease-in-out infinite;text-shadow:0 0 8px #fff}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(20deg)}}
+.scene .title{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;animation:floaty 5s ease-in-out infinite}
+.scene .title b{display:block;font-size:64px;letter-spacing:10px;color:#fff;text-shadow:0 3px 0 #3b6fe0,0 8px 26px #2a6dbb88}
+.scene .title small{display:block;margin-top:10px;font-size:15px;letter-spacing:3px;color:#1d5f8f;background:#ffffffb8;width:max-content;max-width:90%;margin-left:auto;margin-right:auto;padding:5px 16px;border-radius:16px}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.scene .fish{position:absolute;bottom:19%;left:-90px;width:74px;animation:swim 17s linear infinite}
+.scene .fish2{bottom:11%;width:50px;animation-duration:23s;animation-delay:-9s;opacity:.85}
+@keyframes swim{0%{transform:translateX(0) translateY(0)}25%{transform:translateX(28vw) translateY(-16px)}50%{transform:translateX(55vw) translateY(4px)}75%{transform:translateX(82vw) translateY(-14px)}100%{transform:translateX(calc(100vw + 120px)) translateY(0)}}
+.scene .bubble{position:absolute;bottom:-30px;border:2px solid #ffffffcc;border-radius:50%;background:#ffffff33;animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-78vh) translateX(24px);opacity:0}}
+.scene .waves{position:absolute;left:0;right:0;bottom:-6px;height:120px;width:200%;animation:waveMove 9s linear infinite}
+.scene .waves.w2{bottom:-26px;opacity:.55;animation-duration:14s;animation-direction:reverse}
+@keyframes waveMove{to{transform:translateX(-50%)}}
+.stageGrid{position:absolute;inset:0;overflow:auto;padding:18px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-content:start;background:#eef4fb}
+.gameCard{background:#fff;border:1px solid #cfd9e6;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px #2a4a7a1f;display:flex;flex-direction:column;min-height:440px}
+.gameCard .gh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#3b6fe0;color:#fff}
+.gameCard .gh .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gameCard .gh button{border:0;background:#ffffff33;color:#fff;border-radius:7px;padding:4px 10px;cursor:pointer}
+.gameCard .gbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 16px;text-align:center;background:linear-gradient(180deg,#bde7fb,#e8f9ff 58%,#a8e6e0)}
+.gameCard .gbody .gfish{width:92px;animation:floaty 4s ease-in-out infinite}
+.gameCard .gbody .gname{font-size:21px;font-weight:800;color:#174a73;word-break:break-all}
+.gameCard .gbody .gmeta{font-size:14px;color:#2a5f86;line-height:1.8}
+.gameCard .gbody .gstate{background:#ffffffcc;border-radius:12px;padding:8px 14px;font-size:14px;color:#1c5c38}
+.gameCard .gfoot{padding:10px 12px;border-top:1px solid #e6ecf4;font-size:12px;color:#5a6b7d;line-height:1.7;max-height:118px;overflow:auto;background:#fbfdff}
+@media(prefers-reduced-motion:reduce){.scene *{animation:none!important}}
+@media(max-width:820px){.stage{display:none}}
 .brand{background:#3b6fe0;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex:none}
 .brand b{font-size:16px}.brand .tag{background:#ffffff33;padding:2px 8px;border-radius:10px;font-size:12px}
 nav{display:flex;background:#fff;border-bottom:1px solid #dbe3ee;flex:none;justify-content:flex-start}
@@ -70,7 +109,7 @@ input[type=text].full,input[type=tel].full{width:100%;padding:10px;border:1px so
 .listrow button{border:1px solid #cfd9e6;background:#fff;border-radius:6px;cursor:pointer;padding:3px 7px}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #eef2f7;padding:6px 4px;text-align:left}
 small.mut{color:#7a8794}
-@media(max-width:820px){aside{width:auto;flex:1}.blank{display:none}}
+@media(max-width:820px){aside{width:auto;flex:1}}
 </style>
 </head>
 <body>
@@ -356,7 +395,15 @@ small.mut{color:#7a8794}
 </div>
 </div>
 </aside>
-<div class="blank"></div>
+<div class="stage" id="stage">
+  <div class="scene" id="scene">
+    <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <span class="star" style="left:8%;top:14%;animation-delay:0s">✦</span><span class="star" style="left:20%;top:30%;animation-delay:0.7s">✦</span><span class="star" style="left:36%;top:10%;animation-delay:1.2s">✦</span><span class="star" style="left:55%;top:20%;animation-delay:0.4s">✦</span><span class="star" style="left:70%;top:12%;animation-delay:1.6s">✦</span><span class="star" style="left:84%;top:34%;animation-delay:0.9s">✦</span><span class="star" style="left:46%;top:42%;animation-delay:2.0s">✦</span><span class="star" style="left:14%;top:48%;animation-delay:1.4s">✦</span>
+    <div class="title"><b>小柒之王</b><small>点账号右边绿色 ▶ 登录，游戏显示在这里</small></div>
+    <svg class="fish" viewBox="0 0 100 60"><path d="M8 30 Q38 4 68 14 L92 2 L86 30 L92 58 L68 46 Q38 56 8 30Z" fill="#ffb84d"/><circle cx="28" cy="25" r="5" fill="#174a73"/><path d="M42 16 Q50 30 42 44" stroke="#e07b2a" stroke-width="5" fill="none" stroke-linecap="round"/></svg><svg class="fish fish2" viewBox="0 0 100 60"><path d="M8 30 Q38 4 68 14 L92 2 L86 30 L92 58 L68 46 Q38 56 8 30Z" fill="#ff8fab"/><circle cx="28" cy="25" r="5" fill="#174a73"/><path d="M42 16 Q50 30 42 44" stroke="#e07b2a" stroke-width="5" fill="none" stroke-linecap="round"/></svg><span class="bubble" style="left:12%;width:16px;height:16px;animation-duration:9s;animation-delay:0s"></span><span class="bubble" style="left:28%;width:10px;height:10px;animation-duration:7s;animation-delay:-3s"></span><span class="bubble" style="left:48%;width:20px;height:20px;animation-duration:11s;animation-delay:-5s"></span><span class="bubble" style="left:66%;width:12px;height:12px;animation-duration:8s;animation-delay:-2s"></span><span class="bubble" style="left:82%;width:18px;height:18px;animation-duration:10s;animation-delay:-6s"></span><span class="bubble" style="left:92%;width:9px;height:9px;animation-duration:6s;animation-delay:-1s"></span><svg class="waves" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 60 Q75 20 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0Z" fill="#3fa7d6" opacity=".65"/></svg><svg class="waves w2" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 60 Q75 20 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0Z" fill="#1d7fb8" opacity=".65"/></svg>
+  </div>
+  <div class="stageGrid hidden" id="stageGrid"></div>
+</div>
 
 <iframe id="engine" src="engine.html" title="后台引擎" aria-hidden="true" tabindex="-1"></iframe>
 </main>
@@ -408,6 +455,7 @@ small.mut{color:#7a8794}
 const $=id=>document.getElementById(id);
 const engine=$("engine");
 let accounts=[],running=false;
+const openedKeys=new Set();
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
   clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",3200);}
 function xq(){try{return engine.contentWindow.__xq;}catch(_){return null;}}
@@ -562,6 +610,33 @@ window.addEventListener("message",e=>{
   pending=e.data.pending||[];logLines=e.data.logs||[];
   render();renderPending();renderLog(e.data.progress);
 });
+
+/* ===== 右边舞台：没登录=动漫背景，登录后=账号游戏区 ===== */
+function stageFish(){return '<svg class="gfish" viewBox="0 0 100 60"><path d="M8 30 Q38 4 68 14 L92 2 L86 30 L92 58 L68 46 Q38 56 8 30Z" fill="#ffb84d"/><circle cx="28" cy="25" r="5" fill="#174a73"/><path d="M42 16 Q50 30 42 44" stroke="#e07b2a" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';}
+function renderStage(){
+  const open=accounts.filter(a=>openedKeys.has(a.key)||a.lit);
+  $("scene").classList.toggle("hidden",open.length>0);
+  const grid=$("stageGrid");
+  grid.classList.toggle("hidden",open.length===0);
+  if(!open.length){grid.innerHTML="";return;}
+  grid.style.gridTemplateColumns=open.length===1?"minmax(300px,460px)":"repeat(auto-fit,minmax(280px,1fr))";
+  grid.style.justifyContent=open.length===1?"center":"start";
+  grid.innerHTML=open.map(a=>{
+    const name=alias[a.key]||a.name;
+    const mine=logLines.filter(l=>l.text.includes(a.name)||l.text.includes(name)).slice(-4);
+    const logs=(mine.length?mine:logLines.slice(-3)).map(l=>esc(l.time)+" "+esc(l.text)).join("<br>");
+    return `<div class="gameCard"><div class="gh"><span class="nm">${esc(name)}${a.serverId?" · "+a.serverId+"服":""}</span>
+      <button data-stageclose="${a.key}">关闭</button></div>
+      <div class="gbody">${stageFish()}<div class="gname">${esc(name)}</div>
+      <div class="gmeta">${a.serverId?a.serverId+"服":""}${a.level?" · "+a.level+"级":""}${a.power?" · 战力 "+esc(a.power):""}</div>
+      <div class="gstate">${a.lit?"● 已登录点亮":"登录验证中…"}${a.sync?"<br>"+esc(a.sync):""}${a.status&&!a.lit?"<br>"+esc(a.status):""}</div>
+      <small class="mut">网页版先显示账号区；桌面版这里直接加载咸鱼之王游戏界面</small></div>
+      <div class="gfoot">${logs||"暂无日志，跑日常后这里显示进度"}</div></div>`;}).join("");
+  grid.querySelectorAll("[data-stageclose]").forEach(b=>b.onclick=()=>{
+    openedKeys.delete(b.dataset.stageclose);
+    const api=xq();if(api)api.toggle(b.dataset.stageclose,false);
+    renderStage();});
+}
 function render(){
   const q=$("search").value.trim();
   const grp=groups.find(g=>g.name===curGroup);
@@ -579,7 +654,7 @@ function render(){
   $("accounts").querySelectorAll("input[type=checkbox]").forEach(c=>
     c.onchange=()=>{const api=xq();if(api)api.checkOnly(c.dataset.k,c.checked);});
   $("accounts").querySelectorAll("[data-open]").forEach(b=>
-    b.onclick=()=>{const api=xq();if(api)api.toggle(b.dataset.open,true);
+    b.onclick=()=>{openedKeys.add(b.dataset.open);renderStage();const api=xq();if(api)api.toggle(b.dataset.open,true);
       toast("网页版先点亮登录；桌面版点这里直接进游戏窗口");});
   $("accounts").querySelectorAll("[data-edit]").forEach(b=>
     b.onclick=()=>{const a=accounts.find(x=>x.key===b.dataset.edit);
@@ -594,23 +669,26 @@ function render(){
       if(!g.keys.includes(b.dataset.grpof))g.keys.push(b.dataset.grpof);
       saveGroups();toast("已加入「"+n+"」");});
   $("accounts").querySelectorAll("[data-del]").forEach(b=>
-    b.onclick=()=>{if(confirm("删除这个账号？本机保存的也会一起删。")){const api=xq();if(api)api.remove(b.dataset.del);}});
+    b.onclick=()=>{if(confirm("删除这个账号？本机保存的也会一起删。")){openedKeys.delete(b.dataset.del);const api=xq();if(api)api.remove(b.dataset.del);renderStage();}});
   $("btnStop").classList.toggle("hidden",!running);
   $("all").checked=accounts.length>0&&accounts.every(a=>a.checked);
+  renderStage();
 }
 $("search").oninput=render;
 $("all").onchange=e=>{const api=xq();if(!api)return;
   accounts.forEach(a=>api.checkOnly(a.key,e.target.checked));};
 $("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加载好，等一下");
   if(!accounts.some(a=>a.checked))return toast("先勾选账号");
+  accounts.filter(a=>a.checked).forEach(a=>openedKeys.add(a.key));renderStage();
   api.lightChecked();toast("逐个点亮勾选账号中…");};
 $("btnClose").onclick=()=>{const api=xq();if(!api)return;
-  accounts.filter(a=>a.checked).forEach(a=>api.toggle(a.key,false));toast("已关闭勾选账号");};
+  accounts.filter(a=>a.checked).forEach(a=>{openedKeys.delete(a.key);api.toggle(a.key,false);});renderStage();toast("已关闭勾选账号");};
 $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   const cur=accounts.findIndex(a=>a.lit);
   const next=accounts[(cur+1)%Math.max(accounts.length,1)];
   if(!next)return toast("还没有账号");
   accounts.forEach(a=>api.checkOnly(a.key,a.key===next.key));
+  openedKeys.clear();openedKeys.add(next.key);renderStage();
   api.toggle(next.key,true);toast("切到「"+(alias[next.key]||next.name)+"」");};
 async function runDaily(){
   const api=xq();if(!api)return toast("后台还没加载好，等一下");
@@ -851,6 +929,7 @@ function renderLog(progress){
     `<div><span class="lt">${esc(l.time)}</span> ${esc(l.text)}</div>`).join("")
     :"导入 bin 添加账号、点亮或跑日常后，这里逐行显示进度。";
   if(box._html!==html){box._html=html;box.innerHTML=html;box.scrollTop=box.scrollHeight;}
+  if(openedKeys.size||accounts.some(a=>a.lit))renderStage();
   if(progress){$("progressText").textContent=progress.text||"";
     $("progressBar").style.width=(progress.pct||0)+"%";}
 }
