@@ -1648,14 +1648,12 @@ function saveAccounts(){
     const snap=snapshotAccounts();
     const sig=accountSig(snap);
     if(sig===lastAccountSig)return;
-    try{
-      await idbPut(snap);
-      lastAccountSig=sig;
-    }catch(_){
-      try{
-        localStorage.setItem("xq-xyzw-accounts",JSON.stringify(encodeForLocal(snap)));
-        lastAccountSig=sig;
-      }catch(e){
+    let savedOk=false;
+    try{ await idbPut(snap); savedOk=true; }catch(_){}
+    try{ localStorage.setItem("xq-xyzw-accounts",JSON.stringify(encodeForLocal(snap))); savedOk=true; }catch(_){}
+    if(savedOk){ lastAccountSig=sig; }
+    if(!savedOk){
+      try{ throw new Error("save failed"); }catch(e){
         if(!accountSaveWarned){
           accountSaveWarned=true;
           log("本机保存失败（浏览器存储空间不够或被禁用），这次退出后账号可能要重新导入。","warn");
@@ -1665,14 +1663,13 @@ function saveAccounts(){
   },500);
 }
 async function restoreAccounts(){
-  let snap=null;
+  let snap=null,snapLocal=null;
   try{snap=await idbGet();}catch(_){}
-  if(!snap){
-    try{
-      const raw=localStorage.getItem("xq-xyzw-accounts");
-      if(raw)snap=decodeFromLocal(JSON.parse(raw));
-    }catch(_){}
-  }
+  try{
+    const raw=localStorage.getItem("xq-xyzw-accounts");
+    if(raw)snapLocal=decodeFromLocal(JSON.parse(raw));
+  }catch(_){}
+  if(snapLocal&&(!snap||(snapLocal.savedAt||0)>(snap.savedAt||0)))snap=snapLocal;
   if(!snap||!Array.isArray(snap.bins)||!snap.bins.length)return;
   let restored=0;
   for(const saved of snap.bins){

@@ -13,6 +13,34 @@ window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.
 window.addEventListener('unhandledrejection',function(e){log('reject '+((e.reason&&e.reason.message)||e.reason));});
 window.GameGlobal=window;
 
+/* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
+   这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
+   拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */
+(function(){
+  var origDP=Object.defineProperty, origDPS=Object.defineProperties;
+  Object.defineProperty=function(o,p,d){
+    try{return origDP(o,p,d);}
+    catch(e){
+      if(o===window||o===document){log('defineProperty skip '+String(p));return o;}
+      throw e;
+    }
+  };
+  Object.defineProperties=function(o,props){
+    var out={};
+    for(var k in props){
+      try{origDP(o,k,props[k]);}
+      catch(e){if(o===window||o===document){log('defineProperties skip '+k);}else throw e;}
+    }
+    return o;
+  };
+  /* 伪装微信 UA（navigator 本身换不掉，影子覆盖 userAgent/platform） */
+  try{
+    origDP(window.navigator,'userAgent',{configurable:true,get:function(){return 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64';}});
+    origDP(window.navigator,'platform',{configurable:true,get:function(){return 'Linux armv8l';}});
+    origDP(window.navigator,'language',{configurable:true,get:function(){return 'zh-CN';}});
+  }catch(e){log('navigator ua shadow fail '+e);}
+})();
+
 /* ---- define/require 模块系统（微信小游戏运行时提供） ---- */
 var modules={},cache={};
 function norm(n){n=String(n).replace(/^\.\//,'');return n;}
