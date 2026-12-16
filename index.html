@@ -195,7 +195,6 @@
     border:1.5px solid var(--border);min-height:42px;color:var(--text)}
   .menurow{display:flex;flex-wrap:wrap;gap:8px;border-top:1.5px dashed var(--border);margin-top:10px;padding-top:10px}
   .hint{color:var(--dim);font-size:12.5px;line-height:1.75;margin:14px 0 0}
-  .save-note p{color:var(--dim);font-size:14.5px;line-height:1.8;margin:8px 0 0}
   /* 添加游戏Token 弹窗（bin 导入后选号添加） */
   .alreadytag{background:#ece9f7;color:var(--dim);border-radius:6px;padding:2px 8px;font-size:12.5px;white-space:nowrap}
   .pending-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;
@@ -592,11 +591,6 @@
       <div id="roleBox"></div>
       <p class="hint">Token列表只显示你在添加弹窗里点了「添加」的号。<b>点一下账号（或左边的勾选框）就自动登录点亮，绿点＝已接入游戏，红点＝已断开，再点一下就断开</b>，不用再点别的按钮。点亮几个号后，点「批量功能」进批量日常；没点亮的不会动。为避免多个号同时在线互相顶号，点亮是逐个登录验证后先断开，开始执行时会自动逐个重新登录。点某个号的「控制台」进它的控制台首页。选文件时如果 bin 是灰色选不了：先把 bin 存到手机「文件」里再选；还不行就用手机浏览器打开本页再导入。</p>
     </section>
-
-    <section class="card save-note">
-      <h2>账号保存说明</h2>
-      <p>这是链接版：导入的 bin 和账号只存在你这台手机当前打开的这个页面里，不存本机、别人看不到；关掉页面后下次打开重新导入即可。只有你选的背景（预设或上传图片）会存在这台手机浏览器里。运行时 bin 只发给游戏官方登录接口，不经过其他服务器。自动化有被游戏判定违规的风险，请自行评估。</p>
-    </section>
   </div>
 
 
@@ -750,18 +744,18 @@
         <span style="font-size:15px">场</span>
       </div>
     </section>
-  </div>
 
-  <section class="card">
-    <div class="loghead">
-      <h2>运行日志</h2>
-      <div class="row">
-        <button id="copyLog" type="button">复制日志</button>
-        <button id="clearLog" type="button">清空日志</button>
+    <section class="card">
+      <div class="loghead">
+        <h2>运行日志</h2>
+        <div class="row">
+          <button id="copyLog" type="button">复制日志</button>
+          <button id="clearLog" type="button">清空日志</button>
+        </div>
       </div>
-    </div>
-    <div id="log" aria-live="polite"></div>
-  </section>
+      <div id="log" aria-live="polite"></div>
+    </section>
+  </div>
 
   <p class="foot hidden" id="footNote">说明：任务逐个直接发指令执行，已完成的自动跳过；答题题库与协议细节参考开源项目 datouy/xyzw-game-manager（MIT）与 yi51/xyzw_web_helper。自动化有被游戏判定违规的风险，请自行评估。</p>
 
