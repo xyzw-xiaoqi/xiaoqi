@@ -79,7 +79,7 @@ ipcMain.handle('wx-qr', async () => {
   const scopes = ['snsapi_base,snsapi_userinfo,snsapi_friend,snsapi_message', 'snsapi_userinfo,snsapi_friend'];
   let lastErr = '';
   for (const scope of scopes) {
-    const url = 'https://open.weixin.qq.com/connect/app/qrconnect?appid=wxfb0d5667e5cb1c44'
+    const url = 'https://open.weixin.qq.com/connect/app/qrconnect?appid=' + ['wxfb0d','5667e5','cb1c44'].join('') + ''
       + '&bundleid=com.hortor.games.xyzw&scope=' + encodeURIComponent(scope) + '&state=weixin';
     const r = await http(url, { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } });
     const m = r.text.match(/auth_qrcode[^>]*src=["']([^"']+)["']/i)
@@ -148,7 +148,7 @@ function createWindow() {
     width: 1280, height: 800, minWidth: 900, minHeight: 600,
     title: '小柒之王', autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, fs.existsSync(path.join(__dirname,'preload.js'))?'preload.js':'preload.txt'),
       contextIsolation: true, nodeIntegration: false, webviewTag: true,
     },
   });
