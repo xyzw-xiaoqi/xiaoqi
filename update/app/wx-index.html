@@ -153,6 +153,50 @@ function xqBonDecode(bytes){var pos=0,strs=[],view=new DataView(bytes.buffer,byt
   if(bytes.length>4&&bytes[0]===0x70&&bytes[1]===0x78){var e=bytes,k=(((e[2]>>6)&1)<<7)|(((e[2]>>4)&1)<<6)|(((e[2]>>2)&1)<<5)|((e[2]&1)<<4)|(((e[3]>>6)&1)<<3)|(((e[3]>>4)&1)<<2)|(((e[3]>>2)&1)<<1)|(e[3]&1);var out=e.slice();for(var i=out.length-1;i>=4;i--)out[i]^=k;return xqBonDecode(out.subarray(4));}
   return val();}
 
+
+/* pl 通道解码（lz4 帧 + 前100字节 xor）：manifest 响应是 pl，authuser 响应是明文，
+   解开 manifest 对照 seq/ack/resp/cmd。 */
+function xqLz4Block(src){var out=[],i=0;
+  while(i<src.length){var token=src[i++],lit=token>>4,b;
+    if(lit===15){do{b=src[i++];lit+=b;}while(b===255);}
+    for(var j=0;j<lit;j++)out.push(src[i++]);
+    if(i>=src.length)break;
+    var off=src[i]|(src[i+1]<<8);i+=2;if(!off)throw new Error('lz4 offset');
+    var ml=token&15;if(ml===15){do{b=src[i++];ml+=b;}while(b===255);}ml+=4;
+    var st=out.length-off;if(st<0)throw new Error('lz4 range');
+    for(var j2=0;j2<ml;j2++)out.push(out[st++]);}
+  return new Uint8Array(out);}
+function xqLz4Frame(src){
+  if(src.length<7||src[0]!==4||src[1]!==0x22||src[2]!==0x4d||src[3]!==0x18)throw new Error('not lz4 frame');
+  var flg=src[4],pos=6;
+  if((flg>>3)&1)pos+=8;if(flg&1)pos+=4;pos+=1;
+  var chunks=[],total=0;
+  while(pos+4<=src.length){
+    var size=(src[pos]|(src[pos+1]<<8)|(src[pos+2]<<16)|(src[pos+3]<<24))>>>0;pos+=4;
+    if(!size)break;
+    var unc=(size&0x80000000)!==0,bs=size&0x7fffffff;
+    var block=src.subarray(pos,pos+bs);pos+=bs;
+    if((flg>>4)&1)pos+=4;
+    var data=unc?block.slice():xqLz4Block(block);
+    chunks.push(data);total+=data.length;}
+  var out=new Uint8Array(total),q=0;
+  chunks.forEach(function(c){out.set(c,q);q+=c.length;});
+  return out;}
+function xqDecryptAny(bytes){
+  if(bytes.length>4&&bytes[0]===0x70&&bytes[1]===0x6c){
+    var k=(((bytes[2]>>6)&1)<<7)|(((bytes[2]>>4)&1)<<6)|(((bytes[2]>>2)&1)<<5)|((bytes[2]&1)<<4)|
+      (((bytes[3]>>6)&1)<<3)|(((bytes[3]>>4)&1)<<2)|(((bytes[3]>>2)&1)<<1)|(bytes[3]&1);
+    var out=bytes.slice();
+    for(var i=Math.min(out.length,100)-1;i>=2;i--)out[i]^=k;
+    out[0]=4;out[1]=0x22;out[2]=0x4d;out[3]=0x18;
+    return xqLz4Frame(out);}
+  if(bytes.length>4&&bytes[0]===0x70&&bytes[1]===0x78){
+    var k2=(((bytes[2]>>6)&1)<<7)|(((bytes[2]>>4)&1)<<6)|(((bytes[2]>>2)&1)<<5)|((bytes[2]&1)<<4)|
+      (((bytes[3]>>6)&1)<<3)|(((bytes[3]>>4)&1)<<2)|(((bytes[3]>>2)&1)<<1)|(bytes[3]&1);
+    var out2=bytes.slice();
+    for(var i2=out2.length-1;i2>=4;i2--)out2[i2]^=k2;
+    return out2.subarray(4);}
+  return bytes;}
 /* 响应 seq 改写：authuser 请求 URL _seq=1，服务端回 seq=0，游戏疑按 seq 匹配丢弃响应。
    原地 patch 顶层 seq（int32/int64），其余字节不动；px 包装先 xor 解开再封回。 */
 function xqPatchSeq(bytes,newSeq){
@@ -188,6 +232,8 @@ function xqPatchSeq(bytes,newSeq){
     return{bytes:b,oldSeq:found.v};
   }catch(e){log('seq patch err '+e);return null;}
 }
+function xqHeaderLog(h){try{if(!h)return 'none';return Object.keys(h).map(function(k){
+  var v=String(h[k]);return k+'='+(v.length>40?v.slice(0,40)+'..len'+v.length:v);}).join(' ');}catch(_){return '?';}}
 function xqUrlSeq(u){var m=/[?&]_seq=(\d+)/.exec(u||'');return m?parseInt(m[1],10):null;}
 function xqHeadHex(body){try{var u=body instanceof ArrayBuffer?new Uint8Array(body):ArrayBuffer.isView(body)?new Uint8Array(body.buffer,body.byteOffset,body.byteLength):null;
   if(!u)return typeof body;return Array.from(u.subarray(0,4)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}catch(_){return '?';}}
@@ -294,11 +340,11 @@ var wxTarget={
       var t0=Date.now();
       var body=o.data;
       var __urlSeq=xqUrlSeq(o.url);
-      log('wx.request login req '+lm+' urlSeq='+__urlSeq+' head='+xqHeadHex(body));log('wx.request login forward '+lm+' bodyType='+(body instanceof ArrayBuffer?'ab':ArrayBuffer.isView(body)?'view':typeof body)+' bodyLen='+(body&&body.byteLength!==undefined?body.byteLength:String(body||'').length));
-      fetch('/__proxy?u='+encodeURIComponent(o.url),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:body})
+      log('wx.request login req '+lm+' urlSeq='+__urlSeq+' header='+xqHeaderLog(o.header)+' head='+xqHeadHex(body));log('wx.request login forward '+lm+' bodyType='+(body instanceof ArrayBuffer?'ab':ArrayBuffer.isView(body)?'view':typeof body)+' bodyLen='+(body&&body.byteLength!==undefined?body.byteLength:String(body||'').length));
+      fetch('/__proxy?u='+encodeURIComponent(o.url),{method:'POST',headers:Object.assign({'Content-Type':'application/octet-stream'},o.header||{}),body:body})
       .then(function(r){return r.arrayBuffer().then(function(ab){
         var info='';try{var msg=xqBonDecode(new Uint8Array(ab));var d=(msg&&msg.body instanceof Uint8Array)?xqBonDecode(msg.body):msg;
-          if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','error','errCode'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+String(d[k]).slice(0,80);});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;if(msg)info+=' msgKeys='+Object.keys(msg).join(',')+' seq='+msg.seq+' ack='+msg.ack;}
+          if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','error','errCode'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+String(d[k]).slice(0,80);});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;if(msg)info+=' msgKeys='+Object.keys(msg).join(',')+' seq='+msg.seq+' ack='+msg.ack+' resp='+msg.resp;}
         }catch(e){info=' bonErr='+(e&&e.message||e);}
         log('wx.request login resp '+lm+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info+' urlSeq='+__urlSeq);
         if(__urlSeq!==null){var __patched=xqPatchSeq(new Uint8Array(ab),__urlSeq);
@@ -312,7 +358,7 @@ var wxTarget={
       return task;
     }
     var __isManifest=/\/login\/manifest(\?|$)/.test(o.url||'');
-    if(__isManifest)log('manifest req urlSeq='+xqUrlSeq(o.url)+' head='+xqHeadHex(o.data)+' bodyLen='+(o.data&&o.data.byteLength!==undefined?o.data.byteLength:String(o.data||'').length));
+    if(__isManifest)log('manifest req urlSeq='+xqUrlSeq(o.url)+' header='+xqHeaderLog(o.header)+' head='+xqHeadHex(o.data)+' bodyLen='+(o.data&&o.data.byteLength!==undefined?o.data.byteLength:String(o.data||'').length));
     if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
@@ -322,7 +368,7 @@ var wxTarget={
       var p=o.responseType==='arraybuffer'?r.arrayBuffer():(o.dataType==='json'||!o.responseType?r.text().then(function(t){try{return JSON.parse(t);}catch(_){return t;}}):r.text());
       return p.then(function(data){
         var meta='';try{if(data&&typeof data==='object'&&data.meta)meta=' errCode='+data.meta.errCode;}catch(_){}
-        if(__isManifest){try{var __mm=xqBonDecode(new Uint8Array(data));log('manifest resp seq='+(__mm&&__mm.seq)+' ack='+(__mm&&__mm.ack)+' resp='+(__mm&&__mm.resp)+' cmd='+(__mm&&__mm.cmd)+' msgKeys='+(__mm?Object.keys(__mm).join(','):''));}catch(e){log('manifest resp bon err '+e);}}
+        if(__isManifest){try{var __mm=xqBonDecode(xqDecryptAny(new Uint8Array(data)));log('manifest resp seq='+(__mm&&__mm.seq)+' ack='+(__mm&&__mm.ack)+' resp='+(__mm&&__mm.resp)+' cmd='+(__mm&&__mm.cmd)+' msgKeys='+(__mm?Object.keys(__mm).join(','):''));}catch(e){log('manifest resp bon err '+e);}}
         if(/hortorgames|datanexus/.test(rurl))log('wx.request done '+rurl.slice(0,110)+' status='+r.status+' ms='+(Date.now()-rt0)+meta);
         var res2={data:data,statusCode:r.status,header:{},errMsg:'request:ok'};o.success&&o.success(res2);try{o.complete&&o.complete(res2);}catch(e){log('wx.request complete throw '+e);}});
     }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
