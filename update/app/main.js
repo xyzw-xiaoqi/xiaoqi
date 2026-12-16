@@ -75,6 +75,18 @@ setInterval(() => {
 
 ipcMain.handle('apply-settings', (_e, s) => applySettings(s));
 
+// 新版客户端：app/game-client/index.html 存在就用本地新版代码包（main/game 代码包不在
+// 官方 CDN 远程目录里，须从小程序/TapTap 包提取，见 game-client/README.txt），
+// 资源 bundle 仍由 game-preload 按 manifest 从 CDN /remote/ 远程加载。
+// 没有本地包时退回官方 h5web（旧代码 1.90.3 + 新版远程资源）。
+const { pathToFileURL } = require('url');
+function gameUrl() {
+  const local = path.join(__dirname, 'game-client', 'index.html');
+  if (fs.existsSync(local)) return pathToFileURL(local).href;
+  return 'https://xxz-xyzw-res.hortorgames.com/h5web/';
+}
+ipcMain.handle('game-url', () => gameUrl());
+
 ipcMain.handle('wx-qr', async () => {
   const scopes = ['snsapi_base,snsapi_userinfo,snsapi_friend,snsapi_message', 'snsapi_userinfo,snsapi_friend'];
   let lastErr = '';
@@ -201,7 +213,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

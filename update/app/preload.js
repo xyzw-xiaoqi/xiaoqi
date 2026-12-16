@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('xqDesktop', {
   isDesktop: true,
   applySettings: (s) => ipcRenderer.invoke('apply-settings', s),
+  gameUrl: () => ipcRenderer.invoke('game-url'),
   wxQr: () => ipcRenderer.invoke('wx-qr'),
   wxPoll: (uuid) => ipcRenderer.invoke('wx-poll', uuid),
   phoneSend: (phone) => ipcRenderer.invoke('phone-send', phone),

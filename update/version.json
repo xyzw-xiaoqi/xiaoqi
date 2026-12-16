@@ -1,1 +1,7 @@
-{"version":"1.2.2","files":[{"path":"main.js","url":"app/main.js"},{"path":"game-preload.js","url":"app/game-preload.js"},{"path":"package.json","url":"app/package.json"}]}
+{"version":"1.2.3","files":[
+{"path":"main.js","url":"app/main.js"},
+{"path":"game-preload.js","url":"app/game-preload.js"},
+{"path":"preload.js","url":"app/preload.js"},
+{"path":"package.json","url":"app/package.json"},
+{"path":"renderer/index.html","url":"app/renderer/index.html"},
+{"path":"game-client/README.txt","url":"app/game-client/README.txt"}]}
