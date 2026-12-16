@@ -540,19 +540,20 @@
   @media(max-width:640px){
     main{padding:10px 8px 32px}
     .card{padding:12px 10px;border-radius:16px;margin-bottom:10px}
-    .roles,.roles.card-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .roles,.roles.card-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
     .roles>.emptylist{grid-column:1/-1}
-    .roleitem{padding:9px 8px;border-radius:13px;min-width:0}
-    .roleitem .row1{flex-wrap:nowrap;gap:6px;align-items:flex-start}
+    .roleitem{padding:10px;border-radius:13px;min-width:0;overflow:hidden}
+    .roleitem .row1{flex-wrap:wrap;gap:6px 8px;align-items:center}
     .roleitem .avatar{width:32px;height:32px;font-size:13px}
     .rmain{flex:1;min-width:0}
     .rline{flex-wrap:nowrap;gap:4px;min-width:0}
-    .rname{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}
+    .rname{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;min-width:0}
     .servertag,.currenttag,.loctag{font-size:10.5px;padding:1px 5px}
-    .rmeta{flex-wrap:nowrap;gap:5px;font-size:11px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}
+    .rmeta{flex-wrap:wrap;gap:2px 6px;font-size:11px;line-height:1.45;white-space:normal;word-break:break-all}
     .rstate{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .ractions{margin-left:0;flex-wrap:nowrap;gap:4px}
-    .ractions button{padding:4px 7px;min-height:32px;font-size:12px;white-space:nowrap}
+    .ractions{margin-left:0;flex:1 1 100%;flex-wrap:nowrap;gap:6px}
+    .ractions button{flex:1;padding:6px 4px;min-height:36px;font-size:13px;white-space:nowrap}
+    .ractions .loctag{align-self:center}
     .checkwrap{min-height:32px;gap:4px}
     .checkwrap input{width:18px;height:18px}
     .toolbar{gap:6px;margin-top:10px}
@@ -2956,6 +2957,20 @@ async function readRole(agent){
   refreshTaskUI();
   return role;
 }
+function entryTokenPromise(entry){
+  if(entry._tokenPromise)return entry._tokenPromise;
+  let pr;
+  if(entry.kind==="role"){
+    if(!entry.bin||!entry.bin.payload)pr=Promise.reject(new Error("bin凭据没解析出来"));
+    else pr=binToToken(buildRoleBin(entry.bin.payload,entry.serverId));
+  }else if(entry.kind==="current")pr=binToToken(entry.bin.buffer);
+  else if(entry.kind==="token")pr=Promise.resolve(normalizeToken(entry.tokenText));
+  else pr=Promise.reject(new Error("这个账号没有可用的 bin"));
+  entry._tokenPromise=pr;
+  pr.catch(()=>{if(entry._tokenPromise===pr)entry._tokenPromise=null;});
+  return pr;
+}
+function prefetchTokens(entries){for(const e of entries){try{entryTokenPromise(e);}catch(_){}}}
 async function connectRole(entry){
   if(!entry)throw new Error("先勾选要点亮的账号");
   const key=entry.key;
@@ -2971,11 +2986,11 @@ async function connectRole(entry){
     if(!entry.bin||!entry.bin.payload)
       throw new Error("「"+entry.binName+"」的 bin 凭据没解析出来，没法切换到「"+entry.name+"」，移除这个 bin 重新导入再试");
     log("正在登录「"+entry.name+"」（"+entry.binName+" · "+where+"）…");
-    token=await binToToken(buildRoleBin(entry.bin.payload,entry.serverId));
+    token=await entryTokenPromise(entry);entry._tokenPromise=null;
     log("token 换取成功，正在连接游戏服务器…","ok");
   }else if(entry.kind==="current"){
     log("正在登录「"+entry.name+"」（"+entry.binName+" · "+where+"）…");
-    token=await binToToken(entry.bin.buffer);
+    token=await entryTokenPromise(entry);entry._tokenPromise=null;
     log("token 换取成功，正在连接游戏服务器…","ok");
   }else if(entry.kind==="token"){
     token=normalizeToken(entry.tokenText);
@@ -3699,7 +3714,7 @@ function queueAutoLight(entry){
   setRoleStatus(entry,(state.autoLighting&&state.lightingKey!==entry.key)?"等待点亮…":"登录中…","run");
   if(state.lightingKey!==entry.key&&state.lightQueue.indexOf(entry)<0)
     state.lightQueue.push(entry);
-  updateButtons();
+  updateButtons();prefetchTokens(state.lightQueue);
   processLightQueue();
   return true;
 }
@@ -3766,7 +3781,7 @@ async function processLightQueue(){
         state.lightingKey=null;
       }
       renderRoles();updateButtons();
-      if(state.lightQueue.length)await sleep(400);
+
     }
   }finally{
     state.autoLighting=false;state.lightingKey=null;state.running=false;
@@ -3783,7 +3798,7 @@ async function lightSelected(pickedOverride){
   }
   state.running=true;state.stop=false;updateButtons();renderRoles();
   let litCount=0;const failedNames=[];
-  log("开始点亮 "+picked.length+" 个账号（逐个登录验证）…");
+  log("开始点亮 "+picked.length+" 个账号（逐个登录验证）…");prefetchTokens(picked);
   try{
     for(let i=0;i<picked.length;i++){
       const entry=picked[i];
@@ -3803,7 +3818,7 @@ async function lightSelected(pickedOverride){
         if(state.agent&&!state.agent.connected){state.agent=null;state.currentKey=null;}
       }
       renderRoles();
-      if(i<picked.length-1)await sleep(150);
+
     }
   }finally{
     disconnect(true);
