@@ -3088,8 +3088,25 @@ async function runBlackMarket(agent){
   return "黑市已按采购清单购买（"+blackMarketSummary(cfg)+"）";
 }
 async function runGenie(agent,role){
-  const dayStart=Math.floor(new Date().setHours(0,0,0,0)/1000);
+  const dailyTime=Number((role.dailyTask&&role.dailyTask.dailyTime)||0);
+  const dayStart=dailyTime||Math.floor(new Date().setHours(0,0,0,0)/1000);
   const statistics=role.statistics||{},statisticsTime=role.statisticsTime||{};
+  const names={1:"魏国灯神",2:"蜀国灯神",3:"吴国灯神",4:"群雄灯神",5:"深海灯神"};
+  const ids=[1,2,3,4];
+  const weekday=dailyTime?new Date((dailyTime+8*3600)*1000).getUTCDay():new Date().getDay();
+  if(weekday===1)ids.push(5); // 周一深海灯神
+  let swept=0,skipped=0,failed=0;
+  for(const genieId of ids){
+    throwIfStopped();
+    const key="genie:daily:free:"+genieId;
+    if(Number(statisticsTime[key]||0)>=dayStart){log(names[genieId]+"今天已免费扫荡过，跳过。");skipped++;continue;}
+    try{
+      const params=genieId===5?{genieId,sweepCnt:1}:{genieId};
+      await agent.send("genie_sweep",params,8000);
+      swept++;log(names[genieId]+"免费扫荡完成。","ok");
+    }catch(e){failed++;log(names[genieId]+"扫荡失败（继续下一个国家）："+e.message,"warn");}
+    await sleep(120);
+  }
   const buyKey="genie:sweep:buy";
   const claimed=Number(statisticsTime[buyKey]||0)>=dayStart?Number(statistics[buyKey]||0):0;
   let tickets=0;
@@ -3099,21 +3116,7 @@ async function runGenie(agent,role){
     if(res.code&&res.code!==0){log("领免费扫荡券失败："+(res.error||ERROR_TEXT[res.code]||res.code),"warn");break;}
     tickets++;await sleep(120);
   }
-  log("免费扫荡券已领 "+tickets+" 张（今日已领过 "+claimed+" 张）。",tickets?"ok":undefined);
-  const names={1:"魏国灯神",2:"蜀国灯神",3:"吴国灯神",4:"群雄灯神",5:"深海灯神"};
-  const ids=[1,2,3,4];
-  if(new Date().getDay()===1)ids.push(5); // 周一深海灯神
-  for(const genieId of ids){
-    throwIfStopped();
-    const key="genie:daily:free:"+genieId;
-    const used=Number(statisticsTime[key]||0)>=dayStart?Number(statistics[key]||0):0;
-    if(used>=1){log(names[genieId]+"今天已免费扫荡过，跳过。");continue;}
-    try{
-      await agent.send("genie_sweep",{genieId,sweepCnt:1},8000);
-      log(names[genieId]+"免费扫荡完成。","ok");
-    }catch(e){log(names[genieId]+"扫荡失败："+e.message,"warn");if(isSkipError(e))break;}
-    await sleep(120);
-  }
+  log("灯神汇总：扫荡完成 "+swept+" 个国家，已扫跳过 "+skipped+"，失败 "+failed+"；免费扫荡券新领 "+tickets+" 张（今日已领过 "+claimed+" 张）。",swept||tickets?"ok":undefined);
 }
 async function runBoss(agent,role,times){
   times=times==null?state.settings.bossTimes:Math.max(0,Math.min(4,Math.floor(Number(times)||0)));
@@ -5780,6 +5783,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217a";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261217b";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
