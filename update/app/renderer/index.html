@@ -186,7 +186,6 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
     <button class="btn primary" id="btnOpen">▶ 打开</button>
     <button class="btn danger" id="btnClose">■ 关闭</button>
     <button class="btn" id="btnSwitch">⇄ 切号</button>
-    <button class="btn blue" id="btnHost">托儿索</button>
   </div>
   <div class="grp" id="groups"></div>
   <div class="addicons">
@@ -334,7 +333,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
     <button data-s="sexec">执行脚本</button><button data-s="sshiden">十殿</button>
   </div>
   <div id="sub-sbuiltin">
-    <div class="note">内置脚本是第三方开发的，不是我们做的，这里不做。自动日常已内置在「账号」页：日常10项+竞技场3场+钓鱼3次+招募补齐+咸王考验+梦境开放日+黑市购物清单，点「一键自动日常」或「托儿索」执行。玄武抽奖、营地挑战、答题按要求不做。</div>
+    <div class="note">内置脚本是第三方开发的，不是我们做的，这里不做。自动日常已内置在「账号」页：日常10项+竞技场3场+钓鱼3次+招募补齐+咸王考验+梦境开放日+黑市购物清单，点「一键自动日常」执行。玄武抽奖、营地挑战、答题按要求不做。</div>
   </div>
   <div id="sub-slocal" class="hidden">
     <div class="card"><h4>本地脚本 <span class="desk">桌面版注入</span></h4>
@@ -748,8 +747,16 @@ $("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加�
   if(!accounts.some(a=>a.checked))return toast("先勾选账号");
   accounts.filter(a=>a.checked).forEach(a=>{closedKeys.delete(a.key);openedKeys.add(a.key);});renderStage();
   api.lightChecked();toast("逐个点亮勾选账号中…");};
-$("btnClose").onclick=()=>{const api=xq();if(!api)return;
-  accounts.filter(a=>a.checked).forEach(a=>{closedKeys.add(a.key);a.lit=false;openedKeys.delete(a.key);views.delete(a.key);api.toggle(a.key,false);});renderStage();toast("已关闭勾选账号");};
+$("btnClose").onclick=()=>{const api=xq();
+  let targets=accounts.filter(a=>a.checked);
+  if(!targets.length)targets=accounts.filter(a=>openedKeys.has(a.key)||a.lit);
+  if(!targets.length)return toast("没有已打开的账号，先点绿色打开");
+  targets.forEach(a=>{closedKeys.add(a.key);a.lit=false;openedKeys.delete(a.key);
+    if(typeof views!=="undefined"&&views.has(a.key)){const card=views.get(a.key);
+      try{const w=card.querySelector("webview");if(w){w.stop&&w.stop();w.src="about:blank";w.remove();}}catch(_){}
+      card.remove();views.delete(a.key);}
+    if(api)api.toggle(a.key,false);});
+  renderStage();toast("已关闭 "+targets.length+" 个账号");};
 $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   const cur=accounts.findIndex(a=>a.lit);
   const next=accounts[(cur+1)%Math.max(accounts.length,1)];
@@ -764,7 +771,7 @@ async function runDaily(){
   try{await api.runChecked();toast("自动日常跑完了");}
   catch(e){toast(e.message||"执行失败");}
 }
-$("btnRun").onclick=runDaily;$("btnHost").onclick=runDaily;
+$("btnRun").onclick=runDaily;
 $("btnStop").onclick=()=>{const api=xq();if(api)api.stop();toast("正在停止…");};
 
 /* ===== 添加账号 / 导入 ===== */
@@ -1124,7 +1131,14 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
     const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
-    if(!open.length){if(views.size)return; // 状态抖动时不销毁游戏窗口，避免重载循环黑屏
+    if(!open.length){
+      // 只清理明确关闭的卡片；状态抖动（未关闭）时保留，避免重载循环黑屏
+      let removed=false;
+      [...views.keys()].forEach(k=>{if(closedKeys.has(k)){const c=views.get(k);
+        try{const w=c.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}
+        c.remove();views.delete(k);removed=true;}});
+      if(views.size&&!removed)return;
+      if(views.size)return;
       document.getElementById('scene').classList.remove('hidden');
       grid.classList.add('hidden');grid.innerHTML='';return;}
     const s=uiSettings();
@@ -1132,7 +1146,10 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     document.getElementById('scene').classList.add('hidden');
     grid.classList.remove('hidden');
     const keep=new Set(open.map(a=>a.key));
-    // 不自动销毁已打开的游戏窗口（点关闭按钮才关），防状态抖动重载循环
+    // 清理已明确关闭的卡片；未关闭的不自动销毁，防状态抖动重载循环
+    [...views.keys()].forEach(k=>{if(!keep.has(k)&&closedKeys.has(k)){const c=views.get(k);
+      try{const w=c.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}
+      c.remove();views.delete(k);}});
     open.forEach(a=>{
       let card=views.get(a.key);
       if(!card){

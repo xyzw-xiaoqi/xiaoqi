@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小柒之王 · 核心版预览</title>
+<title>小柒之王</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:#1c2733}
 main{display:flex;padding:0;height:100vh}
@@ -174,7 +174,6 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
 <body>
 <main>
 <aside>
-<div class="brand"><b>小柒之王</b><span class="tag">核心版预览 · 网页版</span></div>
 <nav>
 <button data-tab="acct" class="on">账号</button><button data-tab="game">游戏</button>
 <button data-tab="script">脚本</button><button data-tab="set">设置</button>
@@ -186,7 +185,6 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
     <button class="btn primary" id="btnOpen">▶ 打开</button>
     <button class="btn danger" id="btnClose">■ 关闭</button>
     <button class="btn" id="btnSwitch">⇄ 切号</button>
-    <button class="btn blue" id="btnHost">托儿索</button>
   </div>
   <div class="grp" id="groups"></div>
   <div class="addicons">
@@ -334,7 +332,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
     <button data-s="sexec">执行脚本</button><button data-s="sshiden">十殿</button>
   </div>
   <div id="sub-sbuiltin">
-    <div class="note">内置脚本是第三方开发的，不是我们做的，这里不做。自动日常已内置在「账号」页：日常10项+竞技场3场+钓鱼3次+招募补齐+咸王考验+梦境开放日+黑市购物清单，点「一键自动日常」或「托儿索」执行。玄武抽奖、营地挑战、答题按要求不做。</div>
+    <div class="note">内置脚本是第三方开发的，不是我们做的，这里不做。自动日常已内置在「账号」页：日常10项+竞技场3场+钓鱼3次+招募补齐+咸王考验+梦境开放日+黑市购物清单，点「一键自动日常」执行。玄武抽奖、营地挑战、答题按要求不做。</div>
   </div>
   <div id="sub-slocal" class="hidden">
     <div class="card"><h4>本地脚本 <span class="desk">桌面版注入</span></h4>
@@ -745,8 +743,12 @@ $("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加�
   if(!accounts.some(a=>a.checked))return toast("先勾选账号");
   accounts.filter(a=>a.checked).forEach(a=>openedKeys.add(a.key));renderStage();
   api.lightChecked();toast("逐个点亮勾选账号中…");};
-$("btnClose").onclick=()=>{const api=xq();if(!api)return;
-  accounts.filter(a=>a.checked).forEach(a=>{openedKeys.delete(a.key);api.toggle(a.key,false);});renderStage();toast("已关闭勾选账号");};
+$("btnClose").onclick=()=>{const api=xq();
+  let targets=accounts.filter(a=>a.checked);
+  if(!targets.length)targets=accounts.filter(a=>openedKeys.has(a.key)||a.lit);
+  if(!targets.length)return toast("没有已打开的账号，先点绿色打开");
+  targets.forEach(a=>{a.lit=false;openedKeys.delete(a.key);if(api)api.toggle(a.key,false);});
+  renderStage();toast("已关闭 "+targets.length+" 个账号");};
 $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   const cur=accounts.findIndex(a=>a.lit);
   const next=accounts[(cur+1)%Math.max(accounts.length,1)];
@@ -761,7 +763,7 @@ async function runDaily(){
   try{await api.runChecked();toast("自动日常跑完了");}
   catch(e){toast(e.message||"执行失败");}
 }
-$("btnRun").onclick=runDaily;$("btnHost").onclick=runDaily;
+$("btnRun").onclick=runDaily;
 $("btnStop").onclick=()=>{const api=xq();if(api)api.stop();toast("正在停止…");};
 
 /* ===== 添加账号 / 导入 ===== */
