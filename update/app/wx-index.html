@@ -254,6 +254,13 @@ window.__xqLoadScript=function(src){
     (0,eval)(code+'\n//# sourceURL='+src);
   });
 };
+/* 拦游戏自刷新/自导航：重载循环会打断所有 wx.request 导致黑屏 */
+try{
+  ['reload','assign','replace'].forEach(function(m){
+    try{Location.prototype[m]=function(u){log('blocked location.'+m+' '+(u||''));};}catch(e){log('location patch fail '+m+' '+e);}
+  });
+}catch(e){log('location patch err '+e);}
+window.addEventListener('beforeunload',function(e){log('beforeunload');});
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>

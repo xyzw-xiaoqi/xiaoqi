@@ -1163,7 +1163,12 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         wv.setAttribute('allowpopups','');
         wv.setAttribute('webpreferences','webSecurity=no,allowRunningInsecureContent=yes,contextIsolation=no');
         wv.setAttribute('preload',new URL('../game-preload.txt',location.href).href);
-        let injected=false;
+        let injected=false, navCount=0;
+        // 游戏包会反复自导航/刷新（[object Object]），打断所有 fetch 导致黑屏：拦掉后续导航
+        wv.addEventListener('will-navigate',e=>{
+          navCount++;
+          if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
+        });
         wv.addEventListener('dom-ready',async()=>{
           try{wv.setAudioMuted(s.mute!==false);}catch(_){}
           if(injected)return;injected=true;
