@@ -1122,7 +1122,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
     const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>a.lit||openedKeys.has(a.key));
-    if(!open.length){views.forEach(v=>v.remove());views.clear();
+    if(!open.length){if(views.size)return; // 状态抖动时不销毁游戏窗口，避免重载循环黑屏
       document.getElementById('scene').classList.remove('hidden');
       grid.classList.add('hidden');grid.innerHTML='';return;}
     const s=uiSettings();
@@ -1130,7 +1130,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     document.getElementById('scene').classList.add('hidden');
     grid.classList.remove('hidden');
     const keep=new Set(open.map(a=>a.key));
-    views.forEach((v,k)=>{if(!keep.has(k)){v.remove();views.delete(k);}});
+    // 不自动销毁已打开的游戏窗口（点关闭按钮才关），防状态抖动重载循环
     open.forEach(a=>{
       let card=views.get(a.key);
       if(!card){
@@ -1140,7 +1140,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
-        card.querySelector('button').onclick=()=>{openedKeys.delete(a.key);const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
+        card.querySelector('button').onclick=()=>{openedKeys.delete(a.key);views.delete(a.key);card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
         card.querySelector('.gh').title='双击放大 / 再双击恢复';
         card.querySelector('.gh').ondblclick=(e)=>{
           if(e.target.tagName==='BUTTON')return;

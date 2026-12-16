@@ -280,6 +280,12 @@ app.on('web-contents-created', (_e, contents) => {
       });
     }
   } catch (_) {}
+  let navs = 0;
+  contents.on('will-navigate', (e, url) => {
+    navs++;
+    xqLog('will-navigate #' + navs + ' ' + String(url).slice(0, 120));
+    if (navs > 1 || String(url).includes('[object')) e.preventDefault();
+  });
   contents.on('console-message', (_ev, _level, message) => {
     if (String(message).includes('[xq]')) {
       try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' ' + String(message).slice(0,600) + '\n'); } catch (_) {}
@@ -310,7 +316,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.3.9';
+const APP_VERSION = '1.4.0';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
