@@ -1139,6 +1139,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         const saved=JSON.parse(localStorage.getItem('xq-winsize')||'{}')[a.key];
         if(saved&&saved.w>=340&&!(Math.abs(saved.w-380)<=2&&Math.abs(saved.h-667)<=2)){card.style.width=saved.w+'px';card.style.height=saved.h+'px';}
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
+        {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
+        if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
         card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('button').onclick=(e)=>{e.stopPropagation();closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
