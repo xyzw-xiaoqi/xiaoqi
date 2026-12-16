@@ -1,0 +1,2108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>咸鱼之王日常任务</title>
+<style>
+  :root{
+    --bg:#10201d; --bg2:#162b26; --card:#1b332c; --card2:#213d34;
+    --ink:#f3ead8; --muted:#b8c4b2; --line:#33544a;
+    --amber:#f2b544; --amber2:#d98a1f; --green:#57c785; --red:#ef7d6b; --blue:#6db9d8;
+    --logbg:#0a1512; --radius:16px; --tagbg:#4a2b33; --tagink:#ffb3c2;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#eef3ec; --bg2:#e2ebdd; --card:#ffffff; --card2:#f6f9f2;
+      --ink:#1d2b24; --muted:#5d6f61; --line:#cfdcc9;
+      --amber:#d98a1f; --amber2:#b96f10; --green:#1f9d5c; --red:#d64533; --blue:#1f7fa8;
+      --logbg:#14231e; --tagbg:#ffeef2; --tagink:#c2254f;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,var(--bg2),var(--bg) 320px);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:880px;margin:0 auto;padding:18px 14px 40px}
+  h1{font-size:26px;margin:4px 0 6px;letter-spacing:.02em}
+  h2{font-size:17px;margin:0 0 10px}
+  .sub{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:0 0 14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);
+    background:var(--card2);color:var(--ink);padding:10px 16px;min-height:44px;font-size:15px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#241703;
+    border-color:transparent;font-weight:700;font-size:18px;width:100%;padding:16px;border-radius:14px}
+  button.danger{color:var(--red)}
+  .drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:22px 14px;text-align:center;
+    color:var(--muted);font-size:15px;line-height:1.7;cursor:pointer;min-height:44px;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .drop:active{border-color:var(--amber)}
+  .drop.over{border-color:var(--amber);color:var(--ink)}
+  .drop b{color:var(--ink);font-size:17px}
+  .drop.ok{border-style:solid;border-color:var(--green)}
+  .filepick{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+  .filepick:focus-visible + .drop{outline:2px solid var(--amber);outline-offset:2px}
+  #binStatus{font-size:15px}
+  #binStatus.ok{color:var(--green);font-weight:600}
+  #binStatus.err{color:var(--red);font-weight:600}
+  .hint{color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0 0}
+  .status{font-size:14px;line-height:1.7;color:var(--muted)}
+  .status b{color:var(--ink)}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);margin-right:6px}
+  .pill.on{color:var(--green);border-color:var(--green)}
+  .pill.off{color:var(--muted)}
+  .barwrap{height:14px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0 6px}
+  .bar{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--amber));transition:width .35s ease}
+  @media (prefers-reduced-motion: reduce){.bar{transition:none}}
+  .tasks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+  @media (min-width:640px){.tasks{grid-template-columns:1fr 1fr}}
+  .task{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;min-height:52px}
+  .task .name{flex:1;font-size:15px;line-height:1.45}
+  .task .name small{display:block;color:var(--muted);font-size:12.5px}
+  .task .prog{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);white-space:nowrap}
+  .task .state{font-size:13px;white-space:nowrap;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .task.done .state{color:var(--green);border-color:var(--green)}
+  .task.claimable .state{color:var(--amber);border-color:var(--amber)}
+  .task.running{outline:2px solid var(--amber)}
+  .task.failed .state{color:var(--red);border-color:var(--red)}
+  label.opt{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;min-height:44px;
+    background:var(--card2);border:1px solid var(--line);font-size:14.5px;line-height:1.45;cursor:pointer}
+  label.opt small{color:var(--muted)}
+  label.opt input{width:20px;height:20px;flex:none;accent-color:var(--amber2)}
+  .opts{display:grid;grid-template-columns:1fr;gap:8px}
+  @media (min-width:640px){.opts{grid-template-columns:1fr 1fr}}
+  input[type=number]{width:72px;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);min-height:44px}
+  textarea{width:100%;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card2);color:var(--ink);min-height:64px}
+  details{margin-top:12px}
+  summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--muted);font-size:14px}
+  #log{background:var(--logbg);color:#cfe6d4;border-radius:12px;padding:12px 14px;height:300px;overflow:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-all}
+  #log .t{color:#7fa08a}
+  #log .ok{color:#7fe0a8}
+  #log .err{color:#ff9c8a}
+  #log .warn{color:#ffd27f}
+  .points{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .point{flex:1;min-width:140px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .point .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .point .k{color:var(--muted);font-size:13px}
+  .foot{color:var(--muted);font-size:12.5px;line-height:1.7}
+  .hidden{display:none!important}
+  /* 账号列表（Token 列表样式）：一行一个号 */
+  .listhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .listhead h2{margin:0;font-size:20px}
+  .listhead .count{color:var(--muted);font-size:15px}
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+  .toolbar .picked{font-size:15px;margin-right:2px}
+  .toolbar .picked b{color:var(--amber);font-variant-numeric:tabular-nums}
+  .toolbar button{padding:8px 14px;min-height:44px;font-size:14.5px}
+  .toolbar .addbinbtn{display:inline-flex;align-items:center;background:var(--green);border:1px solid transparent;
+    color:#fff;font-weight:700;border-radius:12px;padding:8px 14px;min-height:44px;font-size:14.5px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  @media (prefers-color-scheme: dark){.toolbar .addbinbtn{color:#0c2417}}
+  .bingroup{margin-top:14px}
+  .binhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 2px 8px}
+  .binhead .binname{font-weight:700;font-size:15px;word-break:break-all;flex:1;min-width:140px}
+  .binhead .binmeta{color:var(--muted);font-size:13px}
+  .binhead button{padding:6px 12px;min-height:40px;font-size:13.5px}
+  .roles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+  label.roleitem{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;min-height:58px;
+    background:var(--card2);border:1px solid var(--line);cursor:pointer}
+  label.roleitem input{width:20px;height:20px;flex:none;accent-color:var(--green)}
+  label.roleitem .dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
+  label.roleitem .dot.run{background:var(--amber)}
+  label.roleitem .dot.ok{background:var(--green)}
+  label.roleitem .rmain{flex:1;min-width:0}
+  label.roleitem .rline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  label.roleitem .rname{font-size:15.5px;font-weight:600;line-height:1.4;word-break:break-all}
+  label.roleitem .servertag{background:var(--tagbg);color:var(--tagink);border-radius:4px;
+    padding:1px 7px;font-size:13px;font-weight:600;white-space:nowrap}
+  label.roleitem .rmeta{color:var(--muted);font-size:12.5px;line-height:1.5;word-break:break-all}
+  label.roleitem .rstate{font-size:13px;white-space:nowrap;padding:3px 9px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted)}
+  label.roleitem .rstate.run{color:var(--amber);border-color:var(--amber)}
+  label.roleitem .rstate.ok{color:var(--green);border-color:var(--green)}
+  label.roleitem .rstate.err{color:var(--red);border-color:var(--red)}
+  label.roleitem.checked{outline:2px solid var(--green)}
+  .emptylist{border:1px dashed var(--line);border-radius:12px;padding:22px 14px;text-align:center;
+    color:var(--muted);font-size:15px;line-height:1.7;margin-top:12px}
+  /* 批量日常界面 */
+  .batchhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+  .batchhead h2{margin:0;font-size:24px;flex:1;min-width:160px}
+  button.startbtn{background:var(--green);border-color:transparent;color:#fff;font-weight:700;padding:12px 26px;font-size:16px}
+  @media (prefers-color-scheme: dark){button.startbtn{color:#0c2417}}
+  button.stopbtn{background:var(--red);border-color:transparent;color:#fff;font-weight:700;padding:12px 22px;font-size:16px}
+  .batchroles{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+  @media (min-width:640px){.batchroles{grid-template-columns:1fr 1fr}}
+  label.batchitem{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;min-height:52px;
+    background:var(--card2);border:1px solid var(--line);cursor:pointer}
+  label.batchitem input{width:20px;height:20px;flex:none;accent-color:var(--green)}
+  label.batchitem .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}
+  label.batchitem .dot.run{background:var(--amber)}
+  label.batchitem .dot.err{background:var(--red)}
+  label.batchitem .rmain{flex:1;min-width:0}
+  label.batchitem .rline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  label.batchitem .rname{font-size:15px;font-weight:600;line-height:1.4;word-break:break-all}
+  label.batchitem .servertag{background:var(--tagbg);color:var(--tagink);border-radius:4px;
+    padding:1px 7px;font-size:13px;font-weight:600;white-space:nowrap}
+  label.batchitem .rmeta{color:var(--muted);font-size:12.5px;line-height:1.5;word-break:break-all}
+  label.batchitem .rstate{font-size:13px;white-space:nowrap;padding:3px 9px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted)}
+  label.batchitem .rstate.run{color:var(--amber);border-color:var(--amber)}
+  label.batchitem .rstate.ok{color:var(--green);border-color:var(--green)}
+  label.batchitem .rstate.err{color:var(--red);border-color:var(--red)}
+  label.batchitem.checked{outline:2px solid var(--green)}
+  .functabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .functabs span{padding:8px 2px;font-size:15.5px;color:var(--muted)}
+  .functabs span.on{color:var(--green);font-weight:700;border-bottom:3px solid var(--green);margin-bottom:-1px}
+  .funcchips{display:flex;gap:8px;flex-wrap:wrap}
+  button.funcchip{border-radius:8px;padding:9px 14px;min-height:44px;font-size:14.5px;background:var(--card2)}
+  button.funcchip.on{border-color:var(--green);color:var(--green);font-weight:700;
+    box-shadow:inset 0 0 0 1px var(--green)}
+  button.funcchip:disabled{opacity:.5;cursor:not-allowed}
+  label.allcheck{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+  label.allcheck input{width:20px;height:20px;accent-color:var(--green)}
+</style>
+</head>
+<body>
+<main>
+  <p class="sub">流程：① 一次性多选导入多个 bin，每个 bin 里的大小号都会列到账号列表里；② 勾选要跑的号，点「点亮」逐个登录，点亮了就相当于登录了；③ 跳转到批量日常界面，选好功能点「开始执行」。bin 只在本页内存里解析，只发给游戏官方登录接口，不经过其他服务器，关掉页面就没了。</p>
+
+  <div id="mainView">
+  <section class="card">
+    <div class="listhead">
+      <h2>我的账号列表</h2>
+      <span class="count" id="accountCount">（0 个）</span>
+    </div>
+    <input type="file" id="file" class="filepick" multiple aria-label="选择 bin 文件，可多选" />
+    <label class="drop" id="drop" for="file">
+      <b id="dropTitle">点这里导入 bin（可多选）</b><br /><span id="dropSub">一次选多个不同的 bin，也可以把多个文件拖进来；再导入会往列表里加，不会清掉已导入的</span>
+    </label>
+    <p class="status" id="binStatus">还没导入。点上面虚线框，一次多选几个 bin。</p>
+    <div class="toolbar">
+      <span class="picked">已选 <b id="pickedCount">0</b> 个</span>
+      <button id="roleAll" type="button">全选</button>
+      <button id="roleNone" type="button">清空</button>
+      <label for="file" class="addbinbtn">＋ 添加 bin</label>
+      <button id="clearBins" type="button" class="danger">移除全部</button>
+    </div>
+    <div id="roleBox"></div>
+    <p class="hint">默认不全选：勾哪个点亮哪个，没勾的号不会登录、不会动。每个 bin 上面也有「本 bin 全选」，只勾那个 bin 里的大小号。绿点＝已点亮（已登录），红点＝未点亮。</p>
+    <button class="primary" id="lightBtn" type="button" disabled style="margin-top:14px">点亮已选账号，进入批量日常</button>
+    <p class="hint">选文件时如果 bin 是灰色选不了、或点了没弹出文件框：先把 bin 存到手机「文件」里再选；还不行就用手机浏览器打开本页再导入。</p>
+    <details>
+      <summary>没有 bin？也可以粘贴 token</summary>
+      <textarea id="tokenText" placeholder="粘贴 token（JSON 或 base64）"></textarea>
+      <div class="row" style="margin-top:8px"><button id="useToken" type="button">添加这个 token 到列表</button></div>
+    </details>
+  </section>
+  </div>
+
+  <div id="batchView" class="hidden">
+  <div class="batchhead">
+    <h2>批量日常任务</h2>
+    <button id="backBtn" type="button">← 返回账号列表</button>
+    <button class="startbtn" id="runBtn" type="button" disabled>开始执行</button>
+    <button class="stopbtn" id="stopBtn" type="button" disabled>停止</button>
+  </div>
+
+  <section class="card">
+    <h2>账号列表</h2>
+    <div class="row">
+      <label class="allcheck"><input type="checkbox" id="batchAll" /> 全选</label>
+      <span class="status" id="batchCount"></span>
+    </div>
+    <ul class="batchroles" id="batchRoleList"></ul>
+    <p class="hint">这里只显示已点亮（已登录）的号。开始执行后按列表顺序逐个跑，一个跑完再跑下一个；没勾的不会动。</p>
+  </section>
+
+  <section class="card">
+    <h2>批量功能列表</h2>
+    <div class="functabs"><span class="on">日常</span></div>
+    <div class="funcchips" id="funcChips"></div>
+    <p class="hint">点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开宝箱和最后领活跃奖励是日常基础项，开始执行时自动一起跑，不用单独勾。营地挑战默认挑战宠物 3 次并领营地任务奖励；玄武赐福没开启时会自动跳过。</p>
+  </section>
+
+  <section class="card">
+    <h2>执行进度</h2>
+    <div class="row">
+      <span class="pill off" id="connPill">未连接</span>
+      <span class="status" id="roleStatus">点「开始执行」，会逐个登录已勾选的号跑日常。</span>
+    </div>
+    <div class="points">
+      <div class="point"><div class="v" id="dailyPoint">—</div><div class="k">日活跃（满 110）</div></div>
+      <div class="point"><div class="v" id="weekPoint">—</div><div class="k">周活跃（满 500）</div></div>
+    </div>
+    <div class="barwrap" aria-hidden="true"><div class="bar" id="bar"></div></div>
+    <p class="status" id="progressText">还没开始。</p>
+    <div class="row" style="margin-top:10px">
+      <button id="connectBtn" type="button" disabled>只连接 / 刷新状态</button>
+      <button id="disconnectBtn" type="button" disabled>断开连接</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>每日任务（10 项）</h2>
+    <ul class="tasks" id="taskList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>其他选项</h2>
+    <div class="opts" id="opts"></div>
+    <div class="row" style="margin-top:12px">
+      <label for="arenaCount" style="font-size:14.5px">竞技场本次打</label>
+      <input type="number" id="arenaCount" value="3" min="0" max="10" />
+      <span style="font-size:14.5px">场</span>
+    </div>
+  </section>
+  </div>
+
+  <section class="card">
+    <h2>运行日志</h2>
+    <div id="log" aria-live="polite"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="copyLog" type="button">复制日志</button>
+      <button id="clearLog" type="button">清空日志</button>
+    </div>
+  </section>
+
+  <p class="foot">说明：任务逐个直接发指令执行，不读取官方任务配置，所以不会再出现「官方任务配置读取失败」。已完成的任务会自动跳过；单项失败会记在日志里并继续下一项，最后照样领取活跃奖励。自动化有被游戏判定违规的风险，请自行评估。答题题库与协议细节参考开源项目 datouy/xyzw-game-manager（MIT）与 yi51/xyzw_web_helper。</p>
+</main>
+<script>
+"use strict";
+/* ============ BON 编解码 ============ */
+const TAG={NULL:0,INT:1,LONG:2,FLOAT:3,DOUBLE:4,STRING:5,BOOL:6,BINARY:7,MAP:8,ARRAY:9,DATE:10,STRING_REF:99};
+class BonWriter{
+  constructor(){this.buf=new Uint8Array(1024);this.pos=0;this._view=null;}
+  ensure(n){if(this.pos+n<=this.buf.length)return;const nb=new Uint8Array(Math.max(Math.floor(this.buf.length*1.5),this.pos+n));nb.set(this.buf.subarray(0,this.pos));this.buf=nb;this._view=null;}
+  get view(){if(!this._view)this._view=new DataView(this.buf.buffer,this.buf.byteOffset,this.buf.byteLength);return this._view;}
+  u8(v){this.ensure(1);this.buf[this.pos++]=v&0xff;}
+  i32(v){this.ensure(4);v|=0;this.buf[this.pos++]=v&0xff;this.buf[this.pos++]=(v>>8)&0xff;this.buf[this.pos++]=(v>>16)&0xff;this.buf[this.pos++]=(v>>24)&0xff;}
+  i64(v){this.i32(v);this.i32(v<0?~Math.floor(-v/4294967296):Math.floor(v/4294967296)|0);}
+  f64(v){this.ensure(8);this.view.setFloat64(this.pos,v,true);this.pos+=8;}
+  vint(v){v=v>>>0;while(v>=128){this.u8((v&0xff)|0x80);v>>>=7;}this.u8(v&0x7f);}
+  utf8(s){const b=new TextEncoder().encode(s);this.vint(b.length);this.ensure(b.length);this.buf.set(b,this.pos);this.pos+=b.length;}
+  raw(b){this.ensure(b.length);this.buf.set(b,this.pos);this.pos+=b.length;}
+  bytes(){return this.buf.slice(0,this.pos);}
+}
+class BonReader{
+  constructor(bytes){this.b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);this.pos=0;this._view=null;}
+  get view(){if(!this._view)this._view=new DataView(this.b.buffer,this.b.byteOffset,this.b.byteLength);return this._view;}
+  u8(){if(this.pos>=this.b.length)throw new Error("BON 数据不完整");return this.b[this.pos++];}
+  i32(){const b=this.b,p=this.pos;this.pos+=4;return (b[p]|(b[p+1]<<8)|(b[p+2]<<16)|(b[p+3]<<24))|0;}
+  i64(){const lo=this.i32();let n=lo;if(n<0)n+=4294967296;return n+4294967296*this.i32();}
+  f32(){const v=this.view.getFloat32(this.pos,true);this.pos+=4;return v;}
+  f64(){const v=this.view.getFloat64(this.pos,true);this.pos+=8;return v;}
+  vint(){let r=0,shift=0,b;do{b=this.u8();r|=(b&0x7f)<<shift;shift+=7;if(shift>35)throw new Error("BON 变长整数异常");}while(b&0x80);return r>>>0;}
+  utf8(){const n=this.vint();const s=new TextDecoder("utf-8").decode(this.b.subarray(this.pos,this.pos+n));this.pos+=n;return s;}
+  bin(n){const s=this.b.slice(this.pos,this.pos+n);this.pos+=n;return s;}
+}
+function bonEncodeValue(w,v,strMap){
+  if(v===null||v===undefined){w.u8(TAG.NULL);return;}
+  const t=typeof v;
+  if(t==="number"){
+    if((v|0)===v){w.u8(TAG.INT);w.i32(v);}
+    else if(Math.floor(v)===v){w.u8(TAG.LONG);w.i64(v);}
+    else{w.u8(TAG.DOUBLE);w.f64(v);}
+    return;
+  }
+  if(t==="boolean"){w.u8(TAG.BOOL);w.u8(v?1:0);return;}
+  if(t==="string"){
+    const idx=strMap.get(v);
+    if(idx!==undefined){w.u8(TAG.STRING_REF);w.vint(idx);return;}
+    w.u8(TAG.STRING);w.utf8(v);strMap.set(v,strMap.size);return;
+  }
+  if(v instanceof Date){w.u8(TAG.DATE);w.i64(v.getTime());return;}
+  if(v instanceof Uint8Array){w.u8(TAG.BINARY);w.vint(v.byteLength);w.raw(v);return;}
+  if(Array.isArray(v)){w.u8(TAG.ARRAY);w.vint(v.length);for(const x of v)bonEncodeValue(w,x,strMap);return;}
+  const keys=[];
+  for(const k in v){
+    if(!Object.prototype.hasOwnProperty.call(v,k))continue;
+    if(k.startsWith("_"))continue;
+    const kt=typeof v[k];
+    if(kt==="function"||kt==="undefined")continue;
+    keys.push(k);
+  }
+  w.u8(TAG.MAP);w.vint(keys.length);
+  for(const k of keys){bonEncodeValue(w,k,strMap);bonEncodeValue(w,v[k],strMap);}
+}
+function bonDecodeValue(r,strArr){
+  const tag=r.u8();
+  switch(tag){
+    case TAG.NULL:return null;
+    case TAG.INT:return r.i32();
+    case TAG.LONG:return r.i64();
+    case TAG.FLOAT:return r.f32();
+    case TAG.DOUBLE:return r.f64();
+    case TAG.STRING:{const s=r.utf8();strArr.push(s);return s;}
+    case TAG.BOOL:return r.u8()===1;
+    case TAG.BINARY:return r.bin(r.vint());
+    case TAG.MAP:{const n=r.vint(),o={};for(let i=0;i<n;i++){const k=bonDecodeValue(r,strArr);o[k]=bonDecodeValue(r,strArr);}return o;}
+    case TAG.ARRAY:{const n=r.vint(),a=new Array(n);for(let i=0;i<n;i++)a[i]=bonDecodeValue(r,strArr);return a;}
+    case TAG.DATE:return new Date(r.i64());
+    case TAG.STRING_REF:return strArr[r.vint()];
+    default:throw new Error("未知 BON 标签 "+tag);
+  }
+}
+const BON={
+  encode(v){const w=new BonWriter();bonEncodeValue(w,v,new Map());return w.bytes();},
+  decode(bytes){if(!bytes||bytes.length===0)return null;return bonDecodeValue(new BonReader(bytes),[]);}
+};
+/* ============ LZ4 帧解压（bin 文件用） ============ */
+function lz4BlockDecompress(src){
+  const out=[];let i=0;
+  while(i<src.length){
+    const token=src[i++];
+    let litLen=token>>4;
+    if(litLen===15){let b;do{b=src[i++];litLen+=b;}while(b===255);}
+    for(let j=0;j<litLen;j++)out.push(src[i++]);
+    if(i>=src.length)break;
+    const offset=src[i]|(src[i+1]<<8);i+=2;
+    if(offset===0)throw new Error("LZ4 偏移异常");
+    let matchLen=token&0x0f;
+    if(matchLen===15){let b;do{b=src[i++];matchLen+=b;}while(b===255);}
+    matchLen+=4;
+    let start=out.length-offset;
+    if(start<0)throw new Error("LZ4 匹配越界");
+    for(let j=0;j<matchLen;j++)out.push(out[start++]);
+  }
+  return new Uint8Array(out);
+}
+function lz4FrameDecompress(src){
+  if(src.length<7||src[0]!==0x04||src[1]!==0x22||src[2]!==0x4d||src[3]!==0x18)throw new Error("不是 LZ4 帧数据");
+  const flg=src[4];
+  const hasContentSize=(flg>>3)&1,hasContentChecksum=(flg>>2)&1,hasDictId=flg&1,hasBlockChecksum=(flg>>4)&1;
+  let pos=6; // magic(4)+FLG+BD
+  if(hasContentSize)pos+=8;
+  if(hasDictId)pos+=4;
+  pos+=1; // header checksum
+  const chunks=[];let total=0;
+  while(pos+4<=src.length){
+    const size=(src[pos]|(src[pos+1]<<8)|(src[pos+2]<<16)|(src[pos+3]<<24))>>>0;pos+=4;
+    if(size===0)break;
+    const uncompressed=(size&0x80000000)!==0;
+    const blockSize=size&0x7fffffff;
+    const block=src.subarray(pos,pos+blockSize);pos+=blockSize;
+    if(hasBlockChecksum)pos+=4;
+    const data=uncompressed?block.slice():lz4BlockDecompress(block);
+    chunks.push(data);total+=data.length;
+  }
+  const out=new Uint8Array(total);let p=0;
+  for(const c of chunks){out.set(c,p);p+=c.length;}
+  return out;
+}
+/* ============ 通道加解密（px / pl） ============ */
+function xorKeyOf(e){
+  return (((e[2]>>6)&1)<<7)|(((e[2]>>4)&1)<<6)|(((e[2]>>2)&1)<<5)|((e[2]&1)<<4)|
+         (((e[3]>>6)&1)<<3)|(((e[3]>>4)&1)<<2)|(((e[3]>>2)&1)<<1)|(e[3]&1);
+}
+function encryptX(payload){
+  const n=new Uint8Array(payload.length+4);
+  const seed=(Math.random()*4294967295)>>>0;
+  n[0]=seed&0xff;n[1]=(seed>>>8)&0xff;n[2]=(seed>>>16)&0xff;n[3]=(seed>>>24)&0xff;
+  n.set(payload,4);
+  const k=2+Math.floor(Math.random()*248);
+  for(let i=n.length-1;i>=0;i--)n[i]^=k;
+  n[0]=0x70;n[1]=0x78;
+  n[2]=(n[2]&0xaa)|(((k>>7)&1)<<6)|(((k>>6)&1)<<4)|(((k>>5)&1)<<2)|((k>>4)&1);
+  n[3]=(n[3]&0xaa)|(((k>>3)&1)<<6)|(((k>>2)&1)<<4)|(((k>>1)&1)<<2)|(k&1);
+  return n;
+}
+function xxh32(bytes,seed){
+  const P1=2654435761,P2=2246822519,P3=3266489917,P4=668265263,P5=374761393;
+  const rotl=(x,r)=>((x<<r)|(x>>>(32-r)))>>>0;
+  const mul=(a,b)=>Math.imul(a,b)>>>0;
+  const len=bytes.length;let p=0,h;
+  if(len>=16){
+    let v1=(seed+P1+P2)>>>0,v2=(seed+P2)>>>0,v3=seed>>>0,v4=(seed-P1)>>>0;
+    const limit=len-16;
+    const rd=i=>(bytes[i]|(bytes[i+1]<<8)|(bytes[i+2]<<16)|(bytes[i+3]<<24))>>>0;
+    while(p<=limit){
+      v1=mul(rotl((v1+mul(rd(p),P2))>>>0,13),P1);
+      v2=mul(rotl((v2+mul(rd(p+4),P2))>>>0,13),P1);
+      v3=mul(rotl((v3+mul(rd(p+8),P2))>>>0,13),P1);
+      v4=mul(rotl((v4+mul(rd(p+12),P2))>>>0,13),P1);
+      p+=16;
+    }
+    h=(rotl(v1,1)+rotl(v2,7)+rotl(v3,12)+rotl(v4,18))>>>0;
+  }else{
+    h=(seed+P5)>>>0;
+  }
+  h=(h+len)>>>0;
+  while(p+4<=len){
+    const lane=(bytes[p]|(bytes[p+1]<<8)|(bytes[p+2]<<16)|(bytes[p+3]<<24))>>>0;
+    h=mul(rotl((h+mul(lane,P3))>>>0,17),P4);p+=4;
+  }
+  while(p<len){h=mul(rotl((h+mul(bytes[p],P5))>>>0,11),P1);p++;}
+  h^=h>>>15;h=mul(h,P2);h^=h>>>13;h=mul(h,P3);h^=h>>>16;
+  return h>>>0;
+}
+/* LZ4 帧编码（未压缩块，标准帧格式，游戏端 lz4 解压可读） */
+function lz4FrameEncode(src){
+  const FLG=0x60,BD=0x70; // version01 + block independence, max block 4MB
+  const hc=(xxh32(new Uint8Array([FLG,BD]),0)>>>8)&0xff;
+  const chunks=[new Uint8Array([0x04,0x22,0x4d,0x18,FLG,BD,hc])];
+  let total=7;
+  for(let off=0;off<src.length;off+=1048576){
+    const block=src.subarray(off,Math.min(src.length,off+1048576));
+    const head=new Uint8Array(4);
+    const size=(block.length|0x80000000)>>>0;
+    head[0]=size&0xff;head[1]=(size>>>8)&0xff;head[2]=(size>>>16)&0xff;head[3]=(size>>>24)&0xff;
+    chunks.push(head,block);total+=4+block.length;
+  }
+  chunks.push(new Uint8Array(4));total+=4; // EndMark
+  const out=new Uint8Array(total);let p=0;
+  for(const c of chunks){out.set(c,p);p+=c.length;}
+  return out;
+}
+/* pl 通道加密：lz4 帧 + 前 100 字节 XOR + 头部标识（与游戏客户端 encMsg lx 一致） */
+function encryptLx(plain){
+  const e=lz4FrameEncode(plain);
+  const k=2+Math.floor(Math.random()*248);
+  for(let i=Math.min(e.length,100);--i>=0;)e[i]^=k;
+  e[0]=0x70;e[1]=0x6c;
+  e[2]=(e[2]&0xaa)|(((k>>7)&1)<<6)|(((k>>6)&1)<<4)|(((k>>5)&1)<<2)|((k>>4)&1);
+  e[3]=(e[3]&0xaa)|(((k>>3)&1)<<6)|(((k>>2)&1)<<4)|(((k>>1)&1)<<2)|(k&1);
+  return e;
+}
+async function decryptAny(input){
+  const e=input instanceof Uint8Array?input:new Uint8Array(input);
+  if(e.length<4)throw new Error("报文过短（"+e.length+" 字节）");
+  if(e[0]===0x70&&e[1]===0x78){ // px
+    const k=xorKeyOf(e),out=e.slice();
+    for(let i=out.length;--i>=4;)out[i]^=k;
+    return out.subarray(4);
+  }
+  if(e[0]===0x70&&e[1]===0x6c){ // pl
+    const k=xorKeyOf(e),out=e.slice();
+    for(let i=Math.min(out.length,100);--i>=2;)out[i]^=k;
+    out[0]=0x04;out[1]=0x22;out[2]=0x4d;out[3]=0x18;
+    try{return lz4FrameDecompress(out);}catch(_){}
+    if(typeof DecompressionStream!=="undefined"){
+      for(const fmt of["deflate","deflate-raw"]){
+        try{
+          const ds=new DecompressionStream(fmt);
+          const buf=await new Response(new Blob([out.subarray(4)]).stream().pipeThrough(ds)).arrayBuffer();
+          return new Uint8Array(buf);
+        }catch(_){}
+      }
+    }
+    throw new Error("pl 报文解压失败");
+  }
+  if(e[0]===0x70&&e[1]===0x74)throw new Error("收到 pt(XXTEA) 报文，本页不支持该通道");
+  // 没有魔数时按明文 BON 处理
+  return e;
+}
+async function parsePacket(buf){
+  const plain=await decryptAny(buf);
+  const msg=BON.decode(plain);
+  if(!msg||typeof msg!=="object")throw new Error("报文解析为空");
+  let body=null;
+  if(msg.body instanceof Uint8Array&&msg.body.length){
+    try{body=BON.decode(msg.body);}catch(_){body=null;}
+  }else if(msg.body&&typeof msg.body==="object"){body=msg.body;}
+  return{cmd:String(msg.cmd||"").toLowerCase(),code:msg.code==null?0:Number(msg.code),
+    error:msg.error||"",seq:msg.seq,resp:msg.resp,time:msg.time,body,raw:msg};
+}
+/* ============ 游戏连接 ============ */
+const AUTH_URL="https://xxz-xyzw.hortorgames.com/login/authuser?_seq=1";
+const SERVERLIST_URL="https://xxz-xyzw.hortorgames.com/login/serverlist?_seq=3";
+const WS_HOST="wss://xxz-xyzw.hortorgames.com/agent";
+const CLIENT_VERSION="2.43.4-a7db1319a3025acb-wx";
+const ROLE_REQUEST={clientVersion:CLIENT_VERSION,inviteUid:0,platform:"hortor",platformExt:"mix",scene:""};
+const ERROR_TEXT={
+  700010:"任务未达成完成条件",700020:"已经领取过这个任务",200400:"操作太快，请稍后再试",
+  200160:"模块未开启",2300190:"今天已经签到过了",2300070:"未加入俱乐部",
+  3500020:"没有可领取的奖励",400190:"没有可领取的签到奖励",1000020:"今天已经领取过奖励了",
+  12400000:"挂机奖励领取过于频繁",400010:"物品数量不足",400000:"物品不存在",
+  1500020:"能量不足",12000116:"今日已领取免费奖励",200020:"出了点小问题，请尝试重启游戏",
+  200760:"界面已发生变化，请重新登录",3300060:"扫荡条件不满足",7900023:"已达到使用次数上限"
+};
+const RESP_ALIAS={store_buyresp:"store_purchase",collectioninforesp:"collection_getinfo",
+  activity_warorderclaimresp:["activity_warorderrewardclaim","activity_warordertaskclaim"],
+  activity_rewardresp:"activity_claimsignreward"};
+function responseKey(cmd){
+  if(RESP_ALIAS[cmd])return RESP_ALIAS[cmd];
+  return cmd.endsWith("resp")?cmd.slice(0,-4):"";
+}
+class Agent{
+  constructor(token,hooks){
+    this.token=token;this.hooks=hooks||{};
+    this.ws=null;this.ack=0;this.seq=0;this.connected=false;
+    this.pending=new Map();this.noReplyWaiters=[];this.pushWaiters=[];
+    this._hb=null;this._closed=false;this.serverTime=0;
+  }
+  connect(timeoutMs){
+    timeoutMs=timeoutMs||15000;
+    return new Promise((resolve,reject)=>{
+      let done=false;
+      const timer=setTimeout(()=>{if(done)return;done=true;try{this.ws&&this.ws.close();}catch(_){}
+        reject(new Error("连接游戏服务器超时，请检查网络后重试"));},timeoutMs);
+      const url=WS_HOST+"?p="+encodeURIComponent(this.token)+"&e=x&lang=chinese";
+      try{this.ws=new WebSocket(url);this.ws.binaryType="arraybuffer";}
+      catch(e){clearTimeout(timer);reject(e);return;}
+      this.ws.onopen=()=>{if(done)return;done=true;clearTimeout(timer);this.connected=true;
+        this._startHeartbeat();resolve();};
+      this.ws.onmessage=(ev)=>{this._onData(ev.data).catch(()=>{});};
+      this.ws.onerror=()=>{if(done)return;done=true;clearTimeout(timer);
+        reject(new Error("连接游戏服务器失败（token 可能已失效，或网络不通）"));};
+      this.ws.onclose=(ev)=>{
+        const wasConnected=this.connected;
+        this.connected=false;this._stopHeartbeat();
+        this._failAll("连接已关闭（code="+ev.code+"）");
+        if(!done){done=true;clearTimeout(timer);
+          reject(new Error("连接被服务器关闭（code="+ev.code+"），token 可能已失效，重新抓一个 bin 再试"));}
+        else if(!this._closed&&wasConnected&&this.hooks.onClose)this.hooks.onClose(ev.code);
+      };
+    });
+  }
+  _startHeartbeat(){
+    this._stopHeartbeat();
+    this._hb=setInterval(()=>{if(!this.connected)return;
+      try{this._raw({ack:this.ack,seq:0,cmd:"_sys/ack",body:{}});}catch(_){}},5000);
+  }
+  _stopHeartbeat(){if(this._hb){clearInterval(this._hb);this._hb=null;}}
+  _failAll(reason){
+    for(const queue of this.pending.values())for(const p of queue){clearTimeout(p.timer);p.reject(new Error(reason));}
+    this.pending.clear();
+    for(const w of this.noReplyWaiters){clearTimeout(w.timer);w.resolve({cmd:w.cmd,code:-1,error:reason,synced:false});}
+    this.noReplyWaiters=[];
+    for(const w of this.pushWaiters){clearTimeout(w.timer);w.reject(new Error(reason));}
+    this.pushWaiters=[];
+  }
+  _raw(packet){
+    if(!this.ws||this.ws.readyState!==1)throw new Error("还没连上游戏服务器");
+    const body=packet.body instanceof Uint8Array?packet.body:BON.encode(packet.body||{});
+    const full={ack:packet.ack|0,seq:packet.seq|0,time:Date.now(),cmd:packet.cmd,body};
+    this.ws.send(encryptX(BON.encode(full)));
+  }
+  async _onData(data){
+    let buf;
+    if(typeof data==="string")return;
+    if(data instanceof ArrayBuffer)buf=new Uint8Array(data);
+    else if(data instanceof Blob)buf=new Uint8Array(await data.arrayBuffer());
+    else if(data instanceof Uint8Array)buf=data;
+    else return;
+    const res=await parsePacket(buf);
+    if(res.seq)this.ack=res.seq;
+    if(res.time)this.serverTime=Number(res.time)||this.serverTime;
+    const cmd=res.cmd;
+    if(cmd==="_sys/ack")return;
+    if(cmd==="syncresp"||cmd==="syncrewardresp"){
+      let idx=this.noReplyWaiters.findIndex(w=>w.reqSeq!=null&&w.reqSeq===res.seq);
+      if(idx<0&&this.noReplyWaiters.length)idx=0;
+      const w=idx>=0?this.noReplyWaiters.splice(idx,1)[0]:null;
+      if(w){clearTimeout(w.timer);
+        w.resolve({cmd:w.cmd,code:res.code,error:res.error,body:res.body,synced:true});}
+      return;
+    }
+    for(let i=0;i<this.pushWaiters.length;i++){
+      if(this.pushWaiters[i].cmd===cmd){
+        const w=this.pushWaiters.splice(i,1)[0];clearTimeout(w.timer);w.resolve(res);return;
+      }
+    }
+    const key=responseKey(cmd);
+    if(key){
+      for(const k of(Array.isArray(key)?key:[key])){
+        const queue=this.pending.get(k);
+        if(queue&&queue.length){
+          const p=queue.shift();if(!queue.length)this.pending.delete(k);
+          clearTimeout(p.timer);p.resolve(res);return;
+        }
+      }
+      if(key==="store_purchase"){
+        const q2=this.pending.get("store_buy");
+        if(q2&&q2.length){const p=q2.shift();if(!q2.length)this.pending.delete("store_buy");
+          clearTimeout(p.timer);p.resolve(res);return;}
+      }
+    }
+    if(res.resp!=null){
+      for(const[pendingKey,queue]of this.pending){
+        const index=queue.findIndex(item=>item.reqSeq===Number(res.resp));
+        if(index<0)continue;
+        const p=queue.splice(index,1)[0];
+        if(!queue.length)this.pending.delete(pendingKey);
+        clearTimeout(p.timer);p.resolve(res);return;
+      }
+    }
+  }
+  send(cmd,body,timeoutMs){
+    body=body||{};timeoutMs=timeoutMs||12000;
+    const key=cmd.toLowerCase();
+    return new Promise((resolve,reject)=>{
+      if(!this.connected){reject(new Error("还没连上游戏服务器"));return;}
+      const queue=this.pending.get(key)||[];
+      const w={resolve,reject,timer:null,reqSeq:null};
+      const drop=()=>{const q=this.pending.get(key);if(!q)return;const i=q.indexOf(w);
+        if(i>=0)q.splice(i,1);if(!q.length)this.pending.delete(key);};
+      w.timer=setTimeout(()=>{drop();reject(new Error("等服务器回执超时："+cmd));},timeoutMs);
+      queue.push(w);this.pending.set(key,queue);
+      try{w.reqSeq=this.seq+1;this._raw({ack:this.ack,seq:++this.seq,cmd,body:BON.encode(body)});}
+      catch(e){clearTimeout(w.timer);drop();reject(e);}
+    }).then(res=>{
+      if(res.code&&res.code!==0){
+        const text=res.error||ERROR_TEXT[res.code]||("服务器错误码 "+res.code);
+        const err=new Error(text);err.code=res.code;throw err;
+      }
+      return res.body||{};
+    });
+  }
+  sendNoReply(cmd,body,waitMs){
+    body=body||{};waitMs=waitMs==null?2500:waitMs;
+    if(!this.connected)return Promise.reject(new Error("还没连上游戏服务器"));
+    return new Promise((resolve)=>{
+      const w={cmd,resolve,timer:null,reqSeq:null};
+      const drop=()=>{const i=this.noReplyWaiters.indexOf(w);if(i>=0)this.noReplyWaiters.splice(i,1);};
+      w.timer=setTimeout(()=>{drop();resolve({cmd,code:0,synced:false});},waitMs);
+      this.noReplyWaiters.push(w);
+      try{w.reqSeq=this.seq+1;this._raw({ack:this.ack,seq:++this.seq,cmd,body:BON.encode(body)});}
+      catch(e){clearTimeout(w.timer);drop();resolve({cmd,code:-1,error:e.message,synced:false});}
+    });
+  }
+  sendNoWait(cmd,body){
+    if(!this.connected)throw new Error("还没连上游戏服务器");
+    this._raw({ack:this.ack,seq:++this.seq,cmd,body:BON.encode(body||{})});
+  }
+  waitPush(cmd,timeoutMs){
+    return new Promise((resolve,reject)=>{
+      const w={cmd,resolve,reject,timer:null};
+      w.timer=setTimeout(()=>{
+        const i=this.pushWaiters.indexOf(w);if(i>=0)this.pushWaiters.splice(i,1);
+        reject(new Error("等服务器推送超时："+cmd));
+      },timeoutMs||15000);
+      this.pushWaiters.push(w);
+    });
+  }
+  close(){
+    this._closed=true;this._stopHeartbeat();this._failAll("已主动断开");
+    try{this.ws&&this.ws.close();}catch(_){}
+    this.connected=false;
+  }
+}
+async function postLoginPacket(url,buffer){
+  let response;
+  const controller=typeof AbortController!=="undefined"?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),20000):null;
+  try{
+    response=await fetch(url,{
+      method:"POST",
+      headers:{"Content-Type":"application/octet-stream"},
+      body:buffer,
+      referrerPolicy:"no-referrer",
+      mode:"cors",
+      signal:controller?controller.signal:undefined
+    });
+  }catch(error){
+    if(error&&error.name==="AbortError")throw new Error("登录接口请求超时，请检查网络");
+    throw new Error("登录接口被浏览器拦截（跨域或网络不通）。换个浏览器/网络再试；如果一直这样，说明官方接口不允许这个页面直连。");
+  }finally{if(timer)clearTimeout(timer);}
+  if(!response.ok)throw new Error("登录接口返回 HTTP "+response.status);
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(!bytes.length)throw new Error("登录接口返回空数据，bin 可能已失效");
+  const packet=await parsePacket(bytes);
+  const data=packet.body&&typeof packet.body==="object"?packet.body:packet.raw;
+  const code=Number(packet.code||(data&&data.code)||0);
+  if(packet.error||(data&&data.error)||(code&&code!==0)){
+    throw new Error("登录失败："+(packet.error||(data&&data.error)||ERROR_TEXT[code]||("错误码 "+code))+"（bin 多半失效了，重新抓一个）");
+  }
+  return data;
+}
+async function binToToken(buffer){
+  const data=await postLoginPacket(AUTH_URL,buffer);
+  if(!data||(!data.roleToken&&!data.token))throw new Error("登录返回里没有 token，bin 不对或已失效");
+  const now=Date.now();
+  return JSON.stringify(Object.assign({},data,{
+    sessId:now*100+Math.floor(Math.random()*100),
+    connId:now+Math.floor(Math.random()*10),
+    isRestore:0
+  }));
+}
+/* 用 bin 向官方 serverlist 接口拉主号下全部角色（区服/角色名/战力） */
+async function fetchServerRoles(buffer){
+  const data=await postLoginPacket(SERVERLIST_URL,buffer);
+  const rawRoles=data&&data.roles?data.roles:null;
+  const list=Array.isArray(rawRoles)?rawRoles:(rawRoles&&typeof rawRoles==="object"?Object.values(rawRoles):[]);
+  const roles=list.filter(r=>r&&r.serverId!=null).map(r=>({
+    serverId:Number(r.serverId),
+    roleId:r.roleId!=null?String(r.roleId):"",
+    name:String(r.name||r.roleName||"未命名角色"),
+    power:Number(r.power)||0,
+    level:Number(r.level||r.lv)||0
+  }));
+  roles.sort((a,b)=>b.power-a.power);
+  return roles;
+}
+/* 解出 bin 里的登录凭据（payload），换角色时只改 serverId 重新打包 */
+async function decodeBinPayload(buffer){
+  const plain=await decryptAny(new Uint8Array(buffer));
+  const decoded=BON.decode(plain);
+  if(!decoded||typeof decoded!=="object")throw new Error("bin 内容解析为空");
+  if(decoded.body instanceof Uint8Array&&decoded.body.length){
+    const inner=BON.decode(decoded.body);
+    if(inner&&typeof inner==="object")return inner;
+  }
+  if(decoded.body&&typeof decoded.body==="object"&&decoded.cmd)return decoded.body;
+  return decoded;
+}
+function buildRoleBin(payload,serverId){
+  const bytes=encryptLx(BON.encode(Object.assign({},payload,{serverId:Number(serverId)})));
+  return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+}
+function roleIndexOf(serverId){
+  const sid=Number(serverId);
+  return sid>=2000000?2:(sid>=1000000?1:0);
+}
+function serverDisplay(serverId){
+  let sid=Number(serverId);
+  if(sid>=2000000)sid-=2000000;
+  else if(sid>=1000000)sid-=1000000;
+  return sid-27;
+}
+function formatPower(power){
+  const p=Number(power)||0;
+  if(p>=100000000)return (p/100000000).toFixed(2).replace(/\.?0+$/,"")+"亿";
+  if(p>=10000)return (p/10000).toFixed(1).replace(/\.0$/,"")+"万";
+  return String(p);
+}
+function normalizeToken(raw){
+  let s=String(raw||"").replace(/^data:.*base64,/,"").trim();
+  if(!s)return "";
+  try{
+    const dec=atob(s);
+    try{const j=JSON.parse(dec);return String(j.token||j.gameToken||dec);}
+    catch(_){return dec;}
+  }catch(_){return s;}
+}
+/* ============ 界面与任务 ============ */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DAILY_TASKS=[
+  {id:1,name:"登录 1 次游戏",target:1,points:5,note:"连接后自动完成"},
+  {id:2,name:"分享 1 次游戏",target:1,points:5},
+  {id:3,name:"赠送好友 3 次金币",target:3,points:15},
+  {id:4,name:"进行 2 次招募",target:2,points:15,note:"第 1 次免费，第 2 次消耗招募令"},
+  {id:5,name:"领取 5 次挂机奖励",target:5,points:5},
+  {id:6,name:"进行 3 次点金",target:3,points:15,note:"免费点金"},
+  {id:7,name:"开启 3 次宝箱",target:3,points:15,note:"开木质宝箱，开后回读验证进度"},
+  {id:13,name:"进行 1 场竞技场战斗",target:1,points:5,note:"本次按下面设置打满场次"},
+  {id:12,name:"黑市购买 1 次物品",target:1,points:15,note:"默认买铂金宝箱（第一排最右边）"},
+  {id:14,name:"收获 1 个任意盐罐",target:1,points:15}
+];
+const OPTIONS=[
+  {key:"paidRecruit",label:"招募补齐第 2 次",small:"消耗 1 个招募令",def:true},
+  {key:"extras",label:"其他免费福利",small:"签到、每日礼包、免费扭蛋、邮件附件",def:true},
+  {key:"fishing",label:"免费钓鱼 3 次",small:"",def:true},
+  {key:"boss",label:"每日咸王考验 3 次",small:"按当天 BOSS 打满 3 次",def:true},
+  {key:"dream",label:"咸王梦境",small:"周日/周一/周三/周四开放才打，没开放跳过",def:true}
+];
+/* 批量功能列表 · 日常标签（点亮绿框的才执行） */
+const BATCH_FUNCS=[
+  {key:"hangup",label:"领取挂机",def:true},
+  {key:"hangupShare",label:"一键加钟",def:true},
+  {key:"saltReset",label:"重置罐子",def:true},
+  {key:"saltClaim",label:"一键领取罐子",def:true},
+  {key:"clubSignin",label:"一键俱乐部签到",def:true},
+  {key:"study",label:"一键答题",def:true},
+  {key:"arena",label:"一键竞技场战斗3次",def:true},
+  {key:"blackMarket",label:"一键黑市采购",def:true},
+  {key:"collection",label:"一键领取珍宝阁",def:true},
+  {key:"genie",label:"一键灯神扫荡",def:true},
+  {key:"camp",label:"营地挑战（挑战宠物）",def:true},
+  {key:"xuanwu",label:"一键玄武赐福",def:true}
+];
+const state={
+  bins:[],importKeys:new Set(),binSeq:0,agent:null,role:null,currentKey:null,
+  roleEls:new Map(),batchEls:new Map(),funcs:new Set(BATCH_FUNCS.filter(f=>f.def).map(f=>f.key)),
+  running:false,stop:false,taskEls:new Map()
+};
+function allEntries(){
+  const out=[];
+  for(const bin of state.bins)for(const entry of bin.entries)out.push(entry);
+  return out;
+}
+function selectedRoles(){return allEntries().filter(e=>e.checked);}
+function litRoles(){return allEntries().filter(e=>e.lit);}
+function batchSelected(){return litRoles().filter(e=>e.batchChecked);}
+function funcOn(key){return state.funcs.has(key);}
+function buildFuncChips(){
+  const box=$("funcChips");box.innerHTML="";
+  for(const func of BATCH_FUNCS){
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="funcchip"+(funcOn(func.key)?" on":"");
+    btn.textContent=func.label+(func.disabled?"（暂未接入）":"");
+    btn.disabled=!!func.disabled;
+    btn.setAttribute("aria-pressed",funcOn(func.key)?"true":"false");
+    btn.addEventListener("click",()=>{
+      if(state.funcs.has(func.key))state.funcs.delete(func.key);
+      else state.funcs.add(func.key);
+      btn.classList.toggle("on",funcOn(func.key));
+      btn.setAttribute("aria-pressed",funcOn(func.key)?"true":"false");
+    });
+    box.appendChild(btn);
+  }
+}
+function setRoleStatus(entry,text,cls){
+  if(!entry)return;
+  entry.runText=text;entry.runCls=cls||"";
+  for(const map of[state.roleEls,state.batchEls]){
+    const el=map.get(entry.key);
+    if(el){
+      el.state.textContent=text;
+      el.state.className="rstate"+(cls?" "+cls:"");
+      if(el.dot)el.dot.className="dot"+(cls==="run"?" run":(entry.lit?" ok":(cls==="err"&&map===state.batchEls?" err":"")));
+    }
+  }
+}
+function entryDisplayName(entry){
+  if(entry.roleId)return entry.name+"-"+roleIndexOf(entry.serverId)+"-"+entry.roleId;
+  return entry.name;
+}
+function entryMeta(entry){
+  const parts=[entry.binName];
+  if(entry.power)parts.push("战力 "+formatPower(entry.power));
+  if(entry.level)parts.push(entry.level+"级");
+  if(entry.kind==="current")parts.push("角色列表没拉到，按 bin 当前角色跑");
+  if(entry.kind==="token")parts.push("粘贴的 token");
+  if(entry.isCurrent)parts.push("bin 当前角色");
+  return parts.join(" · ");
+}
+function serverTag(entry){
+  const tag=document.createElement("span");tag.className="servertag";
+  tag.textContent=entry.serverId!=null?serverDisplay(entry.serverId)+"服":"当前角色";
+  return tag;
+}
+function removeBin(binId){
+  if(state.running)return;
+  const bin=state.bins.find(b=>b.id===binId);
+  if(!bin)return;
+  if(state.agent&&bin.entries.some(e=>e.key===state.currentKey))disconnect(true);
+  if(bin.importKey)state.importKeys.delete(bin.importKey);
+  state.bins=state.bins.filter(b=>b.id!==binId);
+  log("已移除「"+bin.name+"」和它下面的 "+bin.entries.length+" 个账号。");
+  renderRoles();renderBatchRoles();updateBinStatus();updateButtons();
+}
+function renderRoles(){
+  const box=$("roleBox");
+  box.innerHTML="";state.roleEls.clear();
+  if(!state.bins.length){
+    const empty=document.createElement("div");empty.className="emptylist";
+    empty.textContent="还没导入账号。点上面虚线框，一次多选几个 bin，每个 bin 里的大号小号都会列在这里。";
+    box.appendChild(empty);updateButtons();return;
+  }
+  for(const bin of state.bins){
+    const group=document.createElement("div");group.className="bingroup";
+    const head=document.createElement("div");head.className="binhead";
+    const bname=document.createElement("span");bname.className="binname";bname.textContent=bin.name;
+    const bmeta=document.createElement("span");bmeta.className="binmeta";
+    bmeta.textContent=bin.status==="loading"?"正在识别大小号…":
+      bin.status==="error"?("导入失败："+(bin.error||"")):
+      bin.entries.length+" 个账号，已勾选 "+bin.entries.filter(e=>e.checked).length+" 个";
+    head.appendChild(bname);head.appendChild(bmeta);
+    if(bin.entries.length){
+      const allBtn=document.createElement("button");allBtn.type="button";allBtn.textContent="本 bin 全选";
+      allBtn.disabled=state.running;
+      allBtn.addEventListener("click",()=>{
+        for(const e of bin.entries)e.checked=true;
+        renderRoles();updateButtons();
+      });
+      const noneBtn=document.createElement("button");noneBtn.type="button";noneBtn.textContent="本 bin 清空";
+      noneBtn.disabled=state.running;
+      noneBtn.addEventListener("click",()=>{
+        for(const e of bin.entries)e.checked=false;
+        renderRoles();updateButtons();
+      });
+      head.appendChild(allBtn);head.appendChild(noneBtn);
+    }
+    const rmBtn=document.createElement("button");rmBtn.type="button";rmBtn.className="danger";
+    rmBtn.textContent="移除";rmBtn.disabled=state.running;
+    rmBtn.addEventListener("click",()=>removeBin(bin.id));
+    head.appendChild(rmBtn);
+    group.appendChild(head);
+    if(bin.entries.length){
+      const list=document.createElement("ul");list.className="roles";
+      for(const entry of bin.entries){
+        const label=document.createElement("label");
+        label.className="roleitem"+(entry.checked?" checked":"");
+        const input=document.createElement("input");input.type="checkbox";
+        input.checked=!!entry.checked;input.disabled=state.running;
+        input.setAttribute("aria-label","勾选账号 "+entryDisplayName(entry));
+        const dot=document.createElement("span");
+        dot.className="dot"+(entry.runCls==="run"?" run":(entry.lit?" ok":""));
+        const main=document.createElement("div");main.className="rmain";
+        const line=document.createElement("div");line.className="rline";
+        const name=document.createElement("span");name.className="rname";
+        name.textContent=entryDisplayName(entry);
+        line.appendChild(name);line.appendChild(serverTag(entry));
+        const meta=document.createElement("div");meta.className="rmeta";
+        meta.textContent=entryMeta(entry);
+        main.appendChild(line);main.appendChild(meta);
+        const st=document.createElement("span");
+        st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
+        st.textContent=entry.runText||(entry.lit?"已点亮":"未点亮");
+        input.addEventListener("change",()=>{
+          entry.checked=input.checked;
+          label.classList.toggle("checked",input.checked);
+          bmeta.textContent=bin.entries.length+" 个账号，已勾选 "+
+            bin.entries.filter(e=>e.checked).length+" 个";
+          updateButtons();
+        });
+        label.appendChild(input);label.appendChild(dot);
+        label.appendChild(main);label.appendChild(st);
+        list.appendChild(label);
+        state.roleEls.set(entry.key,{label,input,state:st,dot});
+      }
+      group.appendChild(list);
+    }
+    box.appendChild(group);
+  }
+  updateButtons();
+}
+function renderBatchRoles(){
+  const list=$("batchRoleList");
+  list.innerHTML="";state.batchEls.clear();
+  for(const entry of litRoles()){
+    const label=document.createElement("label");
+    label.className="batchitem"+(entry.batchChecked?" checked":"");
+    const input=document.createElement("input");input.type="checkbox";
+    input.checked=!!entry.batchChecked;input.disabled=state.running;
+    input.setAttribute("aria-label","批量执行账号 "+entryDisplayName(entry));
+    const dot=document.createElement("span");
+    dot.className="dot"+(entry.runCls==="run"?" run":(entry.runCls==="err"?" err":""));
+    const main=document.createElement("div");main.className="rmain";
+    const line=document.createElement("div");line.className="rline";
+    const name=document.createElement("span");name.className="rname";
+    name.textContent=entryDisplayName(entry);
+    line.appendChild(name);line.appendChild(serverTag(entry));
+    const meta=document.createElement("div");meta.className="rmeta";
+    meta.textContent=entryMeta(entry);
+    main.appendChild(line);main.appendChild(meta);
+    const st=document.createElement("span");
+    st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
+    st.textContent=entry.runText||"已点亮";
+    input.addEventListener("change",()=>{
+      entry.batchChecked=input.checked;
+      label.classList.toggle("checked",input.checked);
+      updateButtons();
+    });
+    label.appendChild(input);label.appendChild(dot);
+    label.appendChild(main);label.appendChild(st);
+    list.appendChild(label);
+    state.batchEls.set(entry.key,{label,input,state:st,dot});
+  }
+  updateButtons();
+}
+function showBatch(){
+  $("mainView").classList.add("hidden");
+  $("batchView").classList.remove("hidden");
+  renderBatchRoles();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function showMain(){
+  $("batchView").classList.add("hidden");
+  $("mainView").classList.remove("hidden");
+  renderRoles();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function updateBinStatus(){
+  const entries=allEntries();
+  const dropTitle=$("dropTitle"),dropSub=$("dropSub");
+  if(state.bins.length){
+    dropTitle.textContent="✓ 已导入 "+state.bins.length+" 个 bin，点这里继续添加（可多选）";
+    dropSub.textContent="再导入会往列表里加，不会清掉已导入的账号和勾选";
+  }else{
+    dropTitle.textContent="点这里导入 bin（可多选）";
+    dropSub.textContent="一次选多个不同的 bin，也可以把多个文件拖进来；再导入会往列表里加，不会清掉已导入的";
+  }
+  $("drop").classList.toggle("ok",state.bins.length>0);
+  if(!entries.length&&!state.bins.length){
+    $("binStatus").className="status";
+    $("binStatus").textContent="还没导入。点上面虚线框，一次多选几个 bin。";
+  }
+}
+function log(message,type){
+  const box=$("log");
+  const line=document.createElement("div");
+  const time=new Date().toLocaleTimeString("zh-CN",{hour12:false});
+  const t=document.createElement("span");t.className="t";t.textContent="["+time+"] ";
+  const m=document.createElement("span");if(type)m.className=type;m.textContent=message;
+  line.appendChild(t);line.appendChild(m);box.appendChild(line);
+  box.scrollTop=box.scrollHeight;
+}
+function setProgress(done,total,text){
+  const pct=total>0?Math.floor(done/total*100):0;
+  $("bar").style.width=pct+"%";
+  $("progressText").textContent=text||("进度 "+done+"/"+total+"（"+pct+"%）");
+}
+function buildTaskList(){
+  const list=$("taskList");list.innerHTML="";state.taskEls.clear();
+  for(const task of DAILY_TASKS){
+    const li=document.createElement("li");li.className="task";
+    const name=document.createElement("div");name.className="name";
+    name.textContent=task.name;
+    const small=document.createElement("small");
+    small.textContent="活跃积分 +"+task.points+(task.note?" · "+task.note:"");
+    name.appendChild(small);
+    const prog=document.createElement("div");prog.className="prog";prog.textContent="—/"+task.target;
+    const st=document.createElement("div");st.className="state";st.textContent="待连接";
+    li.appendChild(name);li.appendChild(prog);li.appendChild(st);
+    list.appendChild(li);
+    state.taskEls.set(task.id,{li,prog,st});
+  }
+}
+function buildOptions(){
+  const box=$("opts");box.innerHTML="";
+  for(const opt of OPTIONS){
+    const label=document.createElement("label");label.className="opt";
+    const input=document.createElement("input");input.type="checkbox";input.id="opt-"+opt.key;input.checked=opt.def;
+    const span=document.createElement("span");span.textContent=opt.label;
+    if(opt.small){const s=document.createElement("small");s.textContent="（"+opt.small+"）";span.appendChild(s);}
+    label.appendChild(input);label.appendChild(span);box.appendChild(label);
+  }
+}
+function optOn(key){const el=$("opt-"+key);return !!(el&&el.checked);}
+function taskProgress(role,task){
+  const complete=(role&&role.dailyTask&&role.dailyTask.complete)||{};
+  const raw=complete[task.id]!==undefined?complete[task.id]:complete[String(task.id)];
+  if(raw===-1||raw==="-1")return{current:task.target,claimed:true};
+  const value=Number(raw);
+  return{current:Number.isFinite(value)?Math.max(0,Math.min(task.target,value)):0,claimed:false};
+}
+function refreshTaskUI(){
+  const role=state.role;
+  for(const task of DAILY_TASKS){
+    const el=state.taskEls.get(task.id);if(!el)continue;
+    if(!role){el.prog.textContent="—/"+task.target;el.st.textContent="待连接";continue;}
+    const p=taskProgress(role,task);
+    el.prog.textContent=p.current+"/"+task.target;
+    el.li.classList.remove("done","claimable","failed");
+    if(p.claimed){el.st.textContent="已领取";el.li.classList.add("done");}
+    else if(p.current>=task.target){el.st.textContent="待领奖";el.li.classList.add("claimable");}
+    else{el.st.textContent="未完成";}
+  }
+  const daily=role&&role.dailyTask?role.dailyTask:{};
+  $("dailyPoint").textContent=daily.dailyPoint!=null?String(daily.dailyPoint):"—";
+  $("weekPoint").textContent=daily.weekPoint!=null?String(daily.weekPoint):"—";
+}
+function markRunning(taskId,on){
+  const el=state.taskEls.get(taskId);if(el)el.li.classList.toggle("running",!!on);
+}
+function markFailed(taskId){
+  const el=state.taskEls.get(taskId);
+  if(el){el.li.classList.add("failed");el.st.textContent="失败";}
+}
+function setConnectedUI(connected,roleText){
+  const pill=$("connPill");
+  pill.textContent=connected?"已连接":"未连接";
+  pill.className="pill "+(connected?"on":"off");
+  if(roleText)$("roleStatus").textContent=roleText;
+  $("disconnectBtn").disabled=!connected||state.running;
+}
+function updateButtons(){
+  const entries=allEntries();
+  const picked=selectedRoles().length;
+  const lit=litRoles().length;
+  const batchPicked=batchSelected().length;
+  $("accountCount").textContent="（"+entries.length+" 个）";
+  $("pickedCount").textContent=String(picked);
+  $("lightBtn").textContent=picked>0?
+    ("点亮已选 "+picked+" 个账号，进入批量日常"):
+    "点亮已选账号，进入批量日常（先勾选要跑的号）";
+  $("lightBtn").disabled=state.running||picked===0;
+  $("runBtn").textContent=batchPicked>0?("开始执行（"+batchPicked+" 个账号）"):"开始执行";
+  $("runBtn").disabled=state.running||batchPicked===0;
+  $("batchCount").textContent="已点亮 "+lit+" 个，已选 "+batchPicked+" 个";
+  const batchAll=$("batchAll");
+  batchAll.checked=lit>0&&batchPicked===lit;
+  batchAll.indeterminate=batchPicked>0&&batchPicked<lit;
+  batchAll.disabled=state.running||lit===0;
+  $("connectBtn").disabled=state.running||batchPicked===0;
+  $("stopBtn").disabled=!state.running;
+  $("backBtn").disabled=state.running;
+  $("disconnectBtn").disabled=!state.agent||state.running;
+  $("roleAll").disabled=state.running||!entries.length;
+  $("roleNone").disabled=state.running||!entries.length;
+  $("clearBins").disabled=state.running||!state.bins.length;
+}
+async function readRole(agent){
+  const body=await agent.send("role_getroleinfo",ROLE_REQUEST,15000);
+  const role=body.role||body;
+  state.role=role;
+  const name=role.name||role.roleName||"未知角色";
+  const level=role.level||role.lv||"";
+  setConnectedUI(true,"角色："+name+(level?" · "+level+" 级":"")+(role.roleId?" · ID "+role.roleId:""));
+  refreshTaskUI();
+  return role;
+}
+async function connectRole(entry){
+  if(!entry)throw new Error("先勾选要点亮的账号");
+  const key=entry.key;
+  if(state.agent&&state.agent.connected&&state.currentKey===key)return state.agent;
+  if(state.agent){state.agent.close();state.agent=null;state.role=null;state.currentKey=null;}
+  let token;
+  const where=entry.serverId!=null?
+    (serverDisplay(entry.serverId)+"服 · 序号"+roleIndexOf(entry.serverId)):"当前角色";
+  if(entry.kind==="role"){
+    if(!entry.bin||!entry.bin.payload)
+      throw new Error("「"+entry.binName+"」的 bin 凭据没解析出来，没法切换到「"+entry.name+"」，移除这个 bin 重新导入再试");
+    log("正在登录「"+entry.name+"」（"+entry.binName+" · "+where+"）…");
+    token=await binToToken(buildRoleBin(entry.bin.payload,entry.serverId));
+    log("token 换取成功，正在连接游戏服务器…","ok");
+  }else if(entry.kind==="current"){
+    log("正在登录「"+entry.name+"」（"+entry.binName+" · "+where+"）…");
+    token=await binToToken(entry.bin.buffer);
+    log("token 换取成功，正在连接游戏服务器…","ok");
+  }else if(entry.kind==="token"){
+    token=normalizeToken(entry.tokenText);
+    log("正在用粘贴的 token 登录「"+entry.name+"」…");
+  }else{
+    throw new Error("这个账号没有可用的 bin，先移除重新导入");
+  }
+  const agent=new Agent(token,{onClose:(code)=>{
+    log("连接已断开（code="+code+"）。如果游戏里同时登录，可能会互相顶号。","warn");
+    setConnectedUI(false,"连接已断开，重新点「开始执行」会重新登录。");
+    if(state.agent===agent){state.agent=null;state.currentKey=null;}
+    updateButtons();
+  }});
+  await agent.connect(15000);
+  state.agent=agent;state.currentKey=key;
+  log("已连上游戏服务器，正在读取角色和今日任务进度…","ok");
+  const role=await readRole(agent);
+  const realName=role.name||role.roleName;
+  if(realName&&realName!==entry.name){
+    entry.name=realName;
+    if(role.roleId&&!entry.roleId)entry.roleId=String(role.roleId);
+    renderRoles();renderBatchRoles();
+  }
+  const daily=role.dailyTask||{};
+  log("角色「"+(realName||"未知")+"」日活跃 "+(daily.dailyPoint!=null?daily.dailyPoint:"?")+
+      "，周活跃 "+(daily.weekPoint!=null?daily.weekPoint:"?"));
+  updateButtons();
+  return agent;
+}
+function disconnect(silent){
+  if(state.agent)state.agent.close();
+  state.agent=null;state.role=null;state.currentKey=null;
+  setConnectedUI(false,"已断开。");
+  refreshTaskUI();updateButtons();
+  if(!silent)log("已断开连接。");
+}
+/* ============ 各任务执行 ============ */
+const BLACK_MARKET_CATALOG={
+  1:{name:"青铜宝箱",basePrice:400},2:{name:"黄金宝箱",basePrice:375},
+  3:{name:"铂金宝箱",basePrice:625},4:{name:"进阶石",basePrice:300},
+  5:{name:"精铁",basePrice:250},6:{name:"普通鱼竿",basePrice:2500},
+  12:{name:"黄金鱼竿",basePrice:2500}
+};
+function throwIfStopped(){if(state.stop)throw new Error("已停止");}
+async function runArena(agent,count){
+  const hour=new Date().getHours();
+  if(hour<6||hour>=22){log("竞技场只在 06:00–22:00 开放，现在不在时段内，跳过。","warn");return 0;}
+  let battleVersion=null,selfRoleId=null;
+  try{
+    const battle=await agent.send("fight_startlevel",{},15000);
+    battleVersion=(battle.battleData&&battle.battleData.version)||battle.version||null;
+    selfRoleId=battle.battleData&&battle.battleData.leftTeam?battle.battleData.leftTeam.roleId:null;
+  }catch(e){log("竞技场预备战信息没拿到（"+e.message+"），直接尝试挑战。","warn");}
+  let completed=0;
+  for(let i=1;i<=count;i++){
+    throwIfStopped();
+    await agent.send("arena_startarea",battleVersion?{battleVersion}:{},10000);
+    let targets;
+    try{targets=await agent.send("arena_getareatarget",{},8000);}
+    catch(_){targets=await agent.send("arena_getarearank",{},8000);}
+    const candidates=targets.rankList||targets.roleList||targets.targets||targets.targetList||targets.list||[];
+    let candidate=null;
+    if(Array.isArray(candidates)&&candidates.length){
+      const self=selfRoleId?candidates.find(c=>Number(c.roleId)===Number(selfRoleId)):null;
+      if(self&&self.rank)candidate=candidates.find(c=>Number(c.rank)>Number(self.rank))||candidates[candidates.length-1];
+      else candidate=candidates.find(c=>!selfRoleId||Number(c.roleId)!==Number(selfRoleId))||candidates[0];
+    }
+    const targetId=(candidate&&(candidate.roleId||candidate.id||candidate.targetId))||targets.targetId||targets.roleId;
+    if(!targetId)throw new Error("竞技场没找到可挑战目标");
+    const body=battleVersion?{battleVersion,targetId}:{targetId};
+    await agent.send("fight_startareaarena",body,15000);
+    completed++;
+    log("竞技场第 "+i+"/"+count+" 场打完。","ok");
+    if(i<count)await sleep(800);
+  }
+  return completed;
+}
+function respSummary(body){
+  try{
+    const text=JSON.stringify(body,(k,v)=>v instanceof Uint8Array?("[二进制 "+v.length+" 字节]"):v);
+    if(!text||text==="{}")return "服务器回执：成功（无附加数据）";
+    return "服务器回执："+(text.length>220?text.slice(0,220)+"…":text);
+  }catch(_){return "服务器回执：成功";}
+}
+function itemQuantity(role,itemId){
+  const items=(role&&role.items)||{};
+  const item=items[itemId]!==undefined?items[itemId]:items[String(itemId)];
+  if(item==null)return null;
+  const q=Number(typeof item==="object"?(item.quantity!=null?item.quantity:item.count):item);
+  return Number.isFinite(q)?q:null;
+}
+async function runOpenBox(agent,role,left){
+  const stock=itemQuantity(role,2001);
+  log("木质宝箱库存："+(stock==null?"没读到":stock+" 个")+"，本次需要开 "+left+" 个完成任务。");
+  if(stock!=null&&stock<left)throw new Error("木质宝箱只有 "+stock+" 个，不够开 "+left+" 个，先攒箱子或手动开其他宝箱");
+  const attempts=[
+    {label:"开木质宝箱 "+left+" 个",number:left},
+    {label:"改开木质宝箱 10 个（参考工具的固定开法）",number:10},
+    {label:"改逐个开木质宝箱 1 个",number:1}
+  ];
+  let lastError=null;
+  for(let a=0;a<attempts.length;a++){
+    throwIfStopped();
+    const attempt=attempts[a];
+    if(a>0&&stock!=null&&stock<attempt.number&&attempt.number>1){
+      log(attempt.label+"：库存不够，跳过这种开法。","warn");continue;
+    }
+    try{
+      log("正在"+attempt.label+"（item_openbox itemId=2001 number="+attempt.number+"）…");
+      const body=await agent.send("item_openbox",{itemId:2001,number:attempt.number},12000);
+      log("开宝箱"+respSummary(body),"ok");
+    }catch(e){
+      lastError=e;
+      log("开宝箱失败："+e.message+(a<attempts.length-1?"，换一种开法重试…":""),"warn");
+      if(e.code===200400||/太快|频繁/.test(e.message))await sleep(3000);
+      else await sleep(800);
+      continue;
+    }
+    await sleep(600);
+    try{
+      const fresh=await readRole(agent);
+      const task=DAILY_TASKS.find(t=>t.id===7);
+      const p=taskProgress(fresh,task);
+      const stockNow=itemQuantity(fresh,2001);
+      log("回读验证：宝箱任务进度 "+p.current+"/"+task.target+(p.claimed?"（已领取）":"")+
+          "，木质宝箱库存 "+(stockNow==null?"没读到":stockNow+" 个")+"。",p.current>0||p.claimed?"ok":"warn");
+      if(p.claimed||p.current>=task.target)return "宝箱任务已完成（"+p.current+"/"+task.target+"）";
+      if(p.current>0&&a<attempts.length-1){log("进度有涨但还没满，继续补开。","warn");continue;}
+    }catch(e){log("开箱后回读状态失败："+e.message,"warn");return "开箱指令已成功，回读验证失败，看游戏里进度";}
+  }
+  throw lastError||new Error("开宝箱没成功，看上面日志的回执");
+}
+async function runDream(agent,role){
+  const dailyTime=Number((role.dailyTask&&role.dailyTask.dailyTime)||0);
+  const day=dailyTime?new Date((dailyTime+8*3600)*1000).getUTCDay():new Date().getDay();
+  const names=["周日","周一","周二","周三","周四","周五","周六"];
+  if(![0,1,3,4].includes(day))return "今天"+names[day]+"咸王梦境没开放（周日/周一/周三/周四开放），跳过";
+  log("今天"+names[day]+"咸王梦境开放，正在进入（dungeon_selecthero）…");
+  const body=await agent.send("dungeon_selecthero",{battleTeam:{0:107}},12000);
+  log("咸王梦境"+respSummary(body),"ok");
+  return "咸王梦境已进入打完";
+}
+async function runBlackMarket(agent){
+  const body=await agent.send("store_goodslist",{storeId:1},15000);
+  const goodsList=body.goodsList||{};
+  const offer=goodsList[3]||goodsList["3"];
+  if(!offer)throw new Error("黑市商品列表里没找到铂金宝箱（goodsId=3），没敢乱买别的。列表商品："+Object.keys(goodsList).join(","));
+  const bought=Number(offer.buy_quantity!=null?offer.buy_quantity:offer.buyQuantity||0);
+  if(bought>0)return "铂金宝箱今天已经买过了，跳过";
+  const discount=Number(offer.discount)>0?Number(offer.discount):1;
+  const price=Math.round(BLACK_MARKET_CATALOG[3].basePrice*discount);
+  log("黑市默认购买铂金宝箱（第一排最右边，"+Math.round(discount*10)+" 折约 "+price+" 金砖），购买中…");
+  const res=await agent.send("store_purchase",{goodsId:3},12000);
+  log("黑市购买"+respSummary(res),"ok");
+  return "黑市已购买铂金宝箱（约 "+price+" 金砖）";
+}
+async function runGenie(agent,role){
+  const dayStart=Math.floor(new Date().setHours(0,0,0,0)/1000);
+  const statistics=role.statistics||{},statisticsTime=role.statisticsTime||{};
+  const buyKey="genie:sweep:buy";
+  const claimed=Number(statisticsTime[buyKey]||0)>=dayStart?Number(statistics[buyKey]||0):0;
+  let tickets=0;
+  for(let i=claimed;i<3;i++){
+    throwIfStopped();
+    const res=await agent.sendNoReply("genie_buysweep",{},2000);
+    if(res.code&&res.code!==0){log("领免费扫荡券失败："+(res.error||ERROR_TEXT[res.code]||res.code),"warn");break;}
+    tickets++;await sleep(250);
+  }
+  log("免费扫荡券已领 "+tickets+" 张（今日已领过 "+claimed+" 张）。",tickets?"ok":undefined);
+  const names={1:"魏国灯神",2:"蜀国灯神",3:"吴国灯神",4:"群雄灯神",5:"深海灯神"};
+  const ids=[1,2,3,4];
+  if(new Date().getDay()===1)ids.push(5); // 周一深海灯神
+  for(const genieId of ids){
+    throwIfStopped();
+    const key="genie:daily:free:"+genieId;
+    const used=Number(statisticsTime[key]||0)>=dayStart?Number(statistics[key]||0):0;
+    if(used>=1){log(names[genieId]+"今天已免费扫荡过，跳过。");continue;}
+    try{
+      await agent.send("genie_sweep",{genieId,sweepCnt:1},8000);
+      log(names[genieId]+"免费扫荡完成。","ok");
+    }catch(e){log(names[genieId]+"扫荡失败："+e.message,"warn");}
+    await sleep(300);
+  }
+}
+async function runBoss(agent,role){
+  const dailyTime=Number((role.dailyTask&&role.dailyTask.dailyTime)||0);
+  const map=[9904,9905,9901,9902,9903,9904,9905]; // 周日~周六
+  const day=dailyTime?new Date((dailyTime+8*3600)*1000).getUTCDay():new Date().getDay();
+  const bossId=map[day];
+  log("每日咸王考验：今天 BOSS 编号 "+bossId+"，打 3 次。");
+  let done=0;
+  for(let i=1;i<=3;i++){
+    throwIfStopped();
+    try{
+      const body=await agent.send("fight_startboss",{bossId},15000);
+      done++;log("咸王考验第 "+i+"/3 次打完，"+respSummary(body),"ok");
+    }catch(e){
+      if(e.code===200400||/太快|频繁/.test(e.message)){
+        log("咸王考验第 "+i+" 次操作太快，等 3 秒重试…","warn");
+        await sleep(3000);i--;continue;
+      }
+      throw e;
+    }
+    if(i<3)await sleep(800);
+  }
+  return done;
+}
+const ANSWER_BANK={"《三国演义》中，「大意失街亭」的是马谩？":1,"《三国演义》中，「挥泪斩马谩」的是孙权？":2,"《三国演义》中，「火烧博望坡」的是庞统？":2,"《三国演义》中，「火烧藤甲兵」的是徐庶？":2,"《三国演义》中，「千里走单骑」的是赵云？":2,"《三国演义》中，「温酒斩华雄」的是张飞？":2,"《三国演义》中，关羽在长坂坡「七进七出」？":2,"《三国演义》中，刘备三顾茅庐请诸葛亮出山？":1,"《三国演义》中，孙权与曹操「煮酒论英雄」？":2,"《三国演义》中，提出「隆中对」的是诸葛亮？":1,"《三国演义》中，夏侯杰在当阳桥被张飞吓死？":1,"《三国演义》中，张飞在当阳桥厉吼吓退曹军？":1,"《三国演义》中，赵云参与了「三英战吕布」？":2,"《三国演义》中，赵云参与了「桃园三结义」？":2,"《三国演义》中唯一正式上过战场的女子是祝融夫人？":1,"《三国志》中，华雄被孙坚枭首？":1,"《三国志》中记载，「草船借箭」的是诸葛亮？":2,"「闭月」是貂蝉的代称？":1,"「常胜将军」指代赵云？":1,"「赤壁之战」中是黄盖建策火攻？":1,"「官渡之战」中袁绍获胜？":2,"「郭嘉不死卧龙不出」出自三国典故？":1,"「曲有误，周郎顾」表达了周瑜不懂音律？":2,"「三姓家奴」是指飞将吕布？":1,"「士别三日」形容吕蒙笃志力学？":1,"「吴下阿蒙」即指吕蒙？":1,"「小菜一碟」指的是张飞吃豆芽？":1,"「羞花」是貂蝉的代称？":2,"「荀令留香」是指荀或厨艺高超？":2,"「与曹操交手而不死，能败诸葛亮而自活」是指司马懿？":1,"「张辽止啼」指张辽和善，善于哄孩子？":2,"「总角之好」用于形容周瑜与孙策的交情？":1,"拜将封侯的董卓为东汉忠臣？":2,"宝马良驹赤兔的主人不包括吕布？":2,"蔡文姬擅长音律？":1,"曹仁被称为「天人将军」？":1,"曹仁是曹操的儿子？":2,"成语「水淹七军」与庞统有关？":2,"大乔为孙策之妻？":1,"典故「胆大如斗」与姜维有关？":1,"典故「舌战群儒」与周瑜有关？":2,"典故「杏林圣手」出自华佗？":2,"典故「英雄难过美人关」出自「吕布与貂蝉」？":1,"典韦力大过人，被称为「古之恶来」？":1,"典韦善用的武器包括「大双戟」？":1,"典韦是腹隐机谋的知名谋士？":2,"貂蝉的「美人计」用于离间董卓和吕布？":1,"东汉末年国色美女小乔为周瑜之妻？":1,"董卓曾收吕布为义子？":1,"董卓为曹操帐下大将？":2,"甘宁被称为江表之虎臣？":1,"甘宁为魏国名将？":2,"甘宁因「少有气力，好游侠」，被称为「锦帆贼」？":1,"公孙瓒别名「白马将军」？":1,"公孙瓒击败袁绍，致袁绍引火自焚？":2,"公孙瓒因数次「大破黄巾」而威名大震？":1,"郭嘉被史籍称为「才策谋略，世之奇士」？":1,"郭嘉为孙策帐下谋士？":2,"合肥之战中，张辽以少胜多，威震江东？":1,"华佗被称为「外科鼻祖」？":1,"华佗因遭曹操怀疑，下狱被铂问致死？":1,"华佗与董奉、张仲景并称为「建安三神医」？":1,"华雄是奇谋百出的军事战略家？":2,"华雄效力于诸葛亮？":2,"贾诩曾任魏国最高军事长官「太尉」？":1,"贾诩为曹操帐下的主要谋士之一？":1,"贾诩献离间计成功瓦解马超、韩遂？":1,"刘备是三国时期蜀汉「五虎上将」之一？":2,"鲁肃为谋士，效力于蜀国？":2,"民间，张飞被尊为「屠宰业祖师」？":1,"民间游戏「华容道」是以三国为背景的游戏？":1,"明教以张角为教祖？":1,"三国时期，五虎上将之首是黄忠？":2,"三国时期曹操一生未称帝？":1,"三国时期的吴国由曹操建立？":2,"司马懿曾称帝？":2,"司马懿为曹操谋臣？":1,"算无遗策的贾诩为吴国谋士？":2,"孙策曾「一统江东」？":1,"孙策死于「赤壁之战」？":2,"太史慈曾为救孔融单骑突围向刘备求援？":1,"太史慈弦不虚发，被称为「神射手」？":1,"太史慈终效力于刘备？":2,"威振天下的董卓被吕布诛杀？":1,"夏侯渊天生独眼？":2,"夏侯渊与夏侯惇是父子？":2,"徐晃曾「击破关羽，解樊城之围」？":1,"荀或被称为「王佐之才」？":1,"颜良被关羽斩杀？":1,"颜良被孔融评价「勇冠三军」？":1,"颜良在官渡之战中战胜曹操大军？":2,"以胆气著称的吕蒙效力于刘备？":2,"袁绍战胜公孙瓒，统一河北？":1,"张飞与关羽被并称为「万人敌」？":1,"张角为黄巾起义首领之一？":1,"张角因战胜黄巾军而声名大噪？":2,"赵云与关羽、张飞「桃园结义」？":2,"赵云与关羽、张飞并称「燕南三士」？":1,"著名的「官渡之战」由袁绍发起？":1,"甄宓曾为袁绍之妻？":2,"甄宓为魏文帝曹丕妻子？":1,"周瑜逝世后，鲁肃代周瑜职务？":1,"《三国演义》中，「过五关斩六将」的武将是关羽？":1,"《三国演义》中，「火烧藤甲兵」的是诸葛亮？":1,"《三国演义》中，「三气周瑜」的是司马懿？":2,"《三国演义》中，「三英战吕布」发生在虎牢关？":1,"《三国演义》中，「身在曹营心在汉」的是刘备？":2,"《三国演义》中，「桃园三结义」中的桃园是张飞的住所？":1,"《三国演义》中，「万事俱备，只欠东风」说的是赤壁之战？":1,"《三国演义》中，败走麦城的是张飞？":2,"《三国演义》中，被称为「大耳贼」的是曹操？":2,"《三国演义》中，被称为「奸雄」的是司马懿？":2,"《三国演义》中，被称为「诸葛村夫」的是诸葛亮？":1,"《三国演义》中，被追杀时「割须断袍」的是马超？":2,"《三国演义》中，曹操赤壁兵败后是曹仁率军接应的？":1,"《三国演义》中，称号「卧龙」的是诸葛亮？":1,"《三国演义》中，持方天画戟的武将是吕布？":1,"《三国演义》中，持青龙偃月刀的武将是关羽？":1,"《三国演义》中，单刀赴会的是赵云？":2,"《三国演义》中，发明「木牛流马」的是诸葛亮？":1,"《三国演义》中，关羽曾一边「刮骨疗毒」一边与将领饮酒？":2,"《三国演义》中，火烧连营大败蜀军的将领是诸葛亮？":2,"《三国演义》中，吕布称号「关内侯」？":2,"《三国演义》中，庞统的称号是「幼麟」？":2,"《三国演义》中，七擒孟获的是司马懿？":2,"《三国演义》中，为关羽「刮骨疗毒」的医生是张仲景？":2,"《三国演义》中，要为曹操做开颅手术的是华佗？":1,"《三国演义》中，赵云的妻子是马超的姝妹马云禄？":2,"《三国演义》中，赵云在「赤壁之战」中救出阿斗？":2,"《三国演义》中，甄姬曾为袁绍之子袁熙的夫人？":1,"《三国演义》中，中诸葛亮「空城计」的是曹操？":2,"《三国演义》中，诸葛亮的「空城计」是为了阻挡曹操大军？":2,"《三国演义》中，祝融夫人被马超活捉？":2,"《三国演义》中，祝融夫人的丈夫为诸葛亮？":2,"《三国演义》中，祝融夫人擅长的暗器是飞针？":2,"「铜雀春深锁二乔」指的是火乔和小乔吗？":1,"「文姬归汉」指的是蔡文姬从匈奴回到中原吗？":1,"白马义从是赵云的部下？":2,"蔡文姬是被曹操赎回中原的吗？":1,"黄月英是诸葛亮的妻子？":1,"庞统和周瑜并称为「卧龙凤雏」？":2,"庞统是刘备的谋士吗？":1,"三国时期，董卓曾想和孙坚结成亲家？":1,"三国时期，公孙瓒和刘备是师兄弟关系？":1,"三国时期，姜维始终都是蜀国的将领？":2,"三国时期，姜维在诸葛亮病逝后成为蜀国丞相？":2,"三国时期，十八路诸侯讨董后，孙坚率军攻入洛阳？":1,"三国时期，司马懿经常练习「五禽戏」？":1,"三国时期，孙策建立了吴国？":1,"三国时期，孙坚中箭而亡？":1,"三国时期，赵云无一败绩？":2,"《出师表》是诸葛亮写给刘禅的吗？":1,"《三国演义》中，「阿斗」是赵云的儿子？":2,"《三国演义》中，「宁教我负天下人，休教天下人负我」出自刘备之口？":2,"《三国演义》中，「虽未谱金兰，情谊比桃园」说的是赵云？":1,"《三国演义》中，「五虎上将」里没有魏延？":1,"《三国演义》中，「一个愿打一个愿挨」形容的是周瑜与黄忠？":2,"《三国演义》中，被称为「智绝」的是刘备？":2,"《三国演义》中，曹操让士兵们想象柠檬来止渴？":2,"《三国演义》中，关羽，字「云长」？":1,"《三国演义》中，关羽的坐骑是「绝影」？":2,"《三国演义》中，关羽为了离开曹操的麾下，达成了「过五关，斩六将」的壮举。":1,"《三国演义》中，郭嘉遗计定辽东。":1,"《三国演义》中，黄忠在定军山击杀了曹魏将领夏侯渊。":1,"《三国演义》中，刘备，字「孟德」？":2,"《三国演义》中，刘备的专属武器名为「青龙偃月刀」？":2,"《三国演义》中，马超有「花马超」的称呼。":2,"《三国演义》中，呢称为「阿斗」的是刘备？":2,"《三国演义》中，司马昭是司马懿的父亲？":2,"《三国演义》中，死于「落凤坡」的名将是庞统？":1,"《三国演义》中，宣称自己会「梦中杀人」的是曹操？":1,"《三国演义》中，张飞的专属武器名为「丈八蛇矛」？":1,"《三国演义》中，赵云曾孤胆救黄忠。":1,"《三国演义》中，诸葛亮，字「孔明」？":1,"《三国演义》中，诸葛亮发明了「诸葛连弩」？":1,"《三国演义》中，诸葛亮挥泪斩了马超？":2,"「白帝城托孤」指的是刘备将自己的儿子托付给赵云？":2,"「单刀赴会」是诸葛亮邀请关羽前往的。":2,"「扶不起的阿斗」指的是刘禅？":1,"「割须弃袍」发生于曹操和马超交战时。":2,"「黄巾起义」被看做三国时代的开端吗？":1,"「孔明灯」在古代曾用于传递军情？":1,"「乐不思蜀」指的是刘禅？":1,"「衣带诏」事发后曹操派军讨伐刘备？":1,"曹操被评价为「治世之能臣，乱世之奸雄」。":1,"典故妄自菲薄出自诸葛亮的《前出师表》？":1,"郭嘉被曹操称为「吾之子房」。":2,"郭嘉是由贾诩推荐给曹操，并加入了曹操麾下。":2,"汉献帝自愿禅让帝位给丞相曹丕？":2,"华佗使用「麻沸散」是世界医学史上应用全身麻醉进行手术治疗的最早记载？":1,"华佗有自身编撰的医书流传下来。":2,"刘备曾自称「汉中王」？":1,"刘备称帝后不久就亲自率军伐吴？":1,"刘备少年时以织席贩履为生？":1,"挟天子以令诸侯的是曹操？":1,"荀或与同为曹操麾下的荀攸是叔侄关系。":1,"袁术曾经称帝但最后被刘备、朱灵军截道，呕血而死？":1,"在魏蜀吴三国中，吴国是最晚建立的吗？":1,"周泰是受到孙权的招揽加入了吴国。":2,"周泰在归顺孙策之前在江中劫掠为生。":1,"诸葛亮共北伐五次，第五次时病逝于五丈原？":1,"《咸鱼之王》里咸将蔡文姬只能通过开宝箱获取？":1,"《咸鱼之王》里「咸神火把」的持续时间为30分钟？":1,"《咸鱼之王》里「木质宝箱」每开一个可以获取1宝箱积分？":1,"《咸鱼之王》里每位玩家每日可以进行三次「免费点金」？":1,"《咸鱼之王》里鱼缸位于玩家的「客厅」界面内？":1,"《咸鱼之王》里「咸神门票」可以用于参加竞技场战斗？":1,"《咸鱼之王》里「梦魇水晶」无法重生，只能通过无损换将置换到其他咸将身上？":1,"《咸鱼之王》里「龙鱼·八卦」是咸将黄月英的专属鱼灵？":2,"《咸鱼之王》里「万能红将碎片」可以开出蔡文姬的碎片吗？":2,"《咸鱼之王》里好友的「客厅」内会随机刷出钻石、白银、普通三种盐罐？":2,"《咸鱼之王》里「招募令」可以招募到咸将关银屏？":2,"《咸鱼之王》里有「万能紫将碎片」？":2,"《咸鱼之王》里咸将的专属鱼都有「龙鱼」前缀。":1,"《咸鱼之王》里「青铜宝箱」每次开启可以获取到10宝箱积分？":1,"《咸鱼之王》里咸将分为四个阵营？":1,"《咸鱼之王》里咸将貂蝉是「群雄」阵营的。":1,"《咸鱼之王》里咸将貂蝉的主动技能可以减少敌人怒气值。":1,"《咸鱼之王》里「灯神挑战」每天可以免费获取3个「扫荡魔毯」。":1,"《咸鱼之王》里同种类盐罐同时只能占据一个。":1,"《咸鱼之王》里有「白银宝箱」。":2,"《咸鱼之王》中升级俱乐部「高级科技」时需要先点满对应职业的「基础科技」。":1,"《咸鱼之王》里咸将诸葛亮的主动技能「星落」有控制效果。":2,"《咸鱼之王》里咸将黄月英的职业是法师。":2,"《咸鱼之王》里开启「木质宝箱」有概率获取金砖。":2,"《咸鱼之王》里咸将姜维可以同时攻击全部敌人。":2,"《咸鱼之王》里只要咸将貂蝉在场，吕布就不会阵亡。":2,"《咸鱼之王》里鱼灵「惊涛」无法将受到的持续伤害效果分5回合扣除。":1,"《咸鱼之王》里开启「钻石宝箱」时，不会获得宝箱积分。":1,"《咸鱼之王》「捕获」玩法中，每进行十次高级捕获必出稀有鱼灵。":1,"《咸鱼之王》「盐场争霸」中，可以通过消耗20金砖来加速行军。":1,"《咸鱼之王》里咸将星级在达到21星时，即可获得「机甲皮肤」":1,"《咸鱼之王》里宝箱积分达1000分时，可一键领取累计积分奖励宝箱。":1,"《咸鱼之王》里俱乐部团长连续7天未登录，团长职位将自动转让其他成员。":1,"《咸鱼之王》里「玩具」每周有一次免费无损转换的机会。":1,"《咸鱼之王》「灯神挑战」内，每个阵营中有15层可挑战的关卡。":1,"《咸鱼之王》「咸神竞技场」中，每日可以免费进行3次挑战。":1,"《咸鱼之王》重复攻打击杀过的「俱乐部BOSS」 ，无法再次获得排名奖励。":1,"《咸鱼之王》已附身的鱼灵仍会在「鱼缸」中显示。":2,"《咸鱼之王》「普通鱼竿」免费捕获的刷新时间为6个小时。":2,"《咸鱼之王》「每日咸王考验」中，共有4个不同BOSS。":2,"「孔融让梨」的故事讲的是孔融小小年纪便有谦让的美德？":1,"成语「初出茅庐」出自《三国演义》？":1,"「三家归晋」结束了汉末三国时期以来的割据混战的局面？":1,"《三国演义》中，「虎女焉能配犬子」一句中，虎女指的是关羽之女。":1,"「莫作孔明择妇，正得阿承丑女」说的是诸葛亮的择偶标准。":1,"《三国演义》中，许褚跟许攸是兄弟。":2,"俗语「赔了夫人又折兵」中的夫人是小乔。":2,"「赔了夫人又折兵」的上半句为「孔明妙计安天下」。":2,"四大美女中「落雁」说的是被匈奴所掳的蔡文姬。":2,"「大丈夫何患无妻」一典故出自《三国演义》中的赵云之口？":1,"《咸鱼之王》中，招募界面的NPC名宇是「猫婆婆」？":1,"《咸鱼之王》中，「每日任务」重置时间为每日0点？":1,"《咸鱼之王》中，「每日任务」重置时间为每日8点？":2,"《咸鱼之王》中，每位玩家每日有一次免费刷新「黑市」的机会？":1,"《咸鱼之王》中，每位玩家每日有三次免费刷新「黑市」的机会？":2,"《咸鱼之王》中，每消耗20个「普通鱼竿」可以免费获取1个「黄金鱼竿」？":1,"《咸鱼之王》中，每消耗10个「普通鱼竿」可以免费获取1个「黄金鱼竿」？":2,"《咸鱼之王》中，副本「每日咸王考验」累计伤害奖励上限为1亿？":2,"《咸鱼之王》中，副本「每日咸王考验」累计伤害奖励上限为5亿？":1,"《咸鱼之王》中，副本「每日咸王考验」累计伤害奖励上限为10亿？":2,"《咸鱼之王》中，道具「珍珠」可以在「神秘商店」使用？":1,"《咸鱼之王》中，鱼灵「黄金锦鲤」可在「神秘商店」中消耗珍珠兑换？":1,"《咸鱼之王》中，玩家每次占领「盐罐」会消耗10点「能量」":1,"《咸鱼之王》中，玩家每次占领「盐罐」会消耗1点「能量」":2,"《咸鱼之王》中，一个「俱乐部」最多容纳30位成员？":1,"《咸鱼之王》中，1个「俱乐部」最多有2位副团长？":1,"《咸鱼之王》中，玩家可在「图鉴」内可查看满级咸将信息？":1,"《咸鱼之王》中，「月度活动」每月刷新1次？":1,"《咸鱼之王》中，「每日任务」中日活跃积分达到80的奖励为钻石宝箱？":2,"《咸鱼之王》中，「每日任务」中日活跃积分达到100的奖励为招募令？":1,"《咸鱼之王》中，游戏内有金色鱼灵「黄金鲸鱼」？":2,"《咸鱼之王》中，玩家可通过「咸将塔」玩法获取「珍珠」道具？":2,"《咸鱼之王》中，月度「捕获达标」活动达成相应目标后可以获得珍珠。":1,"《咸鱼之王》中，月度「捕获达标」活动达成相应目标后可以获得万能红将碎片。":2,"《咸鱼之王》中，咸将的四个阵营分别为魏、蜀、吴、群雄。":1,"《咸鱼之王》中，除了咸将外，其余的怪物都没有职业。":1,"《咸鱼之王》中，「灯神挑战」不同的阵营挑战内，只能上阵对应阵营的减将。":1,"《咸鱼之王》中，精铁可以直接用金砖购买。":1,"《咸鱼之王》中，进阶石可以直接使用金砖购买。":1,"《咸鱼之王》中，「招募」可以有概率获得红色武将。":1,"《咸鱼之王》中，贾诩为吴国阵营咸将？":2,"《咸鱼之王》中，每日可以免费招募一次。":1,"《咸鱼之王》中，「每日咸王考验」可以挑战多次。":1,"《咸鱼之王》中，蔡文姬是红色武将。":2,"《咸鱼之王》中，「咸王梦境」为每日开放。":2,"《咸鱼之王》中，「咸王梦境」周二会开放。":2,"《咸鱼之王》中，姜维攻击后可以获得护盾。":2,"《咸鱼之王》中，俱乐部人数没有上限。":2,"《三国演义》中，「怒打督邮」的是张飞。":1,"祝融夫人是《三国演义》虚构人物。":1,"《三国演义》中，「拔矢啖晴」的是夏侯惇。":1,"《三国演义》中，「拔矢啖睛」的是夏侯渊。":2,"《三国演义》中，「曹操献刀」本是要刺杀董卓。":1,"《三国演义》中，许攸被许褚所杀。":1,"《咸鱼之王》中，捕获一次最多可以使用10个鱼竿。":1,"《咸鱼之王》中，「咸鱼大冲关」每周任务是周一0点重置。":1,"《咸鱼之王》中，「咸鱼大冲关」每周任务是周一8点重置。":2,"《咸鱼之王》中，挂机奖励加钟，最多可以有5名好友助力。":2,"《咸鱼之王》中，挂机奖励加钟，最多可以有4名好友助力。":1,"《咸鱼之王》中，每日6点重置点金次数。":2,"《咸鱼之王》中，「俱乐部」每日签到可以获得「军团币」？":1,"《咸鱼之王》中，「黑市」每日0点自动刷新商品？":1,"《咸鱼之王》中，「黑市」每日8点自动刷新商品？":2,"《咸鱼之王》中，可以使用「珍珠」兑换「万能红将碎片」？":1,"《咸鱼之王》中，「咸神门票」可以通过「金砖」进行购买？":1,"《咸鱼之王》中，「灯神挑战」内分为四个阵营？":1,"《咸鱼之王》中，玩家的「勋章墙」内最多展示4个「徽章」？":1,"《咸鱼之王》中，「主公」达到4001级开启「玩具」玩法？":1,"《咸鱼之王》中，「玩具」需要花费「扳手」进行激活？":1,"《咸鱼之王》中，「咸王梦境」每成功通过十层可以遇到一次梦境商人？":1,"《咸鱼之王》中，挑战「咸将塔」需要花费「小鱼干」？":1,"《咸鱼之王》中，「小鱼干」可以通过「金砖」进行购买？":1,"《咸鱼之王》中，「招募」无法获得咸将吕玲绮。":1,"《咸鱼之王》中，「灯神挑战」的奖励包括「珍珠」？":2,"《咸鱼之王》中，「咸王梦境」中的梦境调料「普通盐瓶」可以恢复咸将怒气？":2,"《咸鱼之王》中，进阶石可以通过参与「咸将塔」玩法获取。":1,"《咸鱼之王》中，「扳手」在通关主线7001关后可以通过挂机奖励获得。":1,"《咸鱼之王》中，「军团币」可以用于升级「俱乐部科技」？":1,"《咸鱼之王》中，装备最多可以开到5个淬炼孔位？":1,"《咸鱼之王》中，「青铜火把」会为主线战斗中上阵的咸将增加5%攻击？":1,"《咸鱼之王》中，「木材火把」会使主线战斗以1.5倍速进行？":1,"《咸鱼之王》中，道具「金砖」可以用于在「黑市」中购买物品？":1,"《咸鱼之王》中，装备中的坐骑会为咸将提供防御加成？":2,"《咸鱼之王》中，攻打「俱乐部×OSS」后可以获得皮肤币奖励？":2,"《咸鱼之王》中，咸将皮肤可以使用「军团币」来进行兑换？":2,"《咸鱼之王》中，咸将的等级上限为2000级？":2,"《咸鱼之王》中，咸将「张星彩」属于群雄阵营？":2,"《咸鱼之王》中，咸将「颜良」属于魏国阵营？":2,"《咸鱼之王》中，「招募」无法获得咸将关银屏。":1,"《咸鱼之王》俱乐部中，每日最多可以攻打4次「俱乐部BOSS」。":1,"《咸鱼之王》中，俱乐部团长无法退出俱乐部。":1,"《咸鱼之王》中，主动退出俱乐部12小时后才可以加入新的俱乐部。":1,"《咸鱼之王》中，装备中的铠甲会为咸将提供血量加成？":1,"《咸鱼之王》中，红色咸将的觉醒技能需要咸将达到一定星级才能解锁。":1,"《咸鱼之王》中，布阵时，前排可上阵2名咸将，后排可上阵3名咸将。":1,"《咸鱼之王》竞技场中，未对防守阵容进行设置时，将默认使用主线阵容。":1,"《咸鱼之王》中，「邮件」最长保存30天。":1,"《咸鱼之王》中，「邮件」最长保存10天。":2,"《咸鱼之王》中，「淬炼」可能出现的属性共21种。":1,"《咸鱼之王》中，「俱乐部BOSS」被击败后会按照玩家造成的总伤害排名发放排名奖励。":1,"《咸鱼之王》中，晚上23时仍可以进行竞技场战斗。":2,"《咸鱼之王》中，开启「省电模式」将停止主线关卡战斗。":2,"鲁肃，字「子敬」。":1,"蔡文姬，本名蔡琰？":1,"「池中之物」一词出自《三国志》中周瑜之口？":1,"《咸鱼之王》中，装备中的头冠会为咸将提供防御加成？":1,"《咸鱼之王》中，「咸神火把」会为主线战斗中上阵的咸将增加15%攻击？":1,"《咸鱼之王》中，「咸神火把」与「青铜火把」均会使主线战斗以2倍速进行？":1,"刘表是刘备的次子？":2,"「望梅止渴」是周瑜带队行军时发生的故事？":2,"《咸鱼之王》中，「扳手」可以在「黑市」中花费「金砖」获取？":1,"《咸鱼之王》中，在「盐锭商店」中可以花费「盐锭」兑换到「皮肤币」？":1,"《咸鱼之王》中，月赛助威截止后，未使用的「拍手器」会被回收？":1,"《咸鱼之王》中，「咸鱼大冲关」单局累计答对10题可获取10个「招募令」？":1,"《咸鱼之王》中，通行证「竞技经验」 不需要邮件领取，直接发放给玩家？":1,"《咸鱼之王》中，「俱乐部排位赛」的段位一共有7种？":1,"《咸鱼之王》中，「阵营光环」上阵任意3个同阵营的武将就能生效。":2,"《咸鱼之王》中，月度活动「捕获达标」达标奖动包含道具「金砖」？":1,"《咸鱼之王》中，俱乐部的「团长」和「副团长」可以选择「排位赛」出战成员？":1,"《咸鱼之王》中，玩家每日可在「灯神挑战」中挑战10次？":1,"《咸鱼之王》中，咸将「曹仁」的职业是「肉盾」？":1,"《咸鱼之王》中，「彩玉」可以花费「金币」进行兑换？":2,"《咸鱼之王》中，在「助威商店」中可以花费「助威币」兑换到「万能红将碎片」？":2,"《咸鱼之王》中，月度活动「咸神争霸」达标奖励包含道具「珍珠」？":2,"《咸鱼之王》中，在「黑市」可以通过「金砖」兑换「钻石宝箱」？":2,"《咸鱼之王》中，咸将「蔡文姬」属于魏国阵营？":1,"《咸鱼之王》中，可以通过「万能红将碎片」开出「贾诩碎片」？":1,"《咸鱼之王》中，「咸王梦境」玩法在通关1000关后开放？":1,"《咸鱼之王》中，「灯神挑战」中，每阵营前五层的首通奖励均为精铁和进阶石？":1,"《咸鱼之王》中，「咸鱼大冲关」内累计答对30道题目可获得「金鱼公主」皮肤？":1,"《咸鱼之王》中，「咸鱼大冲关」内完成20次大冲关任务可获得「马头咸鱼」皮肤？":1,"《咸鱼之王》中，「金币礼包」可以通过「捕获」玩法获取？":1,"《咸鱼之王》中，可以通过「图鉴」查看咸将满级后的技能效果？":1,"《咸鱼之王》中，攻打「每日咸王考验」内的「癫癫蛙」BOSS可获得招募令。":1,"《咸鱼之王》中，可以通过「万能橙将碎片」开出「蔡文姬碎片」？":2,"《咸鱼之王》中，通过「高级捕获」可以获得黄金鱼灵「利刃」？":2,"《咸鱼之王》中，咸将星级达到30级，可以觉醒第二技能？":2,"《咸鱼之王》中，咸将「黄月英」的职业为「法师」？":2,"《咸鱼之王》中，咸将「孙策」的职业为「战士」？":2,"《咸鱼之王》中，开启「晶石福袋」可以获得「进阶石」？":2,"《三国演义》中，「大丈夫生于乱世，当带三尺剑立不世之功」，是太史慈所说。":1,"《咸鱼之王》中，「咸将塔」每通关第10层，会给10个「小鱼干」。":1,"《咸鱼之王》中，「每日咸王考验」有10层伤害达标奖励。":1,"《咸鱼之王》中，「巅峰竞技场」 前100名，可登上「巅峰王者榜」。":1,"《咸鱼之王》中，激活「终身卡」，可以使挂机时间增加2小时。":1,"《咸鱼之王》中，激活「月卡」，可以使挂机时间增加2小时。":1,"《咸鱼之王》中，「咸神竞技场」 内共分为六个段位。":1,"《咸鱼之王》中，「灯神挑战」每日0点刷新挑战次数。":1,"《咸鱼之王》中，若「签到」当日登录未领取，后续登录时可以一并领取。":1,"《咸鱼之王》中，激活「终身卡」，挂机金币收益增加10%。":1,"《咸鱼之王》中，激活「周卡」，挂机金币收益增加10%。":1,"《咸鱼之王》中，「签到」领取30次奖动内容后，奖动内容会进行刷新。":1,"《咸鱼之王》中，激活「月卡」，挂机金币收益增加10%。":2,"《咸鱼之王》中，「竞技场」 每周结算时，巅峰场玩家均可获得「巅峰王者徽章」。":2,"《咸鱼之王》中，「周卡」激活，可以使挂机时间增加2小时。":2,"《咸鱼之王》中，咸将装备的等级无法超「主公阿咸」的等级。":1,"《咸鱼之王》中，开启「金币礼包」获取的金币「招募令」与挂机奖励有关。":1,"《咸鱼之王》中，挑战「咸将塔」消耗的小鱼干在通过当前塔后会获得10个。":1,"《咸鱼之王》中，「梦魇水晶」的属性需要佩戴咸将达到701级才会生效。":1,"《咸鱼之王》中，咸将达到700级并进阶后可以激活自身全部基础技能。":1,"电影《喜剧之王》于1999年上映。":1,"《喜剧之王》的主演包括周星驰、莫文蔚、张柏芝和吴孟达。":1,"电影《喜剧之王》是周星驰系列电影的经典之作。":1,"周星驰不是《喜剧之王》导演。":2,"“我养你啊”出自电影《喜剧之王》。":1,"周星弛身兼《喜剧之王》导演主演的双重身份。":1,"《喜剧之王》电影中，尹天仇原本是一名成功的演员。":2,"《喜剧之王》电影中，尹天仇最终成功出演了新戏的男主角。":2,"《喜剧之王》电影中，尹天仇在片场遇到了卧底警员。":1,"《喜剧之王》电影中，尹天仇没有帮助警方破获案件。":2,"《喜剧之王》电影中，尹天仇得到了娟姐的赏识。":1,"《喜剧之王》电影中，尹天仇的梦想是成为一名演员。":1,"《喜剧之王》电影中，尹天仇在街坊福利会里开设的是舞蹈训练班。":2,"《喜剧之王》电影中，尹天仇的盒饭都没有被狗吃掉。":2,"《喜剧之王》电影中，柳飘飘是尹天仇街坊剧场的唯一观众。":1,"《喜剧之王》电影中，柳飘飘找尹天仇学习演技是因为喜欢他":2,"电影中，尹天仇在柳飘飘支持下继续在街坊福利会的演员训练班里教授表演技巧。":1,"《喜剧之王》电影中，娟姐没有考核过尹天仇的演技。":2,"《喜剧之王》电影中，洪爷肚子上的伤是尹天仇捅的。":2,"《喜剧之王》电影中，尹天仇饰演过神父":1,"《喜剧之王》电影中，“我养你啊”是尹天仇对柳飘飘说的。":1,"《喜剧之王》电影中，尹天仇曾指导阿飞，拓展保护费市场。":1,"《喜剧之王》电影中，尹天仇没有进入了犯罪团伙内部。":2,"《喜剧之王》电影中，片场导演每次说话都要附带一段舞。":1,"《喜剧之王》电影中，尹天仇最终被召入警方卧底小分队。":2,"《喜剧之王》电影中，尹天仇在街坊福利会里开设的是表演训练班。":1,"《喜剧之王》电影中，尹天仇的盒饭都被狗吃了。":2,"《喜剧之王》电影中，尹天仇设有在片场吃过盒饭。":1,"《喜剧之王》电影中，街坊福利会剧《雷雨》的主演没有洪爷。":2,"《喜剧之王》电影中，柳飘飘在尹天仇的指导下逐渐敞开心扉，并对尹天仇产生了感情。":1,"《喜剧之王》电影中，龙少爷给了柳飘飘很多钱。":1,"《喜剧之王》电影中，尹天仇把《演员的自我修养》送给了柳飘飘。":2,"《喜剧之王》电影中，尹天仇得到了大明星娟姐的提携，有机会在新戏中担任男主角。":1,"《喜剧之王》电影中，尹天仇饰演卧底警察被娟姐看中。":2,"《喜剧之王》电影中，杜娟儿出演了社区剧场雷雨。":1,"《喜剧之王》电影中，尹天仇的真实身份是警察。":2,"《喜剧之王》电影中，尹天仇喜欢娟姐，不喜欢柳飘飘。":2,"《喜剧之王》电影中，柳飘飘为了学习演技给尹天仇交学费。":1,"《喜剧之王》电影中，周星驰饰演尹天仇。":1,"《喜剧之王》电影中，柳飘飘不会抽烟。":2,"《喜剧之王》电影中，柳飘飘将头发剪短了。":2,"《喜剧之王》电影中，尹天仇喜欢霞姨。":2,"《喜剧之王》电影中，妈妈桑带领柳飘飘来到尹天仇的演员训练班":1,"《喜剧之王》电影中，柳飘飘的初恋是尹天仇。":2,"《喜剧之王》电影中，霞姨是片场导演。":2,"《喜剧之王》电影中，尹天仇凭借演时死尸的忘我，赢得了娟姐的认可。":1,"《喜剧之王》电影中，霞姨暗恋尹天仇。":2,"《喜剧之王》电影中，杜娟儿不怕蟑螂。":2,"《喜剧之王》电影中，龙少爷打了柳飘飘。":1,"《喜剧之王》电影中，柳飘飘是杜娟儿粉丝。":1,"《喜剧之王》电影中，霞姨很看重尹天仇。":2,"《喜剧之王》电影中，尹天仇跑龙套饰演过尸体":1,"《喜剧之王》电影中，尹天仇被香蕉皮绊倒过。":1,"《喜剧之王》电影中，尹天仇被柳飘飘殴打过。":1,"《喜剧之王》电影中，柳飘飘是龙少爷的初恋。":2,"《喜剧之王》电影中，街坊福利会可以打乒乓球。":1,"《喜剧之王》电影中，柳飘飘不会转呼啦图。":2,"《演员的自我修养》是尹天仇最喜欢的一本书.":1,"《喜剧之王》电影中，柳飘飘拿走了尹天仇的手表。":1,"《喜剧之王》电影中，柳飘飘爱上了龙少爷。":2,"电影《长江7号》是一部科幻喜剧片。":1,"《长江7号》电影中，外星生物是一个高科技的机器人。":2,"《长江7号》电影中，周小狄在学校里经常被欺负。":1,"《长江7号》电影中，7仔最终被周铁的儿子周小狄收养」":2,"《长江7号》电影中，周星驰饰演的角色是一名电工。":2,"《长江7号》电影中，7仔最终带领周小狄一家去到外星球生活。":2,"《长江7号》电影中，周小狄因为家境贫寒，而被同学取笑。":1,"《长江7号》电影中，周小狄因为7仔的帮助，成绩突飞猛进。":2,"《长江7号》电影中，周小狄在学校里与一名女同学成为了好朋友。":1,"《长江7号》电影中，7仔的能量来源是太阳能。":2,"《长江7号》电影中，周铁在建筑工地意外死亡，7仔施展神奇力量救了他。":1,"《长江7号》电影中，周小狄为了保护7仔，与其他小孩发生了打斗。":1,"《长江7号》电影中，周星驰饰演的角色周铁与7仔进行了足球比赛。":2,"《长江7号》电影中，周铁与周小狄的老师发展出了一段感情。":2,"《长江7号》电影中，7仔是从一颗彗星上掉落到地球的。":2,"《长江7号》电影中，周小狄最终成为了学霸，感谢7仔的帮助。":2,"《长江7号》电影中，7仔的能力之一是可以变身成其他物品或生物。":2,"《长江7号》电影中，周星驰饰演的角色周铁为了保护7仔，决定将其送回外星球。":2,"《长江7号》电影中，周铁为了给儿子周小狄买衣服而去垃圾堆捡拾物品。":2,"《长江7号》电影中，周小狄在学校被同学欺负是因为他们家境贫寒。":1,"《长江7号》电影中，周铁的儿子名叫大时钟。":2,"《长江7号》电影中，周星驰饰演的角色经常捡拾物品来维持生计。":1,"《长江7号》电影中，7仔最终成为了周小狄一家的宠物。":2,"《长江7号》电影中，周小狄因为学习压力大，曾经想过放弃学业。":1,"《长江7号》电影中，周星驰饰演的角色被误认为是外星人。":2,"《长江7号》电影中，周小狄在学校里曾经因为7仔成为了同学们的焦点。":1,"《长江7号》电影中，周星驰饰演的角色故意把7仔丢掉，以保护家人免受危险。":2,"《长江7号》电影中，周小狄曾经因为7仔而卷入一场事故。":1,"《长江7号》电影中，周小狄在众人面前展示了7仔的神奇能力。":2,"《长江7号》电影中，7仔曾经救过一名落水的小孩。":2,"《长江7号》电影中，周小狄在学校里因为7仔结交了新朋友。":1,"《长江7号》电影中，周小狄在学校里遇到了一位善良的女教师，她对他很照顾。":1,"《长江7号》电影中，7仔的能力之一是可以预测未来。":2,"《长江7号》电影中，周星驰饰演的角色为了哄儿子开心，故意说7仔是贵重的玩具。":1,"《长江7号》电影中，7仔在周小狄身边变身成一只大熊猫。":2,"《长江7号》电影中，周小狄曾经因为7仔而受到老师表扬":2,"《长江7号》电影中，7仔曾经被一名坏人抢走。":2,"《长江7号》电影中，周星驰饰演的角色为了保护7仔，曾经与一名黑帮打斗。":2,"《长江7号》电影中，7仔最终带领周小狄一家过上了幸福的生活。":2,"《长江7号》电影中，周星驰饰演的角色为了给儿子买玩具而去垃圾堆捡拾物品。":1,"《长江7号》电影中，周铁捡到的外星生物是灰色的。":2,"《长江7号》电影中，周小狄的学校是一所普通的学校。":2,"《长江7号》电影中，7仔有治愈能力。":1,"《长江7号》电影中，周星驰饰演的角色是一位贫穷的父亲和建筑工人。":1,"《长江7号》电影中，周小狄最好的朋友是一位女生。":1,"《长江7号》电影中，7仔并不会说人类的语言。":1,"《长江7号》电影中，外星生物7仔会飞。":2,"《长江7号》电影中，7仔可以让时间倒流。":2,"《长江7号》电影中，7仔的能量来源是吃食物。":2,"《长江7号》电影中，7仔最终变成了一只小狗。":2,"《长江7号》电影中，周小狄从来没有想过放弃学业。":2,"《长江7号》电影中，7仔为了保护周小狄，决定将其带去外星球。":2,"《长江7号》电影中，周星驰饰演的角色最后成为了一位英雄。":2,"《长江7号》电影中，周小狄因为家庭环境的原国，在贵族学校与其他同学格格不入。":1,"《长江7号》电影中，袁老师非常关心周小狄。":1,"周星驰担任《长江7号》的出品人、监制、编剧、导演及主演。":1,"《长江7号》电影中，7仔修好了周小狄家的电风扇。":1,"《长江7号》电影中，7仔柔韧性很好。":1,"《长江7号》电影中，周小狄家中很干净，没有蟑螂。":2,"《长江7号》电影中，周小狄的成绩非常好。":2,"电影《食神》于1996年12月21日上映。":1,"《食神》电影中，皇帝炒饭得到了食神周星驰的肯定，拿到满分。":2,"《食神》电影中，莱品[禾花雀]因为厨师太丑得了零分。":1,"《食神》电影中，唐牛背叛了食神史提芬周。":1,"《食神》电影中，史提芬周的餐馆里用了坏掉的牛肉。":1,"《食神》电影中，唐牛成为了新食神。":1,"《食神》电影中，火鸡做出了最好吃的撒尿牛丸。":2,"《食神》电影中，撒尿牛丸的第一位顾客是厌食症患者。":1,"《食神》电影中，撒尿牛丸被用来打乒乓球。":1,"《食神》电影中，周星驰饰演的食神史提芬周靠撒尿牛丸翻身。":1,"《食神》电影中，火鸡姐因为保护食神旗被毁容。":1,"《食神》电影中，火鸡姐是食神史提芬周的粉丝。":1,"《食神》电影中，火鸡姐为食神史提芬周档了一刀。":1,"《食神》电影中，食神史提芬周成为了少林弟子。":1,"《食神》电影中，火鸡姐曾给史提芬周做了一碗叉烧饭。":1,"《食神》电影中，撒尿牛丸的第一位顾客是唐牛。":2,"《食神》电影中，史提芬周与唐牛PK做佛跳墙。":1,"《食神》电影中，唐牛去的中国厨艺训练学院，其实是少林寺厨房。":1,"《食神》电影中，唐牛比赛做的佛跳墙用了七七四十九小时。":2,"《食神》电影中，火鸡姐救了周星驰饰演的食神史提芬周。":1,"《食神》电影中，参加食神比赛的人都拿了满分。":2,"《食神》电影中，周星驰饰演的食神给所有参赛者都打了满分。":2,"《食神》电影中，史提芬周参加食神比赛迟到了。":2,"《食神》电影中，史提芬周与唐牛PK做皇帝炒饭。":2,"《食神》电影中，食神比赛当晚出现了九星连珠。":1,"《食神》电影中，火鸡姐非常喜欢史提芬周。":1,"《食神》电影中，食神史提芬周被徒弟唐牛当众击败。":1,"《食神》电影中，史提芬周一直都是食神。":2,"《食神》电影中，史提芬周做出的撒尿牛丸很有弹性。":1,"《食神》电影中，火鸡姐曾在中国厨艺技术学院学习。":2,"《食神》电影中，史提芬周的徒弟唐牛喜欢火鸡姐。":2,"《食神》电影中，史提芬周误入了少林寺。":1,"《食神》电影中，史提芬周非常有商业头脑。":1,"《食神》电影中，史提芬周靠撒尿牛丸重新成为食神。":1,"《食神》电影中，火鸡姐最终去了少林寺。":2,"《食神》电影中，唐牛曾经是少林寺学徒。":1,"《食神》电影中，唐牛的拿手菜是撒尿牛丸。":2,"《食神》电影中，史提芬周是全港知名的食神，在饮食界首屈一指。":1,"《食神》电影中，使用隔夜米饭来炒米饭是最基本的常识。":1,"《食神》电影中，史提芬制作甜品[彩虹鲜花拔丝]是麦芽糖、鲜花瓣制作的。":1,"《食神》电影中，火鸡姐卖给史蒂芬是一碗叉烧饭。":2,"《食神》电影中，在《香港至尊名厨大赛》中史提芬将四大名厨的菜通通打成0分。":1,"《食神》电影中，卖出第一碗[撒尿牛丸]的价格是1元。":2,"《食神》电影中，史蒂芬凭撒尿牛丸入围香港饮食奇才。":1,"《食神》电影中，火鸡姐摊位下贴满了史蒂芬的照片。":1,"《食神》电影中，”好折凳”被誉为七种武器之首。":1,"《食神》电影中，食神制作的叉烧饭，起名是[黯然销魂饭]。":1,"《食神》电影中，史蒂芬去少林寺的厨房学习仅用了2个月。":2,"《食神》电影中，《香港至尊名厨大赛》比赛地点在少林寺。":2,"《食神》电影中，最终史提芬周靠咸鱼料理赢得了比赛。":2,"《食神》电影中，方丈讨厌别人在背后说他坏话。":1,"《食神》电影中，史提芬周最后在少林寺做和尚，法号星星。":2,"《食神》电影中，只要用心，人人都可以是食神。":1,"《食神》电影中，「黯然销魂饭」吃了会流泪，是因为放了洋葱":1,"《食神》电影中，少林寺方丈，法号为梦遗。":1,"《食神》电影中，史提芬周加入了少林寺十八铜人。":2,"《食神》电影中，火鸡姐最终和方丈在一起了。":2,"《食神》电影中，史提芬周在做莱时，使出「屠龙斩」":1,"《食神》电影中，火鸡姐最终变得很漂亮。":1,"《食神》电影中，火鸡姐绰号「双刀火鸡」。":1};
+function normalizeQuestion(s){
+  return String(s||"").replace(/[\s，。？！、；：「」『』《》“”‘’·…—\-()（）]/g,"").toLowerCase();
+}
+let answerIndex=null;
+function answerFor(questionText){
+  if(!answerIndex){
+    answerIndex=new Map();
+    for(const name of Object.keys(ANSWER_BANK))answerIndex.set(normalizeQuestion(name),ANSWER_BANK[name]);
+  }
+  const key=normalizeQuestion(questionText);
+  if(answerIndex.has(key))return answerIndex.get(key);
+  let best=null,bestScore=0;
+  for(const [name,value] of answerIndex){
+    if(!name)continue;
+    let common=0;const set=new Set(name);
+    for(const ch of key)if(set.has(ch))common++;
+    const score=common/Math.max(key.length,name.length);
+    if(score>bestScore){bestScore=score;best=value;}
+  }
+  return bestScore>=0.9?best:null;
+}
+async function runStudy(agent,role){
+  const study=role.study||{};
+  const beginMs=Number(study.beginTime||0)*1000;
+  const today=new Date(),begin=new Date(beginMs);
+  const doneToday=beginMs&&Number(study.dailyMaxCorrectNum||0)>=10&&
+    begin.getFullYear()===today.getFullYear()&&begin.getMonth()===today.getMonth()&&begin.getDate()===today.getDate();
+  if(!doneToday){
+    const pushPromise=agent.waitPush("studyresp",15000);
+    let payload;
+    try{
+      agent.sendNoWait("study_startgame",{});
+      payload=await pushPromise;
+    }catch(e){
+      // 有些服务器直接回 study_startgameresp
+      throw new Error("开始答题失败："+e.message);
+    }
+    const body=payload.body||{};
+    const studyData=body.study||(body.role&&body.role.study)||{};
+    const studyId=body.id||body.studyId||studyData.id;
+    const rawList=body.questionList||body.questions||studyData.questionList||studyData.questions||[];
+    const questions=(Array.isArray(rawList)?rawList:[]).map(item=>{
+      const src=item&&item.question&&typeof item.question==="object"?item.question:item||{};
+      return{id:src.id!=null?src.id:(src.questionId!=null?src.questionId:item.questionId),
+        text:src.question||src.name||src.title||src.text||item.question};
+    }).filter(q=>q.id!=null&&q.text);
+    if(!studyId||!questions.length)throw new Error("开始答题后没解析到题目，跳过答题");
+    const prepared=questions.map(q=>({q,answer:answerFor(q.text)}));
+    const unknown=prepared.filter(r=>!r.answer);
+    if(unknown.length){
+      log("答题有 "+unknown.length+" 道题题库里没有，没敢乱答，跳过本次答题：","warn");
+      for(const r of unknown.slice(0,5))log("  未知题目："+r.q.text,"warn");
+      return;
+    }
+    for(const r of prepared){
+      throwIfStopped();
+      agent.sendNoWait("study_answer",{id:studyId,option:[r.answer],questionId:[r.q.id]});
+      await sleep(150);
+    }
+    log("答题已提交 "+prepared.length+" 题。","ok");
+    await sleep(700);
+  }else{
+    log("咸鱼大冲关今天已答满 10/10，跳过。");
+  }
+  for(let rewardId=1;rewardId<=10;rewardId++){
+    agent.sendNoWait("study_claimreward",{rewardId});
+    await sleep(120);
+  }
+  log("答题奖励领取请求已发送（1~10 档）。","ok");
+}
+async function runExtras(agent,role){
+  const steps=[
+    ["福利签到",async()=>{const r=await agent.sendNoReply("system_signinreward",{},1500);
+      if(r.code&&r.code!==0)throw new Error(r.error||ERROR_TEXT[r.code]||("错误码 "+r.code));}],
+    ["每日特惠免费礼包",async()=>{const r=await agent.sendNoReply("discount_claimreward",{discountId:1},1500);
+      if(r.code&&r.code!==0)throw new Error(r.error||ERROR_TEXT[r.code]||("错误码 "+r.code));}],
+    ["尊享特权福利卡",async()=>{const r=await agent.sendNoReply("card_claimreward",{cardId:1},1500);
+      if(r.code&&r.code!==0)throw new Error(r.error||ERROR_TEXT[r.code]||("错误码 "+r.code));}],
+    ["免费扭蛋",async()=>{
+      const dayStart=Math.floor(new Date().setHours(0,0,0,0)/1000);
+      const t=Number((role.statistics||{})["gacha:free"]||0);
+      if(t>=dayStart){log("免费扭蛋今天已抽过，跳过。");return;}
+      await agent.send("gacha_drawreward",{num:1,isGroup:false},10000);}],
+    ["邮件附件",async()=>{
+      for(const category of[0,4,5])await agent.send("mail_claimallattachment",{category},10000);}]
+  ];
+  for(const [name,fn] of steps){
+    throwIfStopped();
+    try{await fn();log(name+"：已处理。","ok");}
+    catch(e){log(name+"："+e.message+"（多半是今天已领过，继续）","warn");}
+    await sleep(250);
+  }
+}
+/* 营地挑战（挑战宠物）：用预设阵容1打宠物3次，再领营地任务奖励。
+   指令参考开源项目 yi51/xyzw_web_helper 的批量日常实现。 */
+async function runCampPet(agent,role){
+  const preset=await agent.send("presetteam_getinfo",{},8000);
+  const root=(preset.presetTeamInfo&&preset.presetTeamInfo.presetTeamInfo)||
+    preset.presetTeamInfo||{};
+  const teamInfo=(root["1"]&&root["1"].teamInfo)||{};
+  const battleTeam={};
+  for(const pos of Object.keys(teamInfo)){
+    const hero=teamInfo[pos]||{};
+    const hid=hero.heroId!=null?hero.heroId:hero.id;
+    if(hid)battleTeam[pos]=Number(hid);
+  }
+  if(!Object.keys(battleTeam).length)throw new Error("没读到预设阵容1，先在游戏里保存一套阵容再试");
+  const teamSetParams={lordWeaponId:(role&&role.lordWeaponId)||0,petUId:"",battleTeam};
+  let attacks=0,wins=0;
+  for(let round=1;round<=3;round++){
+    throwIfStopped();
+    try{
+      const res=await agent.send("club_attackmonster",{useItem:false,teamSetParams},12000);
+      attacks++;
+      const curHP=res&&res.battleData&&res.battleData.result&&res.battleData.result.accept&&
+        res.battleData.result.accept.ext?res.battleData.result.accept.ext.curHP:null;
+      const rewardCount=(res&&res.reward&&res.reward.length)||0;
+      if(curHP===0)wins++;
+      log("营地挑战宠物第 "+round+"/3 次："+(curHP===0?"胜利":(curHP==null?"已挑战":"未打死"))+
+        (rewardCount?"，获得 "+rewardCount+" 个奖励":"")+"。",curHP===0?"ok":undefined);
+    }catch(e){
+      log("营地挑战宠物第 "+round+" 次失败："+e.message+"（次数用完、没加入俱乐部或活动没开都会这样，后面不再重试）","warn");
+      break;
+    }
+    if(round<3)await sleep(800);
+  }
+  let claimed=0;
+  try{await agent.send("club_getinfo",{},12000);}catch(_){}
+  for(const confId of[1,2,3,4]){
+    throwIfStopped();
+    try{
+      await agent.send("club_taskclaim",{confId},8000);
+      claimed++;log("营地任务 "+confId+" 奖励已领取。","ok");
+    }catch(_){/* 没达成或已领取 */}
+    await sleep(250);
+  }
+  return "营地挑战宠物 "+attacks+" 次（胜利 "+wins+" 次），营地任务奖励领取 "+claimed+" 个";
+}
+/* 玄武赐福：通行证任务/奖励、免费珍宝、抽奖1次、点卯补领，抽奖后再领一轮。
+   活动ID按日期推导（YYMMDD+后缀），指令参考 yi51/xyzw_web_helper。 */
+function xuanwuActBase(date){
+  const y=String(date.getFullYear()).slice(-2);
+  const m=String(date.getMonth()+1).padStart(2,"0");
+  const d=String(date.getDate()).padStart(2,"0");
+  return y+m+d;
+}
+function formatRewardList(reward){
+  return (reward||[]).map(r=>{
+    if(r.type===2)return "金砖x"+r.value;
+    if(r.type===3)return "道具"+r.itemId+"x"+r.value;
+    return "类型"+r.type+"x"+r.value;
+  }).join("、");
+}
+async function runXuanwu(agent){
+  const fetchInfo=async(actId)=>{
+    try{
+      const res=await agent.send("activity_warorderget",{actId},8000);
+      return (res&&res.activity&&res.activity.warOrderActivityInfo&&
+        res.activity.warOrderActivityInfo[actId])||null;
+    }catch(_){return null;}
+  };
+  let actId=null,info=null;
+  for(let i=0;i<7&&!info;i++){
+    throwIfStopped();
+    const date=new Date();date.setDate(date.getDate()-i);
+    const candidate=Number(xuanwuActBase(date)+"1");
+    info=await fetchInfo(candidate);
+    if(info)actId=candidate;
+  }
+  if(!info)return "未找到玄武赐福活动（可能没开启），跳过";
+  const base=String(actId).slice(0,6);
+  const signActivityId=Number(base+"5"),goodsId=Number(base+"41");
+  log("玄武赐福活动已找到（actId="+actId+"），开始领取…");
+  const claimTasks=async(currentInfo)=>{
+    const complete=(currentInfo&&currentInfo.complete)||{};
+    const claimedMap=(currentInfo&&currentInfo.taskClaimed)||{};
+    let claimed=0;
+    for(const missionIdStr of Object.keys(complete)){
+      throwIfStopped();
+      if(claimedMap[missionIdStr]===true||!(complete[missionIdStr]>0))continue;
+      try{
+        const res=await agent.send("activity_warordertaskclaim",
+          {actId,missionId:Number(missionIdStr)},8000);
+        if(res&&res.reward&&res.reward.length){
+          claimed++;
+          log("玄武通行证任务 "+missionIdStr+" 领取："+formatRewardList(res.reward),"ok");
+        }
+      }catch(_){/* 已领取或未达成 */}
+      await sleep(300);
+    }
+    return claimed;
+  };
+  const claimPass=async()=>{
+    let rounds=0;
+    for(let round=0;round<10;round++){
+      throwIfStopped();
+      try{
+        const res=await agent.send("activity_warorderrewardclaim",{actId},8000);
+        if(!res||!res.reward||!res.reward.length)break;
+        rounds++;
+        log("玄武通行证奖励领取："+formatRewardList(res.reward),"ok");
+      }catch(_){break;}
+      await sleep(300);
+    }
+    return rounds;
+  };
+  let taskClaimed=await claimTasks(info);
+  let passRewards=await claimPass();
+  const buyRes=await agent.sendNoReply("activity_commonbuygoods",{goodsId},2500);
+  if(buyRes.code&&buyRes.code!==0)log("玄武免费珍宝：今天已购买或不可购买，跳过。","warn");
+  else log("玄武免费珍宝已购买。","ok");
+  let lotteryCnt=0;
+  try{
+    const res=await agent.send("activity_lottery",{times:1},8000);
+    lotteryCnt=1;
+    log("玄武抽奖 1 次："+(formatRewardList(res&&res.reward)||"无奖励"),"ok");
+  }catch(e){log("玄武抽奖失败："+e.message,"warn");}
+  let signCnt=0;
+  for(let patchDay=0;patchDay<=6;patchDay++){
+    throwIfStopped();
+    try{
+      const res=await agent.send("activity_claimsignreward",
+        {activityId:signActivityId,patchDay},8000);
+      if(res&&res.reward&&res.reward.length){
+        signCnt++;
+        log("玄武点卯第 "+(patchDay+1)+" 天领取："+formatRewardList(res.reward),"ok");
+      }
+    }catch(_){/* 已领取或未到天数 */}
+    await sleep(250);
+  }
+  if(lotteryCnt>0||signCnt>0){
+    const latest=await fetchInfo(actId);
+    if(latest){
+      const second=await claimTasks(latest);
+      taskClaimed+=second;
+      if(second>0)passRewards+=await claimPass();
+    }
+  }
+  return "玄武赐福完成：任务领取 "+taskClaimed+"，通行证奖励 "+passRewards+
+    " 轮，点卯 "+signCnt+" 天，抽奖 "+lotteryCnt+" 次";
+}
+async function claimRewards(agent){
+  log("正在领取单项任务积分…");
+  for(let taskId=1;taskId<=10;taskId++){
+    throwIfStopped();
+    await agent.sendNoReply("task_claimdailypoint",{taskId},900);
+    await sleep(120);
+  }
+  for(const [cmd,name] of[["task_claimdailyreward","日活跃奖励"],["task_claimweekreward","周活跃奖励"]]){
+    try{
+      await agent.send(cmd,{rewardId:0},8000);
+      log(name+"已领取。","ok");
+    }catch(e){
+      log(name+"："+e.message+"（没有可领的或已领完）","warn");
+    }
+    await sleep(250);
+  }
+}
+async function runDailyOnce(entry){
+  const arenaCount=Math.max(0,Math.min(10,Math.floor(Number($("arenaCount").value)||0)));
+  let agent=null;
+  const steps=[];
+  const addStep=(name,taskId,fn)=>steps.push({name,taskId,fn});
+  try{
+    agent=await connectRole(entry);
+    let role=state.role;
+    const prog=id=>taskProgress(role,DAILY_TASKS.find(t=>t.id===id));
+    const remaining=id=>{const t=DAILY_TASKS.find(x=>x.id===id);return t.target-prog(id).current;};
+
+    addStep("分享 1 次游戏",2,async()=>{
+      if(remaining(2)<=0)return "已完成，跳过";
+      const r=await agent.sendNoReply("system_mysharecallback",{isSkipShareCard:true,type:2},2500);
+      if(r.code&&r.code!==0)throw new Error(r.error||ERROR_TEXT[r.code]||("错误码 "+r.code));
+      return "分享回调已发送";
+    });
+    addStep("赠送好友金币",3,async()=>{
+      if(remaining(3)<=0)return "已完成，跳过";
+      await agent.send("friend_batch",{},10000);
+      return "已批量赠送";
+    });
+    addStep("招募 2 次",4,async()=>{
+      let left=remaining(4);
+      if(left<=0)return "已完成，跳过";
+      const dailyTime=(role.dailyTask&&role.dailyTask.dailyTime)||0;
+      const freeStamp=Number((role.statistics||{})["recruit:one:free"]||0);
+      const freeAvailable=!freeStamp||freeStamp<dailyTime;
+      let done=0;
+      if(freeAvailable&&left>0){
+        await agent.send("hero_recruit",{recruitType:3,recruitNumber:1},10000);
+        done++;left--;log("免费招募完成。","ok");await sleep(300);
+      }
+      if(left>0){
+        if(!optOn("paidRecruit"))return "免费招募已做，付费补齐未开启（还差 "+left+" 次）";
+        await agent.send("hero_recruit",{recruitType:1,recruitNumber:left},10000);
+        done+=left;log("消耗招募令补齐 "+left+" 次。","ok");
+      }
+      return "招募共完成 "+done+" 次";
+    });
+    if(funcOn("hangup"))addStep("领取挂机",5,async()=>{
+      let left=remaining(5);
+      if(left<=0)return "已完成，跳过";
+      let done=0;
+      while(left>0){
+        throwIfStopped();
+        try{
+          await agent.send("system_claimhangupreward",{},10000);
+          done++;left--;
+          log("挂机奖励领取 "+done+" 次。","ok");
+        }catch(e){
+          if(e.code===12400000||/频繁/.test(e.message)){
+            log("挂机领取太频繁，等 6 秒再试…","warn");
+            await sleep(6000);continue;
+          }
+          throw e;
+        }
+        if(left>0)await sleep(1200);
+      }
+      return "挂机奖励共领取 "+done+" 次";
+    });
+    addStep("点金 3 次",6,async()=>{
+      let left=remaining(6);
+      if(left<=0)return "已完成，跳过";
+      let done=0;
+      while(left>0){
+        throwIfStopped();
+        const r=await agent.sendNoReply("system_buygold",{buyNum:1},1800);
+        if(r.code&&r.code!==0)throw new Error(r.error||ERROR_TEXT[r.code]||("错误码 "+r.code));
+        done++;left--;log("点金 "+done+" 次。","ok");
+        if(left>0)await sleep(400);
+      }
+      return "点金共完成 "+done+" 次";
+    });
+    addStep("开木质宝箱",7,async()=>{
+      const left=remaining(7);
+      if(left<=0)return "已完成，跳过";
+      return await runOpenBox(agent,role,left);
+    });
+    if(funcOn("arena"))addStep("竞技场 "+arenaCount+" 场",13,async()=>{
+      if(arenaCount<=0)return "场次设为 0，跳过";
+      const done=await runArena(agent,arenaCount);
+      return "竞技场打完 "+done+" 场";
+    });
+    if(funcOn("blackMarket"))addStep("黑市采购（默认铂金宝箱）",12,async()=>{
+      if(remaining(12)<=0)return "已完成，跳过";
+      return await runBlackMarket(agent);
+    });
+    if(funcOn("saltClaim")||funcOn("saltReset"))addStep("盐罐（领取/重置）",14,async()=>{
+      if(funcOn("saltClaim")){
+        if(remaining(14)>0){
+          await agent.send("bottlehelper_claim",{},10000);
+          log("盐罐奖励已收获。","ok");
+        }else{
+          log("盐罐任务已完成，跳过收获。");
+        }
+      }
+      if(funcOn("saltReset")){
+        try{
+          await agent.send("bottlehelper_stop",{bottleType:-1},10000);
+          await agent.send("bottlehelper_start",{bottleType:-1},10000);
+          log("盐罐计时已重启（8 小时）。","ok");
+        }catch(e){log("盐罐重启计时失败："+e.message,"warn");}
+      }
+      return "盐罐处理完成";
+    });
+    if(funcOn("hangupShare"))addStep("一键加钟",null,async()=>{
+      const helpers=((role.hangUp&&role.hangUp.helpFriend)||[]).filter(Boolean);
+      const slots=Math.max(0,4-helpers.length);
+      if(!slots)return "助力槽位已满，跳过";
+      for(let i=0;i<slots;i++){
+        throwIfStopped();
+        await agent.sendNoReply("system_mysharecallback",{isSkipShareCard:true,type:2},1800);
+        await sleep(300);
+      }
+      return "挂机加钟补了 "+slots+" 个槽位";
+    });
+    if(funcOn("clubSignin"))addStep("一键俱乐部签到",null,async()=>{
+      try{await agent.send("legion_signin",{},10000);return "俱乐部签到完成";}
+      catch(e){return "俱乐部签到："+e.message+"（多半是今天已签到或未加入俱乐部）";}
+    });
+    if(funcOn("collection"))addStep("一键领取珍宝阁",null,async()=>{
+      try{
+        try{await agent.send("collection_goodslist",{},8000);}catch(_){}
+        await agent.send("collection_claimfreereward",{},10000);return "珍宝阁免费礼包已领取";
+      }catch(e){return "珍宝阁："+e.message+"（多半是今天已领过）";}
+    });
+    if(optOn("extras"))addStep("其他免费福利",null,async()=>{await runExtras(agent,role);return "其他免费福利处理完成";});
+    if(optOn("fishing"))addStep("免费钓鱼 3 次",null,async()=>{
+      let done=0;
+      for(let i=0;i<3;i++){
+        throwIfStopped();
+        const r=await agent.sendNoReply("artifact_lottery",{type:1,lotteryNumber:1,newFree:true},2000);
+        if(r.code&&r.code!==0){log("钓鱼第 "+(i+1)+" 次失败："+(r.error||ERROR_TEXT[r.code]||r.code),"warn");break;}
+        done++;await sleep(300);
+      }
+      return "免费钓鱼完成 "+done+"/3 次";
+    });
+    if(funcOn("genie"))addStep("一键灯神扫荡",null,async()=>{await runGenie(agent,role);return "灯神处理完成";});
+    if(optOn("boss"))addStep("每日咸王考验",null,async()=>{const d=await runBoss(agent,role);return "咸王考验打完 "+d+" 次";});
+    if(optOn("dream"))addStep("咸王梦境",null,async()=>await runDream(agent,role));
+    if(funcOn("study"))addStep("一键答题（咸鱼大冲关）",null,async()=>{await runStudy(agent,role);return "答题处理完成";});
+    if(funcOn("camp"))addStep("营地挑战（挑战宠物）",null,async()=>await runCampPet(agent,role));
+    if(funcOn("xuanwu"))addStep("一键玄武赐福",null,async()=>await runXuanwu(agent));
+    addStep("领取活跃奖励",null,async()=>{await claimRewards(agent);return "活跃奖励领取完成";});
+
+    const total=steps.length;
+    let okCount=0,failCount=0;
+    setProgress(0,total,"开始执行，共 "+total+" 步…");
+    log("开始批量日常，共 "+total+" 步。");
+    for(let i=0;i<steps.length;i++){
+      throwIfStopped();
+      const step=steps[i];
+      if(step.taskId)markRunning(step.taskId,true);
+      setProgress(i,total,"正在执行："+step.name+"（"+(i+1)+"/"+total+"）");
+      log("▶ "+step.name);
+      try{
+        const result=await step.fn();
+        okCount++;
+        log("✔ "+step.name+"："+(result||"完成"),"ok");
+      }catch(e){
+        if(state.stop)throw e;
+        failCount++;
+        if(step.taskId)markFailed(step.taskId);
+        log("✘ "+step.name+" 失败："+e.message+"（继续下一项）","err");
+        if(!agent.connected)throw new Error("连接已断开，后面的步骤没法继续。重新点「开始执行」会重新登录并补差。");
+      }finally{
+        if(step.taskId)markRunning(step.taskId,false);
+      }
+      setProgress(i+1,total,"已处理 "+(i+1)+"/"+total+" 步");
+      await sleep(300);
+    }
+    try{
+      role=await readRole(agent);
+      const daily=role.dailyTask||{};
+      log("全部跑完：成功 "+okCount+" 步，失败 "+failCount+" 步。日活跃 "+daily.dailyPoint+"，周活跃 "+daily.weekPoint+"。",
+        failCount?"warn":"ok");
+      if(Number(daily.dailyPoint)>=110)log("日活跃已满 110，今日日常全部完成。","ok");
+      else log("日活跃还没满 110，看上面哪项失败或被跳过了（比如黑市没开）。","warn");
+      setProgress(total,total,"完成：成功 "+okCount+" 步，失败 "+failCount+" 步。日活跃 "+daily.dailyPoint+" / 周活跃 "+daily.weekPoint);
+    }catch(e){
+      log("最后刷新状态失败："+e.message,"warn");
+      setProgress(total,total,"执行结束，但最后状态刷新失败，看日志。");
+    }
+    const daily=(state.role&&state.role.dailyTask)||{};
+    return daily.dailyPoint!=null?Number(daily.dailyPoint):null;
+  }catch(e){
+    throw e;
+  }
+}
+/* 点亮 = 逐个登录已勾选账号，成功变绿点，然后跳转批量日常界面 */
+async function lightSelected(){
+  if(state.running)return;
+  const picked=selectedRoles();
+  if(!picked.length){
+    log("还没勾选账号。勾选要跑的号再点「点亮」（默认不全选）。","warn");
+    return;
+  }
+  state.running=true;state.stop=false;updateButtons();renderRoles();
+  let litCount=0;const failedNames=[];
+  log("开始点亮 "+picked.length+" 个账号（逐个登录验证）…");
+  try{
+    for(let i=0;i<picked.length;i++){
+      const entry=picked[i];
+      setRoleStatus(entry,"登录中…","run");
+      $("binStatus").className="status";
+      $("binStatus").textContent="正在点亮第 "+(i+1)+"/"+picked.length+" 个账号：「"+entry.name+"」…";
+      try{
+        await connectRole(entry);
+        entry.lit=true;entry.batchChecked=true;litCount++;
+        setRoleStatus(entry,"已点亮 · 已登录","ok");
+        log("✔ 已点亮「"+entry.name+"」（"+entry.binName+"）","ok");
+      }catch(e){
+        entry.lit=false;
+        failedNames.push(entry.name);
+        setRoleStatus(entry,"登录失败","err");
+        log("✘ 点亮「"+entry.name+"」失败："+e.message,"err");
+        if(state.agent&&!state.agent.connected){state.agent=null;state.currentKey=null;}
+      }
+      renderRoles();
+      if(i<picked.length-1)await sleep(600);
+    }
+  }finally{
+    disconnect(true);
+    state.running=false;state.stop=false;
+    renderRoles();updateButtons();
+  }
+  if(litCount>0){
+    log("点亮完成："+litCount+"/"+picked.length+" 个账号已登录"+
+      (failedNames.length?("，失败："+failedNames.join("、")+"（留在账号列表里，可重新勾选点亮）"):"")+
+      "。进入批量日常界面，选好功能点「开始执行」。",failedNames.length?"warn":"ok");
+    log("说明：点亮时逐个登录验证；开始执行时也会按顺序逐个重新登录跑，避免多个号同时在线互相顶号。");
+    $("binStatus").className="status ok";
+    $("binStatus").textContent="已点亮 "+litCount+" 个账号。";
+    showBatch();
+  }else{
+    $("binStatus").className="status err";
+    $("binStatus").textContent="点亮失败，一个都没登录上。看下面日志，多半是 bin 失效了，重新抓 bin 再导入。";
+    log("一个账号都没点亮成功，先别执行，检查 bin 是否失效。","err");
+  }
+}
+async function runDaily(){
+  if(state.running)return;
+  const picked=batchSelected();
+  if(!picked.length){
+    log("批量账号列表里还没勾选账号。勾选已点亮的号再点「开始执行」。","warn");
+    return;
+  }
+  const funcNames=BATCH_FUNCS.filter(f=>funcOn(f.key)).map(f=>f.label);
+  log("开始执行："+picked.length+" 个账号，功能："+(funcNames.join("、")||"（只跑日常基础项）"));
+  state.running=true;state.stop=false;updateButtons();renderBatchRoles();
+  let doneCount=0;const failedNames=[];
+  try{
+    for(let i=0;i<picked.length;i++){
+      if(state.stop)break;
+      const entry=picked[i];
+      const where=entry.serverId!=null?
+        (serverDisplay(entry.serverId)+"服 · 序号"+roleIndexOf(entry.serverId)):"当前角色";
+      log("===== 第 "+(i+1)+"/"+picked.length+" 个账号：「"+entry.name+"」（"+entry.binName+" · "+where+"）=====");
+      setRoleStatus(entry,"运行中…","run");
+      setProgress(i,picked.length,"正在跑第 "+(i+1)+"/"+picked.length+" 个账号：「"+entry.name+"」");
+      try{
+        const dailyPoint=await runDailyOnce(entry);
+        doneCount++;
+        setRoleStatus(entry,dailyPoint!=null?("完成 · 日活跃 "+dailyPoint):"完成","ok");
+      }catch(e){
+        if(state.stop){
+          setRoleStatus(entry,"已停止","err");
+          log("已停止。再点「开始执行」会按服务器进度补差，不会重复做已完成的。","warn");
+          setProgress(i,picked.length,"已停止（完成 "+doneCount+"/"+picked.length+" 个账号）。");
+          break;
+        }
+        failedNames.push(entry.name);
+        setRoleStatus(entry,"失败","err");
+        log("✘ 「"+entry.name+"」日常失败："+e.message+(i<picked.length-1?"（继续下一个账号）":""),"err");
+        if(state.agent&&!state.agent.connected){state.agent=null;state.currentKey=null;}
+      }
+      if(i<picked.length-1&&!state.stop)await sleep(1500);
+    }
+    if(!state.stop){
+      const summary="全部结束：完成 "+doneCount+"/"+picked.length+" 个账号"+
+        (failedNames.length?("，失败："+failedNames.join("、")):"")+"。";
+      log(summary,failedNames.length?"warn":"ok");
+      setProgress(picked.length,picked.length,summary);
+    }
+  }finally{
+    state.running=false;state.stop=false;
+    renderBatchRoles();renderRoles();updateButtons();
+  }
+}
+/* ============ 导入与按钮 ============ */
+function readFileBuffer(file){
+  if(file&&typeof file.arrayBuffer==="function"){
+    return file.arrayBuffer().catch(()=>readFileBufferFallback(file));
+  }
+  return readFileBufferFallback(file);
+}
+function readFileBufferFallback(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(new Error("文件读取失败，换个位置存好再选一次"));
+    reader.readAsArrayBuffer(file);
+  });
+}
+let lastPickKey="",lastPickAt=0;
+async function importBins(files){
+  const list=Array.from(files||[]).filter(Boolean);
+  if(!list.length){
+    $("binStatus").className="status err";
+    $("binStatus").textContent="没选到文件，再点上面虚线框选一次（可多选）。";
+    return;
+  }
+  const pickKey=list.map(f=>f.name+"|"+f.size+"|"+(f.lastModified||0)).join(";");
+  const now=Date.now();
+  if(pickKey===lastPickKey&&now-lastPickAt<1500)return; // change/input 双触发去重
+  lastPickKey=pickKey;lastPickAt=now;
+  if(state.running){
+    log("正在执行/点亮，先等它跑完或点停止，再导入新的 bin。","warn");
+    return;
+  }
+  $("binStatus").className="status";
+  $("binStatus").textContent="已选中 "+list.length+" 个文件，正在逐个导入并识别大小号…";
+  log("已选中 "+list.length+" 个文件："+list.map(f=>f.name).join("、"));
+  let addedBins=0,addedAccounts=0,skipped=0;
+  for(const file of list){
+    const importKey=file.name+"|"+file.size+"|"+(file.lastModified||0);
+    if(state.importKeys.has(importKey)){
+      skipped++;
+      log("「"+file.name+"」已经导入过了，跳过（要重新导入先移除它）。","warn");
+      continue;
+    }
+    state.importKeys.add(importKey);
+    const bin={id:++state.binSeq,name:file.name,buffer:null,payload:null,
+      entries:[],status:"loading",error:"",importKey};
+    state.bins.push(bin);addedBins++;
+    renderRoles();updateBinStatus();
+    try{
+      const buffer=await readFileBuffer(file);
+      if(!buffer||buffer.byteLength<16)throw new Error("文件太小，不像 bin 文件");
+      bin.buffer=buffer;
+      log("导入「"+file.name+"」（"+buffer.byteLength+" 字节），正在识别这个 bin 里的大小号…");
+      try{bin.payload=await decodeBinPayload(buffer);}
+      catch(e){log("「"+file.name+"」bin 凭据解析失败："+e.message,"warn");}
+      const currentServerId=bin.payload?Number(bin.payload.serverId):NaN;
+      try{
+        const roles=await fetchServerRoles(buffer);
+        if(!roles.length)throw new Error("角色列表为空");
+        bin.entries=roles.map(r=>({
+          key:bin.id+"|"+r.serverId+"|"+r.roleId,bin:bin,binName:bin.name,kind:"role",
+          serverId:r.serverId,roleId:r.roleId,name:r.name,power:r.power,level:r.level,
+          isCurrent:r.serverId===currentServerId,
+          checked:false,batchChecked:false,lit:false,runText:"未点亮",runCls:""
+        }));
+        bin.status="ok";addedAccounts+=bin.entries.length;
+        log("「"+file.name+"」识别到 "+roles.length+" 个账号："+
+          roles.map(r=>r.name+"（"+serverDisplay(r.serverId)+"服）").join("、"),"ok");
+      }catch(e){
+        bin.entries=[{
+          key:bin.id+"|current",bin:bin,binName:bin.name,kind:"current",
+          serverId:Number.isFinite(currentServerId)?currentServerId:null,roleId:"",
+          name:file.name.replace(/\.bin$/i,"")+" 当前角色",power:0,level:0,isCurrent:true,
+          checked:false,batchChecked:false,lit:false,runText:"未点亮",runCls:""
+        }];
+        bin.status="fallback";addedAccounts+=1;
+        log("「"+file.name+"」角色列表没拉到（"+e.message+"），先按 bin 当前角色列一个账号，勾选点亮试试。","warn");
+      }
+    }catch(e){
+      bin.status="error";bin.error=e.message;
+      log("导入「"+file.name+"」失败："+e.message,"err");
+    }
+    renderRoles();updateBinStatus();updateButtons();
+  }
+  const entries=allEntries();
+  $("binStatus").className=addedAccounts?"status ok":"status err";
+  $("binStatus").textContent="导入完成：新增 "+addedBins+" 个 bin、"+addedAccounts+" 个账号"+
+    (skipped?("，跳过已导入的 "+skipped+" 个"):"")+
+    "。列表里共 "+entries.length+" 个账号，勾选要跑的号，再点「点亮已选账号」。";
+  log("导入完成，账号列表共 "+entries.length+" 个账号。勾选要跑的号（每个 bin 可单独全选），再点「点亮」。","ok");
+  updateBinStatus();updateButtons();
+  $("roleBox").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function init(){
+  buildTaskList();buildOptions();buildFuncChips();
+  refreshTaskUI();renderRoles();renderBatchRoles();updateBinStatus();updateButtons();
+  const drop=$("drop"),fileInput=$("file");
+  // label 原生关联 input，不靠 JS 点隐藏框（手机内置浏览器里常失效）
+  drop.addEventListener("click",()=>{
+    $("binStatus").className="status";
+    $("binStatus").textContent="正在打开文件选择…可以一次多选几个 bin，选好后账号会列在下面。";
+  });
+  const onPick=()=>{
+    const files=fileInput.files?Array.from(fileInput.files):[];
+    if(files.length)importBins(files);
+    try{fileInput.value="";}catch(_){}
+  };
+  fileInput.addEventListener("change",onPick);
+  fileInput.addEventListener("input",onPick);
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+  drop.addEventListener("drop",e=>{
+    const files=e.dataTransfer&&e.dataTransfer.files?Array.from(e.dataTransfer.files):[];
+    if(files.length)importBins(files);
+  });
+  ["dragover","drop"].forEach(ev=>window.addEventListener(ev,e=>e.preventDefault()));
+  $("useToken").addEventListener("click",()=>{
+    const text=$("tokenText").value.trim();
+    if(!text){log("先粘贴 token。","warn");return;}
+    if(state.running){log("正在执行/点亮，跑完再添加 token。","warn");return;}
+    const bin={id:++state.binSeq,name:"粘贴的 token "+state.binSeq,buffer:null,payload:null,
+      entries:[],status:"ok",error:"",importKey:""};
+    bin.entries=[{
+      key:bin.id+"|token",bin:bin,binName:bin.name,kind:"token",tokenText:text,
+      serverId:null,roleId:"",name:"token 账号",power:0,level:0,isCurrent:false,
+      checked:true,batchChecked:false,lit:false,runText:"未点亮",runCls:""
+    }];
+    state.bins.push(bin);
+    $("tokenText").value="";
+    $("binStatus").className="status ok";
+    $("binStatus").textContent="已添加 token 账号到列表并勾选，点「点亮已选账号」登录。";
+    log("已添加粘贴的 token 到账号列表。","ok");
+    renderRoles();updateBinStatus();updateButtons();
+  });
+  $("lightBtn").addEventListener("click",lightSelected);
+  $("runBtn").addEventListener("click",runDaily);
+  $("backBtn").addEventListener("click",()=>{
+    if(state.running)return;
+    showMain();
+    log("已返回账号列表。已点亮的号还在批量列表里；新勾的号点「点亮」会加进去。");
+  });
+  $("roleAll").addEventListener("click",()=>{
+    for(const e of allEntries())e.checked=true;
+    renderRoles();updateButtons();
+  });
+  $("roleNone").addEventListener("click",()=>{
+    for(const e of allEntries())e.checked=false;
+    renderRoles();updateButtons();
+  });
+  $("clearBins").addEventListener("click",()=>{
+    if(state.running||!state.bins.length)return;
+    if(state.agent)disconnect(true);
+    state.bins=[];state.importKeys.clear();
+    $("binStatus").className="status";
+    $("binStatus").textContent="已移除全部 bin 和账号。重新点虚线框多选导入。";
+    log("已移除全部 bin 和账号。","warn");
+    renderRoles();renderBatchRoles();updateBinStatus();updateButtons();
+  });
+  $("batchAll").addEventListener("change",e=>{
+    for(const entry of litRoles())entry.batchChecked=e.target.checked;
+    renderBatchRoles();updateButtons();
+  });
+  $("connectBtn").addEventListener("click",async()=>{
+    if(state.running)return;
+    const entry=batchSelected()[0]||null;
+    if(!entry){log("先在批量账号列表里勾选一个号，再点「只连接 / 刷新状态」。","warn");return;}
+    state.running=true;updateButtons();
+    try{
+      const agent=await connectRole(entry);
+      await readRole(agent);
+      log("状态已刷新。","ok");
+    }catch(e){log(e.message,"err");}
+    finally{state.running=false;updateButtons();}
+  });
+  $("stopBtn").addEventListener("click",()=>{
+    state.stop=true;
+    log("正在停止，当前这一步结束后停下…","warn");
+  });
+  $("disconnectBtn").addEventListener("click",()=>disconnect(false));
+  $("copyLog").addEventListener("click",async()=>{
+    const text=$("log").innerText;
+    try{await navigator.clipboard.writeText(text);log("日志已复制。","ok");}
+    catch(_){log("复制失败，长按日志手动复制。","warn");}
+  });
+  $("clearLog").addEventListener("click",()=>{$("log").innerHTML="";});
+  log("页面已就绪。一次多选导入多个 bin，勾选大小号点「点亮」登录，再进批量日常选功能开始执行。");
+}
+init();
+</script>
+</body>
+</html>
