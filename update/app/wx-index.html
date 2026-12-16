@@ -10,7 +10,7 @@
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
-window.addEventListener('unhandledrejection',function(e){log('reject '+((e.reason&&e.reason.message)||e.reason));});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
 window.GameGlobal=window;
 
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
@@ -160,22 +160,22 @@ var wxTarget={
   getStorageInfo:function(o){var r={keys:[],currentSize:0,limitSize:10240};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
   getDeviceBenchmarkInfo:function(o){var r={benchmarkLevel:30,modelLevel:3};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
   showActionSheet:function(o){o&&o.success&&o.success({tapIndex:0});},
-  login:function(o){log('wx.login');o&&o.success&&o.success({code:'xq-bin-login',errMsg:'login:ok'});o&&o.complete&&o.complete({});},
-  checkSession:function(o){o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
-  getUserInfo:function(o){o&&o.success&&o.success({userInfo:{nickName:'咸鱼玩家',avatarUrl:'',gender:0},errMsg:'getUserInfo:ok'});o&&o.complete&&o.complete({});},
+  login:function(o){log('wx.login stack='+String(new Error().stack||'').split('\n').slice(1,4).join(' | ').slice(0,500));o&&o.success&&o.success({code:'xq-bin-login',errMsg:'login:ok'});o&&o.complete&&o.complete({});},
+  checkSession:function(o){log('wx.checkSession');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  getUserInfo:function(o){log('wx.getUserInfo');o&&o.success&&o.success({userInfo:{nickName:'咸鱼玩家',avatarUrl:'',gender:0},errMsg:'getUserInfo:ok'});o&&o.complete&&o.complete({});},
   getUserProfile:function(o){wxTarget.getUserInfo(o);},
   createUserInfoButton:function(){return stubObj();},
-  getSetting:function(o){o&&o.success&&o.success({authSetting:{'scope.userInfo':true}});o&&o.complete&&o.complete({});},
-  authorize:function(o){o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
-  getStorageSync:function(k){try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
-  setStorageSync:function(k,v){try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
+  getSetting:function(o){log('wx.getSetting');o&&o.success&&o.success({authSetting:{'scope.userInfo':true}});o&&o.complete&&o.complete({});},
+  authorize:function(o){log('wx.authorize');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  getStorageSync:function(k){log('wx.getStorageSync '+k);try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
+  setStorageSync:function(k,v){log('wx.setStorageSync '+k+' len='+String(JSON.stringify(v)||'').length);try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
   removeStorageSync:function(k){try{localStorage.removeItem('wx_'+k);}catch(_){}},
   clearStorageSync:function(){},
   getStorage:function(o){o.success&&o.success({data:wxTarget.getStorageSync(o.key)});o.complete&&o.complete({});},
   setStorage:function(o){wxTarget.setStorageSync(o.key,o.data);o.success&&o.success({});o.complete&&o.complete({});},
   removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
-  request:function(o){
+  request:function(o){log('wx.request '+(o.method||'GET')+' '+String(o.url||'').slice(0,140));
     // wx.login 是假 code，comb 登录真接口必被拒循环；bin 的 info 就是 combUser，直接放行
     if(o.url&&o.url.indexOf('comb-login-server/api/v1/login')>=0){
       try{
