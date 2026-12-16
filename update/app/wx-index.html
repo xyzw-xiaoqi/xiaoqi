@@ -386,6 +386,15 @@ var wxTarget={
   createTCPSocket:function(){log('wx.createTCPSocket called stack='+String(new Error().stack||'').split('\n').slice(1,4).join(' | ').slice(0,500));
     return{connect:function(){log('tcp connect');},send:function(){},close:function(){},onConnect:function(){},onMessage:function(){},onClose:function(){},onError:function(){},offConnect:function(){},offMessage:function(){},offClose:function(){},offError:function(){}};},
   connectSocket:function(o){
+    /* success 同步回调会让游戏在 task 赋值前递归重连爆栈；且同一 agent 连接只应一条，
+       connecting/open 期间复用已有 task，回调一律异步。 */
+    var __exist=window.__xqWsTask;
+    if(__exist&&__exist.__xqUrl===o.url&&(__exist.readyState===0||__exist.readyState===1)){
+      window.__xqWsReuse=(window.__xqWsReuse||0)+1;
+      if(window.__xqWsReuse<=3||window.__xqWsReuse%1000===0)log('wx.connectSocket reuse #'+window.__xqWsReuse+' state='+__exist.readyState);
+      setTimeout(function(){o.success&&o.success({});o.complete&&o.complete({});},0);
+      return __exist;
+    }
     window.__xqWsCount=(window.__xqWsCount||0)+1;
     if(window.__xqWsCount<=3||window.__xqWsCount%1000===0)
       log('wx.connectSocket #'+window.__xqWsCount+' '+String(o.url||'').split('?')[0]+
@@ -393,7 +402,11 @@ var wxTarget={
         ' protocols='+JSON.stringify(o.protocols||null));
     var ws;
     try{ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);}
-    catch(e){log('wx.connectSocket throw '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});return null;}
+    catch(e){log('wx.connectSocket throw '+e);
+      var dummy={readyState:3,send:function(m){m.fail&&m.fail({errMsg:String(e)});m.complete&&m.complete({});},
+        close:function(m){m&&m.success&&m.success({});},onOpen:function(){},onMessage:function(){},onClose:function(){},onError:function(){}};
+      setTimeout(function(){o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});},0);
+      return dummy;}
     ws.binaryType='arraybuffer';
     var n=window.__xqWsCount;
     ws.addEventListener('open',function(){if(n<=3)log('ws open #'+n);});
@@ -407,7 +420,8 @@ var wxTarget={
       onClose:function(cb){ws.addEventListener('close',function(e){cb({code:e.code,reason:e.reason});});},
       onError:function(cb){ws.addEventListener('error',function(){cb({errMsg:'socket error'});});}};
     Object.defineProperty(task,'readyState',{get:function(){return ws.readyState;}});
-    o.success&&o.success({});o.complete&&o.complete({});
+    task.__xqUrl=o.url;window.__xqWsTask=task;
+    setTimeout(function(){o.success&&o.success({});o.complete&&o.complete({});},0);
     return task;
   },
   loadSubpackage:function(o){
