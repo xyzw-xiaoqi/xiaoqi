@@ -1161,7 +1161,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
         wv.setAttribute('allowpopups','');
-        wv.setAttribute('webpreferences','webSecurity=no,allowRunningInsecureContent=yes,contextIsolation=no');
+        wv.setAttribute('webpreferences','webSecurity=no,allowRunningInsecureContent=yes,contextIsolation=no,backgroundThrottling=no');
         wv.setAttribute('preload',new URL('../game-preload.js',location.href).href);
         let navCount=0;
         wv.addEventListener('will-navigate',e=>{

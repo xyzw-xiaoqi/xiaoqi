@@ -4,6 +4,12 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { encodePayload } = require('./hortor');
+// 游戏 webview 定时器/RAF 被后台节流冻结会导致登录状态机不推进（authuser 成功后无 serverlist/WS）
+try {
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+} catch (_) {}
 
 const GAME_ID = 'xyzwapp';
 const PACKAGE_NAME = 'com.hortor.games.xyzw';
@@ -316,7 +322,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.14';
+const APP_VERSION = '1.5.15';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
