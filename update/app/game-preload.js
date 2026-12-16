@@ -1,51 +1,70 @@
-// 游戏窗口预加载：在游戏脚本前安装登录注入（读本分区 localStorage 的 xq_login_info）
-(function(){
-  let info=null;
-  try{ info=JSON.parse(localStorage.getItem('xq_login_info')||'null'); }catch(_){}
-  if(!info) return;
-  let done=false;
-  function hook(LoginService){
-    if(done||!LoginService) return;
-    try{
-      if(typeof LoginService.mix==='function'){
-        const p={}; if(info.platformExt!==undefined)p.platformExt=info.platformExt;
-        if(info.info!==undefined)p.info=info.info;
-        if(info.serverId!==undefined)p.serverId=info.serverId;
-        LoginService.mix(p);
-      }
-      if(typeof LoginService.authUser==='function'&&!LoginService.authUser.__xq){
-        const orig=LoginService.authUser;
-        const hooked=function(req){ req=req||{};
-          if(info.platformExt!==undefined)req.platformExt=info.platformExt;
-          if(info.info!==undefined)req.info=info.info;
-          if(info.serverId!==undefined)req.serverId=info.serverId;
-          return orig.call(LoginService,req); };
-        hooked.__xq=true; hooked.origAuth=orig; hooked.serverList=orig.serverList;
-        LoginService.authUser=hooked;
-      }
-      if(typeof LoginService.serverList==='function'&&info.Isolate!==undefined&&!LoginService.serverList.__xq){
-        const origSL=LoginService.serverList;
-        const hookedSL=function(req){ req=req||{}; req.Isolate=info.Isolate; return origSL.call(LoginService,req); };
-        hookedSL.__xq=true; LoginService.serverList=hookedSL;
-      }
-      done=true;
-    }catch(_){}
+// 游戏窗口主世界注入（由主进程 CDP addScriptToEvaluateOnNewDocument 在页面脚本前执行）
+// 原理：游戏自己发 /login/authuser、/login/serverlist 登录包，我们把请求体替换成该账号 bin 原始字节，
+// 服务器返回的就是这个账号的 token，游戏自然进这个号（上号器通用做法）。
+(function () {
+  if (window.__xqHooked) return;
+  window.__xqHooked = true;
+  function log(msg) {
+    try {
+      var a = JSON.parse(localStorage.getItem('xq_debug') || '[]');
+      a.push(new Date().toISOString() + ' ' + msg);
+      localStorage.setItem('xq_debug', JSON.stringify(a.slice(-50)));
+    } catch (_) {}
+    try { console.log('[xq] ' + msg); } catch (_) {}
   }
-  const timer=setInterval(()=>{
-    try{
-      if(typeof window.__require==='function'&&!window.__require.__xq){
-        const origReq=window.__require;
-        const wrapped=function(){ const r=origReq.apply(this,arguments);
-          if(r&&r.LoginService)Promise.resolve().then(()=>hook(r.LoginService));
-          return r; };
-        wrapped.__xq=true; window.__require=wrapped;
+  function binBytes() {
+    try {
+      var id = localStorage.getItem('current_bin_id');
+      var hex = id && localStorage.getItem('bin_data_' + id);
+      if (!hex) return null;
+      var buf = new Uint8Array(hex.length / 2);
+      for (var i = 0; i < buf.length; i++) buf[i] = parseInt(hex.substr(i * 2, 2), 16);
+      return buf;
+    } catch (_) { return null; }
+  }
+  function isLoginUrl(u) {
+    return typeof u === 'string' && (u.indexOf('/login/authuser') >= 0 || u.indexOf('/login/serverlist') >= 0);
+  }
+  // fetch 拦截
+  var origFetch = window.fetch;
+  if (origFetch) {
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url);
+        if (isLoginUrl(url)) {
+          var buf = binBytes();
+          log('fetch login ' + url + ' bin=' + (buf ? buf.length : 0));
+          if (buf) {
+            init = init || {};
+            init.method = 'POST';
+            init.body = buf;
+            init.headers = { 'Content-Type': 'application/octet-stream' };
+            if (typeof input !== 'string') input = url;
+          }
+        }
+      } catch (e) { log('fetch hook err ' + e); }
+      return origFetch.call(this, input, init);
+    };
+  }
+  // XHR 拦截
+  var origOpen = XMLHttpRequest.prototype.open;
+  var origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    this.__xqUrl = url;
+    return origOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function (body) {
+    try {
+      if (isLoginUrl(this.__xqUrl)) {
+        var buf = binBytes();
+        log('xhr login ' + this.__xqUrl + ' bin=' + (buf ? buf.length : 0));
+        if (buf) {
+          try { this.setRequestHeader('Content-Type', 'application/octet-stream'); } catch (_) {}
+          body = buf;
+        }
       }
-      if(typeof window.__require==='function'){
-        const di=window.__require('data-index');
-        if(di&&di.LoginService)hook(di.LoginService);
-      }
-    }catch(_){}
-    if(done)clearInterval(timer);
-  },200);
-  setTimeout(()=>clearInterval(timer),120000);
+    } catch (e) { log('xhr hook err ' + e); }
+    return origSend.call(this, body);
+  };
+  log('hook installed, bin ready=' + !!binBytes());
 })();

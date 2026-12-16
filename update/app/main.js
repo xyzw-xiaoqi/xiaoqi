@@ -81,7 +81,7 @@ ipcMain.handle('wx-qr', async () => {
   for (const scope of scopes) {
     const url = 'https://open.weixin.qq.com/connect/app/qrconnect?appid=' + ['wxfb0d','5667e5','cb1c44'].join('') + ''
       + '&bundleid=com.hortor.games.xyzw&scope=' + encodeURIComponent(scope) + '&state=weixin';
-    const r = await http(url, { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } });
+    const r = await http(url, { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
     const m = r.text.match(/auth_qrcode[^>]*src=["']([^"']+)["']/i)
       || r.text.match(/\/connect\/qrcode\/([A-Za-z0-9_-]+)/)
       || r.text.match(/uuid["'=:\s]+([A-Za-z0-9_-]{10,})/);
@@ -96,7 +96,7 @@ ipcMain.handle('wx-qr', async () => {
 });
 
 ipcMain.handle('wx-poll', async (_e, uuid) => {
-  const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&_=' + Date.now(), {});
+  const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&_=' + Date.now(), { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
   if (r.text.includes('wx_errcode=405')) {
     const cm = r.text.match(/wx_redirecturl='[^']*code=([a-zA-Z0-9]+)/);
     if (!cm) return { state: 'waiting' };
@@ -171,6 +171,25 @@ function createTray() {
   tray.on('double-click', () => { if (win) { win.show(); win.focus(); } else createWindow(); });
 }
 
+
+// 游戏 webview：CDP 在页面脚本前注入登录拦截（主世界），并记录游戏日志便于排查
+app.on('web-contents-created', (_e, contents) => {
+  if (contents.getType() !== 'webview') return;
+  contents.on('console-message', (_ev, _level, message) => {
+    if (String(message).includes('[xq]')) {
+      try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' ' + message + '\n'); } catch (_) {}
+    }
+  });
+  try {
+    contents.debugger.attach('1.3');
+    const scriptPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')].find(p => fs.existsSync(p));
+    const source = scriptPath ? fs.readFileSync(scriptPath, 'utf8') : '';
+    contents.debugger.sendCommand('Page.enable').then(() =>
+      contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source })
+    ).catch(() => {});
+  } catch (_) {}
+});
+
 app.whenReady().then(() => {
   profile();
   createWindow();
@@ -182,7 +201,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
