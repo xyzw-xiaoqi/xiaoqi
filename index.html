@@ -772,7 +772,7 @@
       </div>
       <div class="funcchips" id="funcChips"></div>
       <div id="funcConfig"></div>
-      <p class="hint" id="funcHint">点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
+      <p class="hint" id="funcHint">点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
     </section>
 
     <section class="card batch-progress">
@@ -2102,7 +2102,7 @@ function setBgPhotoFromFile(file){
 }
 
 const FUNC_TAB_HINTS={
-  "日常":"点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
+  "日常":"点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
   "副本":"点按钮就直接对上面已勾选的号逐个执行。爬塔用任务模板里的爬塔阵容；梦境周日/周一/周三/周四开放；购买梦境商品先勾选要买的清单（默认金币商品）；竞猜先选主胜/平局/客胜再点；逐鹿盐山自动选助威最高的队伍，只在淘汰赛竞猜开放时能押。",
   "宝库":"点按钮就直接对上面已勾选的号逐个执行。按当前宝库层数打：前 3 层打 BOSS 并开箱，4、5 层只打 BOSS；不在对应层数会自动跳过。",
   "怪异塔":"先填爬塔次数（默认 100 次），点按钮就直接对上面已勾选的号逐个执行。用任务模板里的爬塔阵容；爬之前会自动补领未领的章节奖励，爬的过程中顺手领每日任务奖励。",
@@ -2167,11 +2167,14 @@ function buildFuncChips(){
       btn.disabled=state.running;
       btn.setAttribute("aria-pressed",funcOn(func.key)?"true":"false");
       btn.addEventListener("click",()=>{
-        if(state.funcs.has(func.key))state.funcs.delete(func.key);
-        else state.funcs.add(func.key);
-        btn.classList.toggle("on",funcOn(func.key));
-        btn.setAttribute("aria-pressed",funcOn(func.key)?"true":"false");
+        if(state.running)return;
+        state.funcs.add(func.key);
+        btn.classList.add("on");
+        btn.setAttribute("aria-pressed","true");
         syncSettingsFromChips();
+        state.onlyFunc=func.key;
+        log("点选「"+func.label+"」，直接对已勾选账号执行这一项…");
+        runDaily().finally(()=>{state.onlyFunc=null;});
       });
       box.appendChild(btn);
     }
@@ -3426,7 +3429,8 @@ async function runDailyOnce(entry){
   const arenaCount=3; /* 日常清理固定竞技场3场 */
   let agent=null;
   const steps=[];
-  const addStep=(name,taskId,fn)=>steps.push({name,taskId,fn});
+  const ONLY_STEP={hangup:["领取挂机"],hangupShare:["一键加钟"],saltReset:["盐罐（领取/重置）"],saltClaim:["盐罐（领取/重置）"],clubSignin:["一键俱乐部签到"],arena:["竞技场 3 场"],blackMarket:["黑市采购（按采购清单）"],collection:["一键领取珍宝阁"],genie:["一键灯神扫荡"],xuanwu:["一键玄武赐福（不抽奖）"]};
+  const addStep=(name,taskId,fn)=>{if(state.onlyFunc&&!(ONLY_STEP[state.onlyFunc]||[]).includes(name))return;steps.push({name,taskId,fn});};
   try{
     agent=await connectRole(entry);
     let role=state.role;
@@ -3512,7 +3516,7 @@ async function runDailyOnce(entry){
       return await runBlackMarket(agent);
     });
     if(funcOn("saltClaim")||funcOn("saltReset"))addStep("盐罐（领取/重置）",14,async()=>{
-      if(funcOn("saltClaim")){
+      if(funcOn("saltClaim")&&state.onlyFunc!=="saltReset"){
         if(remaining(14)>0){
           await agent.send("bottlehelper_claim",{},10000);
           log("盐罐奖励已收获。","ok");
@@ -3520,7 +3524,7 @@ async function runDailyOnce(entry){
           log("盐罐任务已完成，跳过收获。");
         }
       }
-      if(funcOn("saltReset")){
+      if(funcOn("saltReset")&&state.onlyFunc!=="saltClaim"){
         try{
           await agent.send("bottlehelper_stop",{bottleType:-1},10000);
           await agent.send("bottlehelper_start",{bottleType:-1},10000);
@@ -3771,7 +3775,8 @@ async function runDaily(pickedOverride){
   if(state.running)return;
   const picked=pickedOverride&&pickedOverride.length?pickedOverride:batchSelected();
   if(!picked.length){
-    log("批量账号列表里还没勾选账号。勾选已点亮的号再点「开始执行」。","warn");
+    notice("先在上面账号列表勾选已点亮的号，再点功能。没点亮的号先回账号列表点一下点亮。");
+    log("批量账号列表里还没勾选账号。勾选已点亮的号再点。","warn");
     return;
   }
   const funcNames=BATCH_FUNCS.filter(f=>funcOn(f.key)).map(f=>f.label);
