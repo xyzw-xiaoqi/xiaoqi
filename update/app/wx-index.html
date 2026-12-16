@@ -207,10 +207,8 @@ var wxTarget={
     var src='subpackages/'+name+'/game.js';
     log('loadSubpackage '+name+' <- '+src);
     var task={onProgressUpdate:function(){}};
-    var s=document.createElement('script');s.src=src;
-    s.onload=function(){log('subpackage ok '+name);o.success&&o.success({});o.complete&&o.complete({});};
-    s.onerror=function(){log('subpackage fail '+name);o.fail&&o.fail({errMsg:'loadSubpackage fail '+name});o.complete&&o.complete({});};
-    document.head.appendChild(s);
+    window.__xqLoadScript(src).then(function(){log('subpackage ok '+name);o.success&&o.success({});o.complete&&o.complete({});})
+    .catch(function(e){log('subpackage fail '+name+' '+e);o.fail&&o.fail({errMsg:'loadSubpackage fail '+name});o.complete&&o.complete({});});
     return task;
   },
   createInnerAudioContext:function(){return stubObj();},
@@ -246,8 +244,20 @@ window.wx=new Proxy(wxTarget,{
     return function(o){if(o&&typeof o==='object'){o.success&&o.success({});o.complete&&o.complete({});}return stubObj();};
   }
 });
+/* 游戏脚本在严格模式下给 window.navigator 等只读属性赋值会抛错黑屏；
+   去掉 'use strict' 后赋值静默失败，用浏览器原生对象继续跑。 */
+window.__xqLoadScript=function(src){
+  return fetch(src).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+' '+src);return r.text();})
+  .then(function(code){
+    code=code.replace(/(['"])use strict\1;?/g,'');
+    (0,eval)(code+'\n//# sourceURL='+src);
+  });
+};
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
-<script src="game.js"></script>
+<script>
+window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded');})
+.catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});
+</script>
 </body></html>
