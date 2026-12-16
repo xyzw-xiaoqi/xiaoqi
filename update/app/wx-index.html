@@ -63,7 +63,15 @@ window.require=function(name){
 };
 
 /* ---- 文件系统（内存 + 同步 XHR 读本地包文件） ---- */
-var memFS={};
+var memFS={};var memFSOrder=[],memFSBytes=0;var MEMFS_CAP=48*1024*1024;
+function memFSSet(p,v){var sz=(v&&(v.byteLength||v.length))||0;
+  if(memFS[p]!==undefined)memFSBytes-=(memFS[p].byteLength||memFS[p].length||0);
+  memFS[p]=v;memFSBytes+=sz;memFSOrder.push(p);
+  while(memFSBytes>MEMFS_CAP&&memFSOrder.length>1){var k=memFSOrder.shift();
+    if(k===p||memFS[k]===undefined)continue;
+    if(/config|\.json$/i.test(k)){memFSOrder.push(k);if(memFSOrder.length>400)break;continue;}
+    memFSBytes-=(memFS[k].byteLength||memFS[k].length||0);delete memFS[k];}}
+function memFSDel(p){if(memFS[p]!==undefined){memFSBytes-=(memFS[p].byteLength||memFS[p].length||0);delete memFS[p];}}
 function syncRead(path){
   try{
     var xhr=new XMLHttpRequest();
@@ -84,7 +92,7 @@ var fsm={
     if(!buf)throw fsErr('readFileSync:fail '+p);
     return enc?new TextDecoder().decode(new Uint8Array(buf)):buf;
   },
-  readFile:function(o){log('fsm.readFile '+o.filePath);
+  readFile:function(o){
     /* downloadFile 存 memFS 的 wxfile://tmp 文件必须先查内存，直接 fetch wxfile:// 必失败，
        游戏会反复重下 remote/config 卡在加载配置。 */
     if(memFS[o.filePath]!==undefined){var v=memFS[o.filePath];
@@ -94,14 +102,14 @@ var fsm={
     .then(function(d){o.success&&o.success({data:d});o.complete&&o.complete({});})
     .catch(function(e){log('fsm.readFile fail '+o.filePath+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
   },
-  writeFileSync:function(p,data){memFS[p]=data;},
-  writeFile:function(o){memFS[o.filePath]=o.data;o.success&&o.success({});o.complete&&o.complete({});},
+  writeFileSync:function(p,data){memFSSet(p,data);},
+  writeFile:function(o){memFSSet(o.filePath,o.data);o.success&&o.success({});o.complete&&o.complete({});},
   appendFileSync:function(p,data){memFS[p]=(memFS[p]||'')+data;},
   mkdirSync:function(){},mkdir:function(o){o.success&&o.success({});o.complete&&o.complete({});},
   rmdirSync:function(){},rmdir:function(o){o.success&&o.success({});o.complete&&o.complete({});},
-  unlinkSync:function(p){delete memFS[p];},unlink:function(o){delete memFS[o.filePath];o.success&&o.success({});o.complete&&o.complete({});},
-  renameSync:function(a,b){memFS[b]=memFS[a];delete memFS[a];},
-  copyFileSync:function(a,b){memFS[b]=fsm.readFileSync(a);},
+  unlinkSync:function(p){memFSDel(p);},unlink:function(o){memFSDel(o.filePath);o.success&&o.success({});o.complete&&o.complete({});},
+  renameSync:function(a,b){if(memFS[a]!==undefined){memFSSet(b,memFS[a]);memFSDel(a);}},
+  copyFileSync:function(a,b){memFSSet(b,fsm.readFileSync(a));},
   copyFile:function(o){try{fsm.copyFileSync(o.srcPath,o.destPath);o.success&&o.success({});}catch(e){o.fail&&o.fail(e);}o.complete&&o.complete({});},
   readdirSync:function(){return [];},
   statSync:function(p){if(memFS[p]!==undefined)return{isDirectory:function(){return false;},isFile:function(){return true;},size:(memFS[p].length||memFS[p].byteLength||0)};
@@ -274,7 +282,7 @@ var wxTarget={
       get:function(){return _src;},
       set:function(v){_src=v;
         if(typeof v==='string'&&memFS[v]!==undefined){
-          try{var buf=memFS[v];var blob=new Blob([buf]);NativeImage.prototype.__lookupSetter__('src').call(img,URL.createObjectURL(blob));return;}catch(e){log('createImage blob fail '+v+' '+e);}
+          try{var buf=memFS[v];var blob=new Blob([buf]);var bu=URL.createObjectURL(blob);var rel=function(){try{URL.revokeObjectURL(bu);}catch(_){}};img.addEventListener('load',rel,{once:true});img.addEventListener('error',rel,{once:true});NativeImage.prototype.__lookupSetter__('src').call(img,bu);return;}catch(e){log('createImage blob fail '+v+' '+e);}
         }
         if(typeof v==='string'&&/^https?:/.test(v)&&location.protocol==='http:')v='/__proxy?u='+encodeURIComponent(v);
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
@@ -392,10 +400,10 @@ var wxTarget={
     }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
   },
-  downloadFile:function(o){log('wx.downloadFile '+String(o.url||'').slice(0,140)); if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
+  downloadFile:function(o){ if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onProgressUpdate:function(){},offProgressUpdate:function(){},onHeadersReceived:function(){}};
     fetch(o.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
-    .then(function(buf){window.__xqTmpN=(window.__xqTmpN||0)+1;var p=o.filePath||('wxfile://tmp/'+Date.now()+'_'+window.__xqTmpN);memFS[p]=buf;
+    .then(function(buf){window.__xqTmpN=(window.__xqTmpN||0)+1;var p=o.filePath||('wxfile://tmp/'+Date.now()+'_'+window.__xqTmpN);memFSSet(p,buf);
       o.success&&o.success({tempFilePath:p,filePath:p,statusCode:200});o.complete&&o.complete({});})
     .catch(function(e){log('downloadFile fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
@@ -546,8 +554,7 @@ try{
 }catch(e){log('fragment bin intake err '+e);}
 
 /* 诊断：RAF 帧循环是否在跑（不再覆盖 window.WebSocket，避免与游戏适配层互相递归） */
-try{var __frames=0;var __raf=function(){__frames++;requestAnimationFrame(__raf);};requestAnimationFrame(__raf);
-setInterval(function(){log('raf frames/5s='+__frames);__frames=0;},5000);}catch(e){}
+/* RAF 诊断已移除：每 5 秒日志写盘+唤醒，纯占用 */
 window.__xqT0=Date.now();
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();

@@ -9,6 +9,9 @@ try {
   app.commandLine.appendSwitch('disable-background-timer-throttling');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  // 内存优化：限制单个渲染进程 V8 老生代，逼 GC 回收（游戏窗实测单进程 500MB+）
+  app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
+  app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,OptimizationHints,AutofillServerCommunication');
 } catch (_) {}
 
 const GAME_ID = 'xyzwapp';
@@ -142,12 +145,11 @@ function ensureLocalServer() {
           cacheMeta = cacheFile + '.json';
           try {
             const meta = JSON.parse(fs.readFileSync(cacheMeta, 'utf8'));
-            const buf = fs.readFileSync(cacheFile);
-            if (buf.length === meta.size) {
-              proxyStats.hit++; proxyStats.bytes += buf.length;
+            if (fs.statSync(cacheFile).size === meta.size) {
+              proxyStats.hit++; proxyStats.bytes += meta.size;
               if (proxyStats.hit % 200 === 0) xqLog('res-cache hit=' + proxyStats.hit + ' miss=' + proxyStats.miss + ' hitMB=' + (proxyStats.bytes / 1048576).toFixed(1));
-              res.writeHead(200, { 'Content-Type': meta.type || 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=604800', 'X-XQ-Cache': 'hit' });
-              return res.end(buf);
+              res.writeHead(200, { 'Content-Type': meta.type || 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=604800', 'X-XQ-Cache': 'hit', 'Content-Length': meta.size });
+              return fs.createReadStream(cacheFile).pipe(res);
             }
           } catch (_) {}
         }
@@ -227,8 +229,13 @@ ipcMain.handle('wx-qr', async () => {
   throw new Error('二维码获取失败：' + lastErr + '。可改用手机号登录或 bin 导入');
 });
 
-let _lastLog='',_lastLogN=0;
-function xqLog(msg){if(msg===_lastLog){_lastLogN++;if(_lastLogN%500!==0)return;msg=msg+' (x'+_lastLogN+')';}else{_lastLog=msg;_lastLogN=0;}try{fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'),new Date().toISOString()+' [xq] '+msg+'\n');}catch(_){}}
+let _lastLog='',_lastLogN=0,_logBuf=[],_logTimer=null;
+function xqLog(msg){if(msg===_lastLog){_lastLogN++;if(_lastLogN%500!==0)return;msg=msg+' (x'+_lastLogN+')';}else{_lastLog=msg;_lastLogN=0;}
+  _logBuf.push(new Date().toISOString()+' [xq] '+msg+'\n');
+  if(_logBuf.length>=50){flushLog();return;}
+  if(!_logTimer)_logTimer=setTimeout(flushLog,2000);}
+function flushLog(){_logTimer=null;if(!_logBuf.length)return;const s=_logBuf.join('');_logBuf=[];
+  try{fs.appendFile(path.join(app.getPath('userData'),'xq-game.log'),s,()=>{});}catch(_){}}
 ipcMain.handle('wx-poll', async (_e, uuid) => { try{
   const r = await http('https://long.open.weixin.qq.com/connect/l/qrconnect?uuid=' + encodeURIComponent(uuid) + '&f=url&_=' + Date.now(), { headers: { Referer: 'https://open.weixin.qq.com/', 'User-Agent': 'Mozilla/5.0 (Linux; Android 12; ALN-AL80) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.40.2420(0x28002837) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64' } });
   if (r.text.includes('wx_errcode=405')) {
@@ -292,6 +299,11 @@ function createWindow() {
     if (!quitting && settings.tray) { e.preventDefault(); win.hide(); }
   });
   win.on('closed', () => { win = null; });
+  // 内存/CPU 优化：主窗隐藏到托盘或最小化时游戏降到 10 帧（不冻结定时器，登录/日常不受影响），回来恢复 60
+  win.on('hide', () => setGameFps(10));
+  win.on('minimize', () => setGameFps(10));
+  win.on('show', () => setGameFps(60));
+  win.on('restore', () => setGameFps(60));
 }
 
 function createTray() {
@@ -309,8 +321,12 @@ function createTray() {
 
 // 游戏 webview：CDP 在页面脚本前注入登录拦截（主世界），并记录游戏日志便于排查
 const corsSessions = new Set();
+const gameContents = new Set();
+function setGameFps(fps){for(const c of gameContents){try{if(!c.isDestroyed())c.setFrameRate(fps);}catch(_){}}}
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return;
+  gameContents.add(contents);
+  contents.on('destroyed', () => gameContents.delete(contents));
   try { contents.setBackgroundThrottling(false); } catch (_) {}
   // 本地 file:// 游戏包 fetch 远程登录接口会被 CORS 拦（Failed to fetch），给响应补放行头
   try {
@@ -366,7 +382,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.27';
+const APP_VERSION = '1.5.28';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

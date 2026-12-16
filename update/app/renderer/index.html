@@ -259,7 +259,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">主窗口倍率</span><input type="range" min="0.5" max="3" step="0.1" data-set="winScale"><input type="number" step="0.1" data-setnum="winScale"></div>
       <div class="ctl"><span class="lb">窗口宽度(px)</span><input type="range" min="240" max="720" data-set="winW"><input type="number" data-setnum="winW"></div>
       <div class="ctl"><span class="lb">窗口高度(px)</span><input type="range" min="420" max="1280" data-set="winH"><input type="number" data-setnum="winH"></div>
-      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label>
+      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（Ctrl+滚轮 / 标题栏滚轮）</label>
     </div>
     <div class="card"><h4>启动设置</h4>
       <div class="ctl"><span class="lb">启动间隔(ms)</span><input type="range" min="0" max="2000" step="10" data-set="launchGap"><input type="number" data-setnum="launchGap"></div>
@@ -527,7 +527,7 @@ function acctName(a){if(!a)return"账号";const n=(typeof alias!=="undefined"&&a
 const DEF={fps:120,stopFps:30,engineSpeed:22.3,textureQ:100,mute:true,memOpt:true,render:true,
 loginPopup:false,hidePluginUI:false,pluginDock:false,hideChat:false,fastLoad:true,lessAnim:false,
 autoRefreshOn:false,autoRefreshH:6,reconnectOn:true,reconnectS:0,rightClickOn:true,rightClickMs:10,
-syncOn:false,winMode:"inner",winSort:"auto",winPerRow:2,winScale:1,winW:480,winH:843,keepRatio:true,
+syncOn:false,winMode:"inner",winSort:"auto",winPerRow:2,winScale:1,winW:480,winH:843,keepRatio:true,wheelZoom:true,
 launchGap:240,outerLaunch:false,outerSort:true,topBtns:{},
 localResOn:false,localResDir:"",texMode:"DDS",resPack:"分包",resDds:true,resKtx2:true,gameVersion:"0.1.0-androidh5",
 proxyOn:false,proxyPerIp:3,scriptDir:"",localScriptOn:true,execConc:5,
@@ -581,7 +581,7 @@ document.querySelectorAll("[data-desk]").forEach(b=>b.onclick=()=>toast("这个�
 $("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast("窗口同步已开（桌面版生效）");};
 $("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();};
 $("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("游戏功能设置已重置");};
-$("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("窗口设置已恢复默认");};
+$("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("窗口设置已恢复默认");};
 $("renderReset").onclick=()=>{["renderScheme","force1x","softRender","bgLowRender","gpuRecover","unfocusDrop","unfocusFps","memGuardOn","memGuardMb"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("渲染设置已恢复默认");};
 $("vmReset").onclick=()=>{S.vmSize=DEF.vmSize;saveS();bindSettings();};
 $("resVerReset").onclick=()=>{S.gameVersion=DEF.gameVersion;saveS();bindSettings();};
@@ -1142,10 +1142,17 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
         if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
-        card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
+        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
-        card.querySelector('button').onclick=(e)=>{e.stopPropagation();closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
-        card.querySelector('.gh').title='双击放大 / 再双击恢复';
+        card.querySelector('button').onclick=(e)=>{e.stopPropagation();closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
+        card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放';
+        const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/480*100)+'%';};
+        const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false)return;if(!e.ctrlKey&&!card.querySelector('.gh').contains(e.target))return;
+          e.preventDefault();delete card.dataset.big;
+          const f=e.deltaY<0?1.08:1/1.08;let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
+          card.style.width=w+'px';card.style.height=Math.round(w*843/480+34)+'px';zoomPct();};
+        card.addEventListener('wheel',wheelZoom,{passive:false});
+        requestAnimationFrame(zoomPct);
         card.querySelector('.gh').ondblclick=(e)=>{
           if(e.target.tagName==='BUTTON')return;
           if(card.dataset.big){
@@ -1160,7 +1167,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
             card.style.width=Math.max(360,Math.min(gw,Math.round(gh*0.62)))+'px';
             card.style.height=Math.max(560,gh)+'px';
           }
-          card.scrollIntoView({block:'nearest'});
+          card.scrollIntoView({block:'nearest'});const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(card.offsetWidth/480*100)+'%';
         };
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
