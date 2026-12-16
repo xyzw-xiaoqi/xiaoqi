@@ -187,7 +187,7 @@ var wxTarget={
   onTouchStart:function(cb){onTouch('start',cb);},onTouchMove:function(cb){onTouch('move',cb);},
   onTouchEnd:function(cb){onTouch('end',cb);},onTouchCancel:function(cb){onTouch('cancel',cb);},
   offTouchStart:function(){},offTouchMove:function(){},offTouchEnd:function(){},offTouchCancel:function(){},
-  onShow:function(){},onHide:function(){},offShow:function(){},offHide:function(){},
+  onShow:function(cb){(window.__xqShowCbs=window.__xqShowCbs||[]).push(cb);log('wx.onShow registered');setTimeout(function(){try{cb&&cb({scene:1001,query:{},referrerInfo:{}});log('wx.onShow fired');}catch(e){log('onShow cb err '+e);}},500);},onHide:function(){},offShow:function(){},offHide:function(){},
   onError:function(cb){window.addEventListener('error',function(e){cb(e.message);});},
   onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.innerWidth,windowHeight:window.innerHeight});});},
   setKeepScreenOn:function(o){o.success&&o.success({});o.complete&&o.complete({});},
@@ -234,7 +234,7 @@ var wxTarget={
         if(li&&li.info){
           log('comb-login bypass (wx.request) combUser len='+String(li.info).length+' infoHead='+String(li.info).slice(0,1));
           try{var pi=JSON.parse(li.info);log('info keys='+(pi&&typeof pi==='object'?Object.keys(pi).join(','):'not-object'));}catch(e){log('info not json');}
-          var cu=li.info;
+          var cu=pi&&typeof pi==='object'?pi:li.info;
           var sdk=(cu&&cu.combSdkInfo)||{uniqueId:(cu&&cu.uniqueId)||'',userId:(cu&&cu.userId)||'',isAuth:true,hasUserInfo:true,isNewUser:false};
           var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:cu,combSdkInfo:sdk,envCombSdkInfo:null,isNewUser:false}};
           setTimeout(function(){o.success&&o.success({data:resp,statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);
@@ -391,6 +391,14 @@ try{
     log('fragment bin intake id='+(bid||'none')+' binLen='+(bhex?bhex.length/2:0)+' login='+(blogin?'yes':'no'));
   }
 }catch(e){log('fragment bin intake err '+e);}
+
+/* 诊断：原生 WebSocket + RAF 帧循环是否在跑 */
+try{var OrigWS=window.WebSocket;window.WebSocket=function(u,pr){log('native WebSocket '+(String(u).split('?')[0]));var ws=pr?new OrigWS(u,pr):new OrigWS(u);
+ws.addEventListener('open',function(){log('native WS open');});ws.addEventListener('message',function(e){log('native WS msg len='+(e.data&&e.data.byteLength||String(e.data).length));});
+ws.addEventListener('close',function(e){log('native WS close '+e.code);});ws.addEventListener('error',function(){log('native WS error');});return ws;};
+window.WebSocket.prototype=OrigWS.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){window.WebSocket[k]=OrigWS[k];});}catch(e){log('WS patch err '+e);}
+try{var __frames=0;var __raf=function(){__frames++;requestAnimationFrame(__raf);};requestAnimationFrame(__raf);
+setInterval(function(){log('raf frames/5s='+__frames);__frames=0;},5000);}catch(e){}
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
