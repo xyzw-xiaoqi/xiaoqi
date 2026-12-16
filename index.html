@@ -2388,14 +2388,40 @@ function renderRoles(){
     const meta=document.createElement("div");meta.className="rmeta";
     meta.textContent=bin.status==="loading"?"正在识别大小号…":("导入失败："+(bin.error||""));
     main.appendChild(name);main.appendChild(meta);row.appendChild(main);
+    li.appendChild(row);list.appendChild(li);
+  }
+  for(const entry of entries){
+    const li=document.createElement("li");
+    li.className="roleitem"+(entry.checked?" checked":"");
+    const row=document.createElement("div");row.className="row1";
+    const checkwrap=document.createElement("label");checkwrap.className="checkwrap";
+    const input=document.createElement("input");input.type="checkbox";
+    input.checked=!!entry.checked;input.disabled=state.running;
+    input.setAttribute("aria-label","点亮账号 "+entry.name);
+    const dot=document.createElement("span");
+    dot.className="dot"+(entry.runCls==="run"?" run":(entry.runCls==="err"?" err":(entry.lit?" ok":"")));
+    const st=document.createElement("span");
+    st.className="rstate"+(entry.runCls?" "+entry.runCls:(entry.lit?" ok":""));
+    st.textContent=entry.runText||(entry.lit?"已点亮":"已断开");
+    checkwrap.appendChild(input);checkwrap.appendChild(dot);checkwrap.appendChild(st);
+    const avatar=document.createElement("span");avatar.className="avatar";
+    avatar.textContent=(entry.name||"鱼").slice(0,1);
+    avatar.style.backgroundColor=avatarColor(entry.name||"鱼");
+    const main=document.createElement("div");main.className="rmain";
+    const line=document.createElement("div");line.className="rline";
+    const name=document.createElement("span");name.className="rname";
+    name.textContent=entryDisplayName(entry);name.title=entryDisplayName(entry);
+    line.appendChild(name);
+    if(entry.serverId!=null)line.appendChild(serverTag(entry));
+    const meta=document.createElement("div");meta.className="rmeta";
+    meta.textContent=entryMeta(entry)+(entrySyncToday(entry)?(" · "+entrySyncShort(entry)):"");
+    main.appendChild(line);main.appendChild(meta);
     input.addEventListener("change",()=>{
-      /* 点一下勾选框 = 自动登录点亮接入游戏；再点一下取消 = 断开 */
       if(input.checked)queueAutoLight(entry);
       else unlightEntry(entry);
       li.classList.toggle("checked",!!entry.checked);
       updateButtons();
     });
-    /* 点账号头像/名字区域也一样：点一下自动点亮，再点一下断开（按钮和备注区不算） */
     li.title=entry.lit?"已点亮接入游戏，点一下断开":"点一下自动点亮接入游戏";
     li.addEventListener("click",e=>{
       if(e.target.closest("button,input,label,.remarkedit,.menurow"))return;
@@ -5855,6 +5881,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261216c";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261216d";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
