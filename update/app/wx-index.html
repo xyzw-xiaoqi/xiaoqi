@@ -166,7 +166,8 @@ function xqPrefetchLogin(){
     .catch(function(e){log('prefetch '+name+' fail '+e);delete xqLoginCache[name];return null;});
   });
 }
-xqPrefetchLogin();
+/* v1.5.3 不再预取：缓存响应与游戏自建请求 seq 不匹配，游戏丢弃后超时 cmd null；
+   且 serverlist 3.8MB 预取抢带宽。登录请求改游戏包体直连转发。 */
 var wxTarget={
   env:{USER_DATA_PATH:'wxfile://usr'},
   createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
@@ -238,19 +239,21 @@ var wxTarget={
     var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
     var lm=/\/login\/(authuser|serverlist)(\?|$)/.test(o.url||'')?(o.url.indexOf('authuser')>=0?'authuser':'serverlist'):null;
     if(lm){
-      if(!xqLoginCache[lm])xqPrefetchLogin();
-      if(xqLoginCache[lm]){
-        log('wx.request login cache hit '+lm);
-        xqLoginCache[lm].then(function(c){
-          /* 必须异步投递：微任务里立刻 success，游戏包装层还没登记状态会丢响应，表现为卡登录超时 */
-          setTimeout(function(){
-            if(c){log('wx.request login cache deliver '+lm+' len='+c.ab.byteLength);o.success&&o.success({data:c.ab.slice(0),statusCode:c.status,header:{},errMsg:'request:ok'});o.complete&&o.complete({});}
-            else{o.fail&&o.fail({errMsg:'prefetch failed'});o.complete&&o.complete({});}
-          },30);
-        });
-        return task;
-      }
-      log('wx.request login no cache '+lm);
+      /* 游戏自建包体直连转发（经本地代理），响应 seq 与请求匹配 */
+      var t0=Date.now();
+      var body=o.data;
+      log('wx.request login forward '+lm+' bodyType='+(body instanceof ArrayBuffer?'ab':ArrayBuffer.isView(body)?'view':typeof body)+' bodyLen='+(body&&body.byteLength!==undefined?body.byteLength:String(body||'').length));
+      fetch('/__proxy?u='+encodeURIComponent(o.url),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:body})
+      .then(function(r){return r.arrayBuffer().then(function(ab){
+        var info='';try{var msg=xqBonDecode(new Uint8Array(ab));var d=(msg&&msg.body instanceof Uint8Array)?xqBonDecode(msg.body):msg;
+          if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;}
+        }catch(e){info=' bonErr='+(e&&e.message||e);}
+        log('wx.request login resp '+lm+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
+        try{o.success&&o.success({data:ab,statusCode:r.status,header:{},errMsg:'request:ok'});}catch(e){log('wx.request login success throw '+e);}
+        o.complete&&o.complete({});
+      });})
+      .catch(function(e){log('wx.request login forward fail '+lm+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
+      return task;
     }
     if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
