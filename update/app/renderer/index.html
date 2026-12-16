@@ -242,7 +242,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <label class="sw"><input type="checkbox" data-set="lessAnim"> 减少动画</label>
       <div class="ctl"><label><input type="checkbox" data-set="autoRefreshOn"> 每</label><input type="number" data-setnum="autoRefreshH" style="width:56px"> 小时定时刷新</div>
       <div class="ctl"><label><input type="checkbox" data-set="reconnectOn"> 掉线</label><input type="number" data-setnum="reconnectS" style="width:56px"> 秒重连</div>
-      <div class="ctl"><label><input type="checkbox" data-set="rightClickOn"> 右键连点</label><input type="number" data-setnum="rightClickMs" style="width:56px"> ms</div>
+      <div class="ctl"><label><input type="checkbox" data-set="rightClickOn"> 右键连点（按住右键）</label><input type="number" data-setnum="rightClickMs" style="width:56px"> ms</div>
       <button class="btn sm danger" id="gfuncReset">重置设置</button>
     </div>
   </div>
@@ -541,11 +541,11 @@ function bindSettings(){
   document.querySelectorAll("[data-set]").forEach(el=>{
     const k=el.dataset.set;
     if(el.type==="checkbox")el.checked=!!S[k];else el.value=S[k];
-    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);if(k==="winPerRow"&&window.renderStage)window.renderStage();};
+    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);if(k==="winPerRow"&&window.renderStage)window.renderStage();if(k==="rightClickOn"&&window.__xqPushRC)window.__xqPushRC();};
   });
   document.querySelectorAll("[data-setnum]").forEach(el=>{
     const k=el.dataset.setnum;el.value=S[k];
-    el.oninput=()=>{S[k]=Number(el.value);saveS();
+    el.oninput=()=>{S[k]=Number(el.value);saveS();if(k==="rightClickMs"&&window.__xqPushRC)window.__xqPushRC();
       document.querySelectorAll(`[data-set="${k}"]`).forEach(r=>r.value=S[k]);};
   });
   document.querySelectorAll("[data-settext]").forEach(el=>{
@@ -1129,6 +1129,12 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     '.gameCard webview{flex:1;width:100%;border:0}'+
     '#stageGrid{display:grid;gap:10px;align-content:flex-start;justify-content:start;overflow:auto;padding:10px}';
   document.head.appendChild(style);
+  window.__xqPushRC=function(only){
+    const st=uiSettings();const cfg={on:st.rightClickOn!==false,ms:Math.max(5,Math.min(1000,Number(st.rightClickMs)||10))};
+    const js='window.__xqRC='+JSON.stringify(cfg)+';try{localStorage.setItem("xq-rightclick",'+JSON.stringify(JSON.stringify(cfg))+')}catch(_){}';
+    const targets=only?[only]:[...document.querySelectorAll('.gameCard webview')];
+    targets.forEach(w=>{try{w.executeJavaScript(js);}catch(_){}});
+  };
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
     const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
@@ -1197,14 +1203,14 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
-        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}try{wv.focus();}catch(_){}});
+        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
         (async()=>{
           let src=GAME_URL;
           try{
             const api=xq();const login=api&&api.getLogin?await api.getLogin(a.key):null;
             if(login&&login.binHex){
-              const hp=new URLSearchParams({binId:String(a.key),bin:login.binHex,login:JSON.stringify(login),name:acctName(a)});
+              const st=uiSettings();const hp=new URLSearchParams({binId:String(a.key),bin:login.binHex,login:JSON.stringify(login),name:acctName(a),rc:st.rightClickOn===false?'0':'1',rcms:String(Math.max(5,Math.min(1000,Number(st.rightClickMs)||10)))});
               src=GAME_URL+'#'+hp.toString();
             }
           }catch(e){console.warn('login fragment',e);}

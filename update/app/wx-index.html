@@ -137,11 +137,39 @@ function onTouch(type,cb){
   (map[type]||[]).forEach(function(ev){
     canvas.addEventListener(ev,function(e){
       if(ev.indexOf('mouse')===0&&type==='move'&&!e.buttons)return;
+      /* 右键只作连点开关，不当游戏触摸（连点合成的是左键事件，button=0） */
+      if(ev.indexOf('mouse')===0&&(e.button===2||(type==='move'&&(e.buttons&2)&&!(e.buttons&1))))return;
       var changed=touchList(e);
       cb({type:'touch'+type,timeStamp:e.timeStamp,touches:type==='end'||type==='cancel'?[]:changed,changedTouches:changed});
     },{passive:false});
   });
 }
+/* ---- 右键连点：按住右键，在光标处按间隔合成左键点按（走上面的 mousedown→wx触摸） ---- */
+window.__xqRC=window.__xqRC||{on:true,ms:10};
+try{var rcSaved=JSON.parse(localStorage.getItem('xq-rightclick')||'null');if(rcSaved)window.__xqRC=rcSaved;}catch(_){}
+(function(){
+  var timer=null,pos=null;
+  function cfg(){var c=window.__xqRC||{};return{on:c.on!==false,ms:Math.max(5,Math.min(1000,Number(c.ms)||10))};}
+  function fire(){
+    if(!pos)return;
+    ['mousedown','mouseup'].forEach(function(t){
+      canvas.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,button:0,buttons:t==='mousedown'?1:0,
+        clientX:pos.x,clientY:pos.y,screenX:pos.x,screenY:pos.y}));
+    });
+  }
+  function stop(){if(timer){clearInterval(timer);timer=null;log('rightclick stop');}}
+  canvas.addEventListener('mousedown',function(e){
+    if(e.button!==2)return;
+    var c=cfg();if(!c.on)return;
+    e.preventDefault();pos={x:e.clientX,y:e.clientY};stop();fire();
+    timer=setInterval(fire,c.ms);log('rightclick start ms='+c.ms+' at '+pos.x+','+pos.y);
+  },{passive:false});
+  canvas.addEventListener('mousemove',function(e){if(timer)pos={x:e.clientX,y:e.clientY};});
+  window.addEventListener('mouseup',function(e){if(e.button===2)stop();});
+  canvas.addEventListener('mouseleave',stop);
+  window.addEventListener('blur',stop);
+  canvas.addEventListener('contextmenu',function(e){if(cfg().on)e.preventDefault();});
+})();
 function stubObj(){return{show:function(){},hide:function(){},destroy:function(){},onTap:function(){},offTap:function(){},
   play:function(){},pause:function(){},stop:function(){},seek:function(){},
   onPlay:function(){},onPause:function(){},onStop:function(){},onEnded:function(){},onError:function(){},onCanplay:function(){},onTimeUpdate:function(){},onWaiting:function(){},onSeeking:function(){},onSeeked:function(){}};}
@@ -548,6 +576,8 @@ try{
     if(bid&&bhex){localStorage.setItem('current_bin_id',bid);localStorage.setItem('bin_data_'+bid,bhex);
       localStorage.setItem('bin_file_list',JSON.stringify([{id:bid,name:hp.get('name')||bid}]));}
     if(blogin)localStorage.setItem('xq_login_info',blogin);
+    if(hp.get('rc')!==null){window.__xqRC={on:hp.get('rc')!=='0',ms:Number(hp.get('rcms'))||10};
+      localStorage.setItem('xq-rightclick',JSON.stringify(window.__xqRC));}
     history.replaceState(null,'',location.pathname+location.search);
     log('fragment bin intake id='+(bid||'none')+' binLen='+(bhex?bhex.length/2:0)+' login='+(blogin?'yes':'no'));
   }
