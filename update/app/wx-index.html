@@ -167,8 +167,8 @@ var wxTarget={
   createUserInfoButton:function(){return stubObj();},
   getSetting:function(o){log('wx.getSetting');o&&o.success&&o.success({authSetting:{'scope.userInfo':true}});o&&o.complete&&o.complete({});},
   authorize:function(o){log('wx.authorize');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
-  getStorageSync:function(k){log('wx.getStorageSync '+k);try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
-  setStorageSync:function(k,v){log('wx.setStorageSync '+k+' len='+String(JSON.stringify(v)||'').length);try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
+  getStorageSync:function(k){try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
+  setStorageSync:function(k,v){try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
   removeStorageSync:function(k){try{localStorage.removeItem('wx_'+k);}catch(_){}},
   clearStorageSync:function(){},
   getStorage:function(o){o.success&&o.success({data:wxTarget.getStorageSync(o.key)});o.complete&&o.complete({});},
@@ -177,12 +177,15 @@ var wxTarget={
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
   request:function(o){log('wx.request '+(o.method||'GET')+' '+String(o.url||'').slice(0,140));
     // wx.login 是假 code，comb 登录真接口必被拒循环；bin 的 info 就是 combUser，直接放行
-    if(o.url&&o.url.indexOf('comb-login-server/api/v1/login')>=0){
+    if(o.url&&/comb-login-server\/api\/v1\/login(\?|$)/.test(o.url)){
       try{
         var li=JSON.parse(localStorage.getItem('xq_login_info')||'null');
         if(li&&li.info){
-          log('comb-login bypass (wx.request) combUser len='+String(li.info).length);
-          var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:li.info,isNewUser:false}};
+          log('comb-login bypass (wx.request) combUser len='+String(li.info).length+' infoHead='+String(li.info).slice(0,1));
+          try{var pi=JSON.parse(li.info);log('info keys='+(pi&&typeof pi==='object'?Object.keys(pi).join(','):'not-object'));}catch(e){log('info not json');}
+          var cu=li.info;try{var pj=JSON.parse(li.info);if(pj&&typeof pj==='object')cu=pj;}catch(e){}
+          var sdk=(cu&&cu.combSdkInfo)||{uniqueId:(cu&&cu.uniqueId)||'',userId:(cu&&cu.userId)||'',isAuth:true,hasUserInfo:true,isNewUser:false};
+          var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:cu,combSdkInfo:sdk,envCombSdkInfo:null,isNewUser:false}};
           setTimeout(function(){o.success&&o.success({data:resp,statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);
           return{abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
         }

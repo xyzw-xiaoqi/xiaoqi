@@ -216,7 +216,7 @@
       } catch (e) { log('fetch hook err ' + e); }
       // wx.login 是假 code，comb 登录必被拒循环；bin 的 info 就是 combUser，直接放行
       try {
-        if (url && url.indexOf('comb-login-server/api/v1/login') >= 0) {
+        if (url && /comb-login-server\/api\/v1\/login(\?|$)/.test(url)) {
           var li = JSON.parse(localStorage.getItem('xq_login_info') || 'null');
           if (li && li.info) {
             log('comb-login bypass combUser len=' + String(li.info).length);
