@@ -9,7 +9,7 @@
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
-window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||''));});
+window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){log('reject '+((e.reason&&e.reason.message)||e.reason));});
 window.GameGlobal=window;
 
