@@ -6,14 +6,17 @@
 <title>小柒之王 · 核心版预览</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:#1c2733}
-main{display:flex;gap:10px;padding:10px;align-items:stretch}
-aside{width:340px;flex:0 0 340px;background:#fff;border-radius:12px;padding:0;display:flex;flex-direction:column;max-height:calc(100vh - 20px);overflow:hidden}
+main{display:block;padding:10px}
+aside{width:auto;background:#fff;border-radius:12px;padding:0;display:flex;flex-direction:column;height:calc(100vh - 20px);overflow:hidden}
 .brand{background:#3b6fe0;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex:none}
 .brand b{font-size:16px}.brand .tag{background:#ffffff33;padding:2px 8px;border-radius:10px;font-size:12px}
-nav{display:flex;background:#fff;border-bottom:1px solid #dbe3ee;flex:none}
-nav button{flex:1;background:#fff;border:0;border-bottom:3px solid transparent;color:#33475e;font-size:15px;padding:10px 0 8px;cursor:pointer}
+nav{display:flex;background:#fff;border-bottom:1px solid #dbe3ee;flex:none;justify-content:flex-start}
+nav button{flex:0 0 auto;background:#fff;border:0;border-bottom:3px solid transparent;color:#33475e;font-size:15px;padding:10px 34px 8px;cursor:pointer}
 nav button.on{color:#3b6fe0;font-weight:700;border-bottom-color:#3b6fe0}
-.panels{padding:12px;overflow:auto;flex:1;min-height:0}
+.panels{padding:14px;overflow:auto;flex:1;min-height:0}
+[id^="sub-"]{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:10px;align-items:start}
+[id^="sub-"] .card{margin-bottom:0}
+#sub-sbuiltin{grid-template-columns:1fr}
 .subtabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
 .subtabs button{flex:1;border:1px solid #cfd9e6;background:#f4f7fc;border-radius:8px;padding:6px 2px;cursor:pointer;font-size:13px;white-space:nowrap}
 .subtabs button.on{background:#3b6fe0;color:#fff;border-color:#3b6fe0;font-weight:700}
@@ -23,16 +26,17 @@ nav button.on{color:#3b6fe0;font-weight:700;border-bottom-color:#3b6fe0}
 .btn.blue{background:#3b6fe0;color:#fff;border-color:#3b6fe0}.btn:disabled{opacity:.5;cursor:default}
 .btn.sm{padding:4px 8px;font-size:13px}
 #search,.search{flex:1;padding:7px;border:1px solid #cfd9e6;border-radius:8px;min-width:100px}
-#accounts{overflow:auto;border-top:1px solid #e6ecf4;min-height:120px}
+#accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));column-gap:22px;border-top:1px solid #e6ecf4;min-height:60px}
 .acct{display:flex;align-items:center;gap:6px;padding:8px 4px;border-bottom:1px solid #eef2f7;font-size:14px}
 .acct .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct .st{font-size:12px;color:#7a8794}.acct .st.ok{color:#22a55b}
 .acct button{border:1px solid #cfd9e6;background:#fff;border-radius:6px;cursor:pointer;padding:3px 7px}
 .acct button.play{background:#22a55b;color:#fff;border-color:#22a55b;font-weight:700}
-section{flex:1;background:#fff;border-radius:12px;padding:14px;min-width:0;max-height:calc(100vh - 20px);overflow:auto}
-section h3{margin:4px 0 10px}
 iframe#engine{position:absolute;width:0;height:0;border:0;visibility:hidden}
-#runLog{background:#0f1722;color:#d7e3f2;border-radius:10px;padding:10px 12px;height:260px;overflow:auto;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
+#runLog{background:#0f1722;color:#d7e3f2;border-radius:8px;padding:8px 10px;height:150px;overflow:auto;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
+#logBox{margin-top:12px;border:1px solid #e6ecf4;border-radius:8px;padding:8px 10px}
+#logBox summary{cursor:pointer;font-size:14px;font-weight:700}
+#logBox .logbtns{float:right}
 #runLog .lt{color:#7d93ad}#progressWrap{height:10px;background:#e6ecf4;border-radius:6px;overflow:hidden;margin:8px 0}
 #progressBar{height:100%;width:0;background:#22a55b;transition:width .3s}
 iframe#game{width:100%;height:520px;border:1px solid #dbe3ee;border-radius:8px;background:#000}
@@ -53,27 +57,21 @@ textarea{width:100%;border:1px solid #cfd9e6;border-radius:8px;padding:8px;font-
 .modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:50}
 .modal .box{background:#fff;border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto;padding:18px}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{flex:1;white-space:nowrap}
-#drop{border:2px dashed #9db8e8;border-radius:12px;padding:22px 10px;text-align:center;color:#5a6b7d;cursor:pointer;font-size:14px}
+#drop{border:2px dashed #9db8e8;border-radius:12px;padding:18px 10px;text-align:center;color:#5a6b7d;cursor:pointer;font-size:14px;max-width:780px}
 #drop.over{background:#eaf1ff}
 input[type=text].full,input[type=tel].full{width:100%;padding:10px;border:1px solid #cfd9e6;border-radius:8px;margin:6px 0;font-size:15px}
 .grp{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
 .grp button{border:1px solid #cfd9e6;background:#f4f7fc;border-radius:14px;padding:4px 11px;cursor:pointer;font-size:13px}
 .grp button.on{background:#3b6fe0;color:#fff;border-color:#3b6fe0;font-weight:700}
-.addicons{display:flex;gap:6px;margin-bottom:8px}
+.addicons{display:flex;gap:6px;margin-bottom:8px;max-width:780px}
 .addicons button{flex:1;border:1px solid #cfd9e6;background:#fff;border-radius:10px;padding:8px 0;cursor:pointer;font-size:12px;line-height:1.5}
 .addicons button span{display:block;font-size:18px}
 .listrow{display:flex;align-items:center;gap:7px;padding:7px 4px;border-bottom:1px solid #eef2f7;font-size:13px}
 .listrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .listrow button{border:1px solid #cfd9e6;background:#fff;border-radius:6px;cursor:pointer;padding:3px 7px}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #eef2f7;padding:6px 4px;text-align:left}
-.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-.dash .card{margin:0}
-.big{font-size:22px;font-weight:700}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:12px;text-align:center}
-.cal div{padding:5px 0;border-radius:6px;background:#f4f7fc}.cal div.today{background:#3b6fe0;color:#fff;font-weight:700}
-.cal div.hd{background:none;color:#7a8794}
 small.mut{color:#7a8794}
-@media(max-width:820px){main{flex-direction:column}aside{width:auto;flex:none;max-height:none}.panels{overflow:visible}section{max-height:none}}
+@media(max-width:820px){aside{height:auto;max-height:none}.panels{overflow:visible}nav button{flex:1;padding:10px 0 8px}[id^="sub-"]{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -116,6 +114,12 @@ small.mut{color:#7a8794}
   <button class="btn primary hidden" id="btnPending" style="width:100%;margin-bottom:8px">继续添加账号</button>
   <div id="accounts"><p style="color:#7a8794;font-size:14px">还没账号。拖 bin 进来，或点上面图标添加，识别出全部角色后选号添加。</p></div>
   <p style="font-size:12px;color:#7a8794;margin:8px 0 0">绿色 ▶ = 进入游戏（桌面版多开进游戏，网页版先点亮登录验证）；托儿索 = 托管自动日常；账号只存这台设备浏览器，不上传。</p>
+  <details id="logBox"><summary>运行日志 <span id="progressText" style="font-weight:400;color:#5a6b7d;font-size:13px">还没运行</span></summary>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="logCopy">复制日志</button>
+    <button class="btn sm" id="logClear">清空</button></div>
+    <div id="progressWrap"><div id="progressBar"></div></div>
+    <div id="runLog">导入 bin 添加账号、点亮或跑日常后，这里逐行显示进度。</div>
+  </details>
 </div>
 
 <!-- ===== 游戏面板 ===== -->
@@ -124,6 +128,13 @@ small.mut{color:#7a8794}
     <button data-s="gfunc" class="on">功能</button><button data-s="gwin">窗口</button>
     <button data-s="gres">资源</button><button data-s="gproxy">代理</button>
   </div>
+  <div id="gameBox" class="hidden">
+    <div class="note">网页版没法把 bin 登录态注入游戏窗口，内嵌打开多半停在登录页；点账号绿色 ▶ 直接多开进游戏在桌面版做。</div>
+    <p><button class="btn blue" id="btnGame">尝试打开游戏</button>
+       <button class="btn" id="btnGameNew">新窗口打开</button></p>
+    <iframe id="game" title="游戏窗口"></iframe>
+  </div>
+
   <div id="sub-gfunc">
     <div class="card"><h4>窗口同步 <span class="desk">桌面版生效</span></h4>
       <div class="row"><button class="btn sm primary" id="syncOn">开启</button>
@@ -328,18 +339,7 @@ small.mut{color:#7a8794}
   </div>
   <div id="sub-main" class="hidden">
     <div class="card"><h4>主屏设置</h4>
-      <div class="ctl"><span class="lb">问候卡片角色</span><select data-setsel="greetRole">
-        <option>每日随机（武将）</option><option>小柒</option><option>关闭角色</option></select></div>
-      <div class="ctl"><span class="lb">监控刷新频率</span><input type="range" min="1" max="30" data-set="monitorSec"><input type="number" data-setnum="monitorSec"> 秒</div>
-      <h4 style="margin-top:12px">卡片显示</h4>
-      <label class="sw"><input type="checkbox" data-set="cardGreet"> 问候</label>
-      <label class="sw"><input type="checkbox" data-set="cardCpu"> CPU</label>
-      <label class="sw"><input type="checkbox" data-set="cardMem"> 内存</label>
-      <label class="sw"><input type="checkbox" data-set="cardToday"> 今日事项</label>
-      <label class="sw"><input type="checkbox" data-set="cardCal"> 活动日历</label>
-      <label class="sw"><input type="checkbox" data-set="cardNotice"> 注意事项</label>
-      <label class="sw"><input type="checkbox" data-set="cardIssues"> 已知问题</label>
-      <label class="sw"><input type="checkbox" data-set="cardKeys"> 快捷键说明</label>
+      <p style="font-size:13px;line-height:1.7;margin:4px 0">主屏卡片已取消，界面只保留账号 / 游戏 / 脚本 / 设置四个模块，没有问候、公告、CPU、内存、今日事项、活动日历、快捷键等卡片，也没有卡片显隐开关。</p>
     </div>
   </div>
   <div id="sub-winset" class="hidden">
@@ -365,23 +365,6 @@ small.mut{color:#7a8794}
 </div>
 </aside>
 
-<section id="tab-dash">
-  <div id="gameBox" class="hidden">
-    <h3>游戏窗口</h3>
-    <div class="note">网页版没法把 bin 登录态注入游戏窗口，内嵌打开多半停在登录页；点账号绿色 ▶ 直接多开进游戏在桌面版做。</div>
-    <p><button class="btn blue" id="btnGame">尝试打开游戏</button>
-       <button class="btn" id="btnGameNew">新窗口打开</button></p>
-    <iframe id="game" title="游戏窗口"></iframe>
-  </div>
-  <div class="dash" id="dash"></div>
-  <div class="card" style="margin-top:10px"><h4>运行日志
-    <button class="btn sm" id="logCopy" style="float:right">复制日志</button>
-    <button class="btn sm" id="logClear" style="float:right;margin-right:6px">清空</button></h4>
-    <div id="progressText" style="font-size:13px;color:#5a6b7d">还没运行</div>
-    <div id="progressWrap"><div id="progressBar"></div></div>
-    <div id="runLog">导入 bin 添加账号、点亮或跑日常后，这里逐行显示进度。</div>
-  </div>
-</section>
 <iframe id="engine" src="engine.html" title="后台引擎" aria-hidden="true" tabindex="-1"></iframe>
 </main>
 
@@ -447,7 +430,6 @@ localResOn:false,localResDir:"",texMode:"DDS",resPack:"分包",resDds:true,resKt
 proxyOn:false,proxyPerIp:3,scriptDir:"",localScriptOn:true,execConc:5,
 sdSpeed:true,sdFastJoin:false,sdNoSyncLineup:true,sdCloseNonLeader:false,sdDisband:true,sdLottery:true,sdCloseAfter:false,sdCrossWeek:false,
 noSleep:true,autostart:false,trayClose:true,bossKey:"Alt+`",vmDisk:"C:",vmSize:16179,cacheDir:"",cleanStatic:true,cleanStorage:false,
-greetRole:"每日随机（武将）",monitorSec:3,cardGreet:true,cardCpu:true,cardMem:true,cardToday:true,cardCal:true,cardNotice:false,cardIssues:false,cardKeys:true,
 loadAnim:true,dragMode:"无损拖拽",renderScheme:"自定义",force1x:false,softRender:true,bgLowRender:false,gpuRecover:true,unfocusDrop:false,unfocusFps:10,memGuardOn:false,memGuardMb:400};
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("xq-ui-settings")||"{}"));
 function saveS(){localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
@@ -468,7 +450,7 @@ function bindSettings(){
   });
   document.querySelectorAll("[data-setsel]").forEach(el=>{
     const k=el.dataset.setsel;el.value=S[k];
-    el.onchange=()=>{S[k]=el.value;saveS();renderDash();};
+    el.onchange=()=>{S[k]=el.value;saveS();};
   });
   document.querySelectorAll("[data-setradio]").forEach(el=>{
     const k=el.dataset.setradio;el.checked=S[k]===el.value;
@@ -481,7 +463,7 @@ function bindSettings(){
   });
   $("bossKey").value=S.bossKey||"";
   $("syncState").textContent=S.syncOn?"状态：已开启（桌面版生效）":"状态：未分组 · 未设置主窗口";
-  renderTopBtns();renderDash();updateCacheSize();
+  renderTopBtns();updateCacheSize();
 }
 function syncNums(k){document.querySelectorAll(`[data-setnum="${k}"]`).forEach(n=>n.value=S[k]);}
 const TOP_BTNS=["切号","同步","静音","刷新","截图","录制","代理","脚本","最小化","关闭"];
@@ -641,7 +623,7 @@ $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
 async function runDaily(){
   const api=xq();if(!api)return toast("后台还没加载好，等一下");
   if(!accounts.some(a=>a.checked))return toast("先勾选要跑日常的账号");
-  goAcct();toast("开始自动日常，日志看右侧运行日志");
+  goAcct();$("logBox").open=true;toast("开始自动日常，日志在账号页底部");
   try{await api.runChecked();toast("自动日常跑完了");}
   catch(e){toast(e.message||"执行失败，看运行日志");}
 }
@@ -806,46 +788,6 @@ $("sdNew").onclick=()=>{const n=prompt("队伍名称","队伍"+(sdTeams.length+1
   sdTeams.push({name:n,on:true,state:"未通关"});saveSD();};
 $("sdAll").onclick=()=>{sdTeams.forEach(t=>t.on=true);saveSD();};
 
-/* ===== 主屏卡片 ===== */
-function renderDash(){
-  const now=new Date(),h=now.getHours();
-  const greet=h<6?"夜深了":h<12?"上午好":h<18?"下午好":"晚上好";
-  const cards=[];
-  if(S.cardGreet)cards.push(`<div class="card"><div class="big">${greet}!!</div>
-    <p style="font-size:13px">角色：${esc(S.greetRole)}<br>已添加账号 ${accounts.length} 个，勾选 ${accounts.filter(a=>a.checked).length} 个<br>
-    <small class="mut">使用时长/启动次数桌面版统计</small></p></div>`);
-  cards.push(`<div class="card"><h4>公告</h4><p style="font-size:13px;line-height:1.7">
-    小柒之王核心版预览：账号多开、自动日常、定时、扫码入口先行，全部模块界面已补齐。
-    标「桌面版生效」的功能在桌面便携版真正可用。账号只存本机，不上传。</p></div>`);
-  if(S.cardCpu)cards.push(`<div class="card"><h4>CPU</h4><div class="big">${navigator.hardwareConcurrency||"—"} 核</div>
-    <small class="mut">实时占用曲线桌面版显示</small></div>`);
-  if(S.cardMem){const m=performance.memory?
-    (performance.memory.usedJSHeapSize/1048576).toFixed(0)+" MB（本页面）":"网页版读不到";
-    cards.push(`<div class="card"><h4>内存</h4><div class="big">${m}</div>
-    <small class="mut">整机内存桌面版显示</small></div>`);}
-  if(S.cardToday)cards.push(`<div class="card"><h4>今日事项</h4>
-    <p style="font-size:13px;line-height:1.8">${now.getMonth()+1}月${now.getDate()}日<br>
-    日常任务 · 竞技场结算提醒 · 活动开放日检查<br>
-    <small class="mut">具体活动时间桌面版同步游戏日历</small></p></div>`);
-  if(S.cardCal){const y=now.getFullYear(),mo=now.getMonth();
-    const first=new Date(y,mo,1).getDay(),days=new Date(y,mo+1,0).getDate();
-    let cells=["一","二","三","四","五","六","日"].map(d=>`<div class="hd">${d}</div>`).join("");
-    const off=(first+6)%7;
-    for(let i=0;i<off;i++)cells+="<div></div>";
-    for(let d=1;d<=days;d++)cells+=`<div class="${d===now.getDate()?"today":""}">${d}</div>`;
-    cards.push(`<div class="card"><h4>活动日历 · ${y}年${mo+1}月</h4><div class="cal">${cells}</div>
-    <small class="mut">活动安排桌面版同步</small></div>`);}
-  if(S.cardNotice)cards.push(`<div class="card"><h4>注意事项</h4>
-    <p style="font-size:13px;line-height:1.7">bin 文件别发给任何人；主号建议手动或少跑自动化；网页版定时要页面开着。</p></div>`);
-  if(S.cardIssues)cards.push(`<div class="card"><h4>已知问题</h4>
-    <p style="font-size:13px;line-height:1.7">网页版扫码/进游戏受跨域限制；点亮是登录验证后断开防顶号，不是常驻在线。</p></div>`);
-  if(S.cardKeys)cards.push(`<div class="card"><h4>快捷键说明</h4>
-    <p style="font-size:12px;line-height:1.9">Ctrl+B 伸缩左侧栏 · F1 主窗口开关 · F2 同步开关 · F3 右键连点 · F4 启停渲染<br>
-    Alt+1-9 切换分组 · Ctrl+1-9 窗口行数 · F5 刷新窗口 · F12 自动任务栏<br>
-    <small class="mut">桌面版生效</small></p></div>`);
-  $("dash").innerHTML=cards.join("");
-}
-
 /* ===== 定时（页面开着才有效） ===== */
 const timerCfg=JSON.parse(localStorage.getItem("xq-preview-timer")||'{"on":false,"at":"00:00"}');
 $("timerOn").checked=!!timerCfg.on;$("timerAt").value=timerCfg.at||"00:00";
@@ -862,7 +804,6 @@ setInterval(()=>{
     lastTimerDay=day;toast("定时到点，开始自动日常");runDaily();
   }
 },20000);
-setInterval(renderDash,Math.max(1,S.monitorSec||3)*1000);
 
 /* ===== 选号弹窗（新界面，后台引擎识别） ===== */
 function pendingSig(){return pending.map(b=>b.id+":"+b.status+":"+b.entries.length).join("|");}
@@ -911,6 +852,7 @@ $("pendingConfirm").onclick=()=>{const api=xq();if(api){api.pendingAdd(null);toa
 
 /* ===== 运行日志（新界面） ===== */
 function renderLog(progress){
+  if(running)$("logBox").open=true;
   let cut=0;
   while(cut<logCleared.length&&cut<logLines.length&&
     logCleared[cut].time===logLines[cut].time&&logCleared[cut].text===logLines[cut].text)cut++;
