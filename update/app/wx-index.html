@@ -132,12 +132,20 @@ function touchList(e){
   else out.push({identifier:0,clientX:e.clientX,clientY:e.clientY,pageX:e.pageX,pageY:e.pageY,screenX:e.screenX,screenY:e.screenY});
   return out;
 }
+var touchCbs={start:[],move:[],end:[],cancel:[]};
+function fireTouchCbs(type,x,y){
+  var t={identifier:0,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y};
+  var ev={type:'touch'+type,timeStamp:Date.now(),touches:type==='end'||type==='cancel'?[]:[t],changedTouches:[t]};
+  (touchCbs[type]||[]).slice().forEach(function(cb){try{cb(ev);}catch(err){log('touch cb err '+err);}});
+}
 function onTouch(type,cb){
+  if(touchCbs[type])touchCbs[type].push(cb);
   var map={start:['touchstart','mousedown'],move:['touchmove','mousemove'],end:['touchend','mouseup'],cancel:['touchcancel']};
   (map[type]||[]).forEach(function(ev){
     canvas.addEventListener(ev,function(e){
+      if(e.__xqSynthetic)return; /* 连点直接走回调，避免合成鼠标被游戏层吞掉/重复触发 */
       if(ev.indexOf('mouse')===0&&type==='move'&&!e.buttons)return;
-      /* 右键只作连点开关，不当游戏触摸（连点合成的是左键事件，button=0） */
+      /* 右键只作连点开关，不当游戏触摸 */
       if(ev.indexOf('mouse')===0&&(e.button===2||(type==='move'&&(e.buttons&2)&&!(e.buttons&1))))return;
       var changed=touchList(e);
       cb({type:'touch'+type,timeStamp:e.timeStamp,touches:type==='end'||type==='cancel'?[]:changed,changedTouches:changed});
@@ -148,27 +156,50 @@ function onTouch(type,cb){
 window.__xqRC=window.__xqRC||{on:true,ms:10};
 try{var rcSaved=JSON.parse(localStorage.getItem('xq-rightclick')||'null');if(rcSaved)window.__xqRC=rcSaved;}catch(_){}
 (function(){
-  var timer=null,pos=null;
+  var timer=null,pos=null,downAt=0,toggled=false,count=0,upTimer=null;
   function cfg(){var c=window.__xqRC||{};return{on:c.on!==false,ms:Math.max(5,Math.min(1000,Number(c.ms)||10))};}
   function fire(){
     if(!pos)return;
-    ['mousedown','mouseup'].forEach(function(t){
-      canvas.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,button:0,buttons:t==='mousedown'?1:0,
-        clientX:pos.x,clientY:pos.y,screenX:pos.x,screenY:pos.y}));
-    });
+    count++;
+    /* 直接调游戏注册的 wx 触摸回调（与真手指同路），合成鼠标事件会被
+       Cocos 适配层按 isTrusted/按钮状态过滤，实测无效。start/end 间隔一帧，
+       避免同 tick 起落被按钮逻辑当无效点击丢弃。 */
+    fireTouchCbs('start',pos.x,pos.y);
+    var p={x:pos.x,y:pos.y};
+    upTimer=setTimeout(function(){fireTouchCbs('end',p.x,p.y);},16);
+    /* 兜底：若游戏没注册 wx 触摸回调（走 DOM 事件），补发合成鼠标 */
+    if(!touchCbs.start.length){
+      ['mousedown','mouseup'].forEach(function(t){
+        var ev=new MouseEvent(t,{bubbles:true,cancelable:true,button:0,buttons:t==='mousedown'?1:0,
+          clientX:pos.x,clientY:pos.y,screenX:pos.x,screenY:pos.y});
+        ev.__xqSynthetic=true;canvas.dispatchEvent(ev);
+      });
+    }
   }
-  function stop(){if(timer){clearInterval(timer);timer=null;log('rightclick stop');}}
-  canvas.addEventListener('mousedown',function(e){
+  function stop(why){if(timer){clearInterval(timer);timer=null;log('rightclick stop count='+count+' '+(why||''));}toggled=false;}
+  function start(e){
+    var c=cfg();pos={x:e.clientX,y:e.clientY};count=0;fire();
+    timer=setInterval(fire,c.ms);
+    log('rightclick start ms='+c.ms+' at '+pos.x+','+pos.y+' touchCbs='+touchCbs.start.length);
+  }
+  /* 监听挂 window 捕获层：游戏覆盖层/canvas 替换都挡不住右键 */
+  window.addEventListener('mousedown',function(e){
     if(e.button!==2)return;
-    var c=cfg();if(!c.on)return;
-    e.preventDefault();pos={x:e.clientX,y:e.clientY};stop();fire();
-    timer=setInterval(fire,c.ms);log('rightclick start ms='+c.ms+' at '+pos.x+','+pos.y);
-  },{passive:false});
-  canvas.addEventListener('mousemove',function(e){if(timer)pos={x:e.clientX,y:e.clientY};});
-  window.addEventListener('mouseup',function(e){if(e.button===2)stop();});
-  canvas.addEventListener('mouseleave',stop);
-  window.addEventListener('blur',stop);
-  canvas.addEventListener('contextmenu',function(e){if(cfg().on)e.preventDefault();});
+    if(!cfg().on)return;
+    e.preventDefault();e.stopPropagation();
+    if(timer&&toggled){stop('toggle-off');return;}
+    downAt=Date.now();toggled=false;stop('restart');start(e);
+  },{capture:true,passive:false});
+  window.addEventListener('mousemove',function(e){if(timer)pos={x:e.clientX,y:e.clientY};},{capture:true});
+  window.addEventListener('mouseup',function(e){
+    if(e.button!==2||!timer)return;
+    /* 按住>=250ms 松开停；快速单击则切换为持续连点，再右键一次停 */
+    if(Date.now()-downAt>=250)stop('release');
+    else{toggled=true;log('rightclick toggle-on');}
+  },{capture:true});
+  window.addEventListener('blur',function(){stop('blur');});
+  window.addEventListener('contextmenu',function(e){if(cfg().on){e.preventDefault();e.stopPropagation();}},{capture:true});
+  log('rightclick ready');
 })();
 function stubObj(){return{show:function(){},hide:function(){},destroy:function(){},onTap:function(){},offTap:function(){},
   play:function(){},pause:function(){},stop:function(){},seek:function(){},
