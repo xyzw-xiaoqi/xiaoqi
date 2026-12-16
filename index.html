@@ -589,7 +589,7 @@
         <p class="bg-status" id="bgStatus" role="status"></p>
       </section>
 
-      <input type="file" id="file" class="filepick" multiple aria-label="选择 bin 文件，可多选" />
+      <input type="file" id="file" class="hidden" multiple aria-label="选择 bin 文件，可多选" />
       <input type="file" id="configFile" class="hidden" accept=".json,application/json" aria-label="选择要导入的配置文件" />
       <label class="drop" id="drop" for="file">
         <b id="dropTitle">点这里导入 bin（可多选）</b>
@@ -743,13 +743,8 @@
 
     <section class="card">
       <div class="taskhead">
-        <h2>每日任务（10 项）</h2>
+        <h2>附加日常</h2>
         <span class="optsummary" id="optSummary">附加日常已开 5/5</span>
-      </div>
-      <ul class="tasks" id="taskList"></ul>
-      <div class="subhead">
-        <h3>附加日常</h3>
-        <span class="dim">开始执行时一起跑</span>
         <span class="subhead-btns">
           <button type="button" id="optAllOn">全开</button>
           <button type="button" id="optAllOff">全关</button>
@@ -760,7 +755,7 @@
         <label for="arenaCount">竞技场本次打</label>
         <span class="arena-set"><input type="number" id="arenaCount" value="3" min="0" max="10" /><span>场</span></span>
       </div>
-      <p class="hint">进度来自当前连接的角色。已完成的自动跳过；没开放或超时的直接跳过下一项，不卡；一个号跑完直接跑下一个号。</p>
+      <p class="hint">开始执行时一起跑。已完成的自动跳过；没开放或超时的直接跳过下一项，不卡；一个号跑完直接跑下一个号。</p>
     </section>
 
     <section class="card">
@@ -2635,7 +2630,7 @@ function setProgress(done,total,text){
   $("progressText").textContent=text||("进度 "+done+"/"+total+"（"+pct+"%）");
 }
 function buildTaskList(){
-  const list=$("taskList");list.innerHTML="";state.taskEls.clear();
+  const list=$("taskList");state.taskEls.clear();if(!list)return;list.innerHTML="";
   for(const task of DAILY_TASKS){
     const li=document.createElement("li");li.className="task";
     const icon=document.createElement("span");icon.className="taskicon";icon.textContent="·";
