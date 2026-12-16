@@ -256,7 +256,7 @@ var wxTarget={
           if(d&&typeof d==='object'){info=' keys='+Object.keys(d).join(',');['code','error','errCode'].forEach(function(k){if(d[k]!==undefined)info+=' '+k+'='+String(d[k]).slice(0,80);});if(msg&&msg.cmd!==undefined)info+=' cmd='+msg.cmd;}
         }catch(e){info=' bonErr='+(e&&e.message||e);}
         log('wx.request login resp '+lm+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
-        try{o.success&&o.success({data:ab,statusCode:r.status,header:{},errMsg:'request:ok'});}catch(e){log('wx.request login success throw '+e);}
+        try{o.success&&o.success({data:ab,statusCode:r.status,header:{},errMsg:'request:ok'});log('wx.request login success returned '+lm);}catch(e){log('wx.request login success throw '+e);}
         o.complete&&o.complete({});
       });})
       .catch(function(e){log('wx.request login forward fail '+lm+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
