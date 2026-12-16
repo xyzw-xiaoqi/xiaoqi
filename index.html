@@ -337,40 +337,67 @@
   @media(min-width:640px){.batchhead h1{font-size:34px}}
   .batch-mascot{width:58px;height:58px;object-fit:cover;object-position:50% 15%;border-radius:18px;
     border:3px solid #fff;box-shadow:0 8px 18px rgba(43,32,110,.35);transform:rotate(-2deg)}
-  .sched{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:rgba(255,255,255,.97);
+  .sched{order:4;flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:rgba(255,255,255,.97);
     border-radius:16px;padding:10px 14px;font-size:14px;box-shadow:0 8px 20px rgba(43,32,110,.25)}
   .sched .dim{color:var(--dim)}
   .sched button{border-radius:10px;padding:5px 12px;min-height:38px}
-  .batch-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .batch-actions{order:3;margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
   .batch-actions button{padding:9px 20px;font-size:15.5px;border-radius:14px}
+  @media(max-width:899px){
+    .batch-actions{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-left:0}
+    .batch-actions button{padding:9px 4px;font-size:14.5px;white-space:nowrap}
+    .batch-actions #backBtn{grid-column:span 2}
+    .sched button{flex:1 1 42%}
+  }
   button.startbtn{background:linear-gradient(180deg,#74cc74,#5cb85c);border-color:transparent;color:#fff;font-weight:700}
   button.stopbtn{background:linear-gradient(180deg,#ef8f8f,#e57373);border-color:transparent;color:#fff;font-weight:700}
-  .batchroles{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr;gap:2px 32px}
-  @media(min-width:640px){.batchroles{grid-template-columns:1fr 1fr}}
-  .batchitem{display:flex;align-items:center;gap:8px;padding:4px 0}
-  .batchitem label{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:42px;cursor:pointer;font-size:14.5px}
-  .batchitem input{width:21px;height:21px;accent-color:var(--green);flex:none}
-  .batchitem .bname{word-break:break-all}
-  .batchitem .rstate{font-size:12.5px}
-  .gearbtn{padding:4px 11px;min-height:38px;border-radius:10px;flex:none}
+  /* 批量页左右排版：宽屏左账号+进度、右功能+日志；手机账号/功能都两列并排，不再一列往下堆 */
+  .batch-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:16px;align-items:start}
+  @media(min-width:900px){
+    .batch-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+    .batch-accounts{grid-column:1}
+    .batch-progress{grid-column:1}
+    .batch-funcs{grid-column:2;grid-row:1}
+    .batch-log{grid-column:2}
+  }
+  .batchroles{list-style:none;margin:12px 0 0;padding:0;display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .batchroles>.dim{grid-column:1/-1}
+  .batchitem{display:flex;align-items:flex-start;gap:5px;padding:9px 7px 9px 10px;min-width:0;
+    border:1.5px solid var(--border);border-radius:14px;background:rgba(255,255,255,.72)}
+  .batchitem.checked{border-color:#8fd6a8;background:#f2fbf5}
+  .batchitem label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;
+    flex:1;min-width:0;min-height:42px;cursor:pointer;font-size:14.5px}
+  .batchitem input{width:21px;height:21px;margin-top:1px;accent-color:var(--green);flex:none}
+  .batchitem .bmain{min-width:0}
+  .batchitem .bname{display:block;font-weight:600;font-size:14px;line-height:1.35;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .batchitem .bmeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:4px}
+  .batchitem .servertag{padding:1px 6px;font-size:11.5px}
+  .batchitem .rstate{font-size:11.5px;line-height:1.45;white-space:normal;word-break:break-word}
+  .gearbtn{padding:2px 7px;min-width:33px;min-height:36px;border-radius:10px;flex:none}
   .gearpanel{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#f6f5ff;border-radius:14px;
     padding:12px 14px;margin-top:10px;font-size:14.5px}
   label.allcheck{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;min-height:40px;cursor:pointer}
   label.allcheck input{width:21px;height:21px;accent-color:var(--green)}
   .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .dim{color:var(--dim);font-size:14px}
-  .functabs{display:flex;flex-wrap:wrap;gap:6px 20px;border-bottom:2px solid var(--border);margin-top:10px}
-  .functabs button{border:none;background:none;box-shadow:none;border-radius:0;padding:8px 3px;min-height:42px;
-    font-size:15.5px;color:var(--text);border-bottom:3px solid transparent;margin-bottom:-2px}
+  .functabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:2px solid var(--border);margin-top:10px}
+  @media(min-width:900px){.functabs{grid-template-columns:repeat(7,minmax(0,1fr))}}
+  .functabs button{border:none;background:none;box-shadow:none;border-radius:0;padding:8px 2px;min-height:42px;
+    font-size:15.5px;color:var(--text);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
   .functabs button.on{color:var(--green-d);font-weight:700;border-bottom-color:var(--green)}
-  .funcchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-  button.funcchip{border-radius:12px;padding:7px 15px;color:var(--dim)}
+  .funcchips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+  @media(min-width:900px){.funcchips{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .funcchips button{width:100%;min-height:46px;line-height:1.35;white-space:normal}
+  button.funcchip{border-radius:12px;padding:7px 10px;color:var(--dim)}
   button.funcchip.on{border-color:var(--green);background:#eefaf2;color:var(--green-d);font-weight:700;
     box-shadow:0 3px 0 rgba(22,163,74,.25)}
-  button.actionchip{border-radius:12px;padding:7px 15px;color:var(--text);background:#fff}
+  button.actionchip{border-radius:12px;padding:7px 10px;color:var(--text);background:#fff}
   button.actionchip:hover{border-color:#8fd6a8;color:var(--green-d)}
-  .func-inline{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .func-inline input[type=number]{width:92px}
+  .func-inline{display:flex;align-items:center;gap:8px;min-width:0}
+  .func-inline button{flex:1;min-width:0}
+  .func-inline input[type=number]{width:72px;flex:none}
   .func-inline select,.func-config select,.template-form select{font:inherit;font-size:14.5px;padding:8px 10px;
     border-radius:12px;border:1.5px solid var(--border);min-height:44px;background:#fff;color:var(--text)}
   .func-config{margin-top:14px;border:2px solid #bfe3c8;background:linear-gradient(180deg,#f7fdf8,#f0faf3);
@@ -720,7 +747,8 @@
       </div>
     </div>
 
-    <section class="card">
+    <div class="batch-grid">
+    <section class="card batch-accounts">
       <h2>账号列表</h2>
       <div class="row" style="margin-top:8px">
         <label class="allcheck"><input type="checkbox" id="batchAll" /> 全选</label>
@@ -731,7 +759,7 @@
       <p class="hint">这里只显示已点亮的号，每个号后面是连接时自动同步的今日日常状态。开始执行后按列表顺序逐个跑，一个跑完再跑下一个；没勾的不会动。</p>
     </section>
 
-    <section class="card">
+    <section class="card batch-funcs">
       <h2>批量功能列表</h2>
       <div class="functabs" id="funcTabs">
         <button type="button" data-tab="日常" class="on" aria-pressed="true">日常</button>
@@ -747,7 +775,7 @@
       <p class="hint" id="funcHint">点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
     </section>
 
-    <section class="card">
+    <section class="card batch-progress">
       <h2>执行进度</h2>
       <div class="row" style="margin-top:10px">
         <span class="pill off" id="connPill">未同步</span>
@@ -783,7 +811,7 @@
       <p class="hint">开始执行时一起跑。已完成的自动跳过；没开放或超时的直接跳过下一项，不卡；一个号跑完直接跑下一个号。</p>
     </section>
 
-    <section class="card">
+    <section class="card batch-log">
       <div class="loghead">
         <h2>运行日志</h2>
         <div class="row">
@@ -793,6 +821,7 @@
       </div>
       <div id="log" aria-live="polite"></div>
     </section>
+    </div>
   </div>
 
   <p class="foot hidden" id="footNote">说明：任务逐个直接发指令执行，已完成的自动跳过；答题题库与协议细节参考开源项目 datouy/xyzw-game-manager（MIT）与 yi51/xyzw_web_helper。自动化有被游戏判定违规的风险，请自行评估。</p>
@@ -2468,21 +2497,27 @@ function renderBatchRoles(){
     list.appendChild(li);
   }
   for(const entry of lit){
-    const li=document.createElement("li");li.className="batchitem";
+    const li=document.createElement("li");
+    li.className="batchitem"+(entry.batchChecked?" checked":"");
     const label=document.createElement("label");
     const input=document.createElement("input");input.type="checkbox";
     input.checked=!!entry.batchChecked;input.disabled=state.running;
     input.setAttribute("aria-label","执行账号 "+entry.name);
+    const bmain=document.createElement("span");bmain.className="bmain";
     const bname=document.createElement("span");bname.className="bname";
     bname.textContent=entryDisplayName(entry);
-    label.appendChild(input);label.appendChild(bname);
-    if(entry.serverId!=null)label.appendChild(serverTag(entry));
+    bname.title=entryDisplayName(entry);
+    const bmeta=document.createElement("span");bmeta.className="bmeta";
+    if(entry.serverId!=null)bmeta.appendChild(serverTag(entry));
     const st=document.createElement("span");
     st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
     st.textContent=(entry.runText||"已点亮")+(entrySyncToday(entry)?(" · "+entrySyncShort(entry)):"");
-    label.appendChild(st);
+    bmeta.appendChild(st);
+    bmain.appendChild(bname);bmain.appendChild(bmeta);
+    label.appendChild(input);label.appendChild(bmain);
     input.addEventListener("change",()=>{
       entry.batchChecked=input.checked;
+      li.classList.toggle("checked",input.checked);
       if(input.checked&&entrySyncToday(entry)){setLastSyncFromEntry(entry);showSyncUI(!!state.agent);}
       else if(!input.checked&&state.lastSync&&state.lastSync.key===entry.key){
         const next=batchSelected().find(e=>entrySyncToday(e));
@@ -3534,8 +3569,8 @@ async function runDailyOnce(entry){
       let done=0;
       for(let i=0;i<3;i++){
         throwIfStopped();
-        const r=await agent.sendNoReply("artifact_lottery",{type:1,lotteryNumber:1,newFree:true},1200);
-        if(r.code&&r.code!==0){log("普通钓鱼第 "+(i+1)+" 次失败："+(r.error||ERROR_TEXT[r.code]||r.code),"warn");break;}
+        try{await fishLottery(agent,1,1);}
+        catch(e){log("普通钓鱼第 "+(i+1)+" 次失败："+e.message,"warn");break;}
         done++;await sleep(120);
       }
       return "普通钓鱼完成 "+done+"/3 次";
@@ -4036,6 +4071,16 @@ async function runBatchAction(label,fn){
     renderBatchRoles();renderRoles();updateButtons();buildFuncChips();
   }
 }
+/* 钓鱼指令服务器只回 syncresp、没有 artifact_lotteryresp，必须走 sendNoReply；
+   之前月度/批量钓鱼用 send 等回执，每次等到超时就整段失败，看起来像不会做。 */
+async function fishLottery(agent,type,count){
+  const r=await agent.sendNoReply("artifact_lottery",{type,lotteryNumber:count,newFree:true},1500);
+  if(r.code&&r.code!==0){
+    const err=new Error(r.error||ERROR_TEXT[r.code]||("钓鱼失败，错误码 "+r.code));
+    err.code=r.code;throw err;
+  }
+  return r;
+}
 async function claimArtifactExchange(agent,role){
   let points=Number(((role&&role.statistics)||{})["artifact:point"]||0);
   if(!points){
@@ -4048,14 +4093,22 @@ async function claimArtifactExchange(agent,role){
   let claimed=0;
   for(let k=0;k<exchangeCount;k++){
     throwIfStopped();
-    try{
-      await agent.send("artifact_exchange",{},8000);
-      claimed++;
-    }catch(e){
-      log("领取钓鱼累计奖励失败（第 "+(k+1)+" 次）："+e.message,"warn");
+    const r=await agent.sendNoReply("artifact_exchange",{},900);
+    if(r.code&&r.code!==0){
+      log("领取钓鱼累计奖励失败（第 "+(k+1)+" 次）："+(r.error||ERROR_TEXT[r.code]||r.code),"warn");
       break;
     }
-    await sleep(200);
+    claimed++;
+    await sleep(150);
+  }
+  if(claimed){
+    /* 回读积分确认真的领到了，别把没回执当成功乱报 */
+    try{
+      const fresh=await readRole(agent);
+      const left=Number(((fresh&&fresh.statistics)||{})["artifact:point"]||0);
+      const actual=Math.max(0,Math.floor((points-left)/20));
+      if(actual!==claimed)claimed=actual;
+    }catch(_){}
   }
   if(claimed)log("钓鱼累计奖励领取 "+claimed+" 次。","ok");
   return claimed;
@@ -5041,10 +5094,21 @@ async function actBatchFish(agent,role,fishType,count){
   let fished=0;
   for(let left=usable;left>0;left-=10){
     throwIfStopped();
-    await agent.send("artifact_lottery",{type:fishType,lotteryNumber:10,newFree:true},12000);
+    await fishLottery(agent,fishType,10);
     fished+=10;
-    await sleep(250);
+    if(fished%50===0)log("批量钓鱼已钓 "+fished+"/"+usable+" 次…");
+    await sleep(200);
   }
+  /* 回读鱼竿库存确认真的钓了 */
+  try{
+    const after=await readRole(agent);
+    const leftRods=itemQty(after,rodId);
+    const actual=Math.max(0,have-leftRods);
+    if(actual!==fished){
+      log("回读验证："+rodName+"从 "+have+" 变到 "+leftRods+"，实际钓了 "+actual+" 次。",actual?"ok":"warn");
+      fished=actual;
+    }
+  }catch(_){}
   const claimed=await claimArtifactExchange(agent,null);
   return "批量钓鱼完成 "+fished+" 次"+(claimed?"，累计奖励领 "+claimed+" 次":"");
 }
@@ -5178,11 +5242,20 @@ async function actTopUpFish(agent,role){
   const target=320,shouldBe=target; /* 月度做到满：普通钓鱼直接补满 320 次，不按日期比例 */
   const readProgress=async()=>{
     const res=await agent.send("activity_get",{},10000);
-    const info=res&&res.activity&&res.activity.myMonthInfo;
-    const entry=info&&(info["2"]||info[2]);
-    return Number((entry&&entry.num)||0);
+    const info=res&&res.activity&&(res.activity.myMonthInfo||res.activity.monthInfo);
+    let entry=info&&(info["2"]||info[2]);
+    if(!entry&&Array.isArray(info))
+      entry=info.find(x=>x&&(Number(x.id)===2||Number(x.type)===2||Number(x.activityId)===2));
+    if(!entry)return null;
+    const v=entry.num!=null?entry.num:(entry.count!=null?entry.count:entry.value);
+    return Number(v)||0;
   };
   let progress=await readProgress();
+  if(progress==null){
+    log("月度钓鱼进度没读到（activity_get 里没有普通钓鱼那一项），按 0/"+target+" 补，钓的过程中用鱼竿库存验证。","warn");
+    progress=0;
+  }
+  const startProgress=progress;
   log("月度普通钓鱼进度 "+progress+"/"+target+"，本次直接补满 "+target+" 次。");
   if(progress>=shouldBe)return "月度普通钓鱼已满 "+progress+"/"+target+"，不用补";
   const current=await readRole(agent);
@@ -5190,16 +5263,18 @@ async function actTopUpFish(agent,role){
   const freeTime=Number(((current.statisticsTime)||{})["artifact:normal:lottery:time"]||0);
   let fished=0;
   if(freeTime<dayStart){
-    for(let i=0;i<3&&progress+fished<shouldBe;i++){
+    for(let i=0;i<3&&startProgress+fished<shouldBe;i++){
       throwIfStopped();
       try{
-        await agent.send("artifact_lottery",{lotteryNumber:1,newFree:true,type:1},10000);
+        await fishLottery(agent,1,1);
         fished++;
-      }catch(e){log("免费钓鱼失败："+e.message,"warn");break;}
+      }catch(e){log("免费钓鱼失败："+e.message+"，改用鱼竿补。","warn");break;}
       await sleep(200);
     }
     if(fished)log("免费钓鱼 "+fished+" 次。","ok");
-    progress=await readProgress();
+    const afterFree=await readProgress().catch(()=>null);
+    if(afterFree!=null)progress=afterFree;
+    else progress=startProgress+fished;
   }
   let need=shouldBe-progress;
   if(need>0){
@@ -5207,14 +5282,45 @@ async function actTopUpFish(agent,role){
     const rods=itemQty(fresh,1011);
     const usable=Math.min(need,rods);
     log("还差 "+need+" 次，普通鱼竿库存 "+rods+" 个，用 "+usable+" 个补齐。");
-    for(let left=usable;left>0;){
+    if(usable<=0)
+      return "普通钓鱼没补：还差 "+need+" 次，但普通鱼竿库存 0 个，攒够鱼竿再点一次";
+    let left=usable,verified=false;
+    while(left>0){
       throwIfStopped();
       const batch=Math.min(10,left);
-      await agent.send("artifact_lottery",{lotteryNumber:batch,newFree:true,type:1},12000);
+      try{
+        await fishLottery(agent,1,batch);
+      }catch(e){
+        if(batch>1&&batch<10){
+          /* 尾数不满 10 一次钓被拒就逐个钓 */
+          log("一次钓 "+batch+" 次被拒（"+e.message+"），改逐个钓。","warn");
+          for(let i=0;i<batch;i++){throwIfStopped();await fishLottery(agent,1,1);await sleep(150);}
+        }else throw e;
+      }
       fished+=batch;left-=batch;
-      await sleep(250);
+      if(!verified){
+        /* 第一批就回读验证：鱼竿或月度进度任一有变化才继续，避免指令没生效还空转 */
+        verified=true;
+        await sleep(300);
+        let rodsNow=null,progressNow=null;
+        try{rodsNow=itemQty(await readRole(agent),1011);}catch(_){}
+        progressNow=await readProgress().catch(()=>null);
+        const rodsMoved=rodsNow!=null&&rodsNow<rods;
+        const progressMoved=progressNow!=null&&progressNow>progress;
+        if(progressNow!=null)progress=progressNow;
+        if(!rodsMoved&&!progressMoved)
+          throw new Error("钓鱼指令发了但鱼竿库存和月度进度都没变（鱼竿 "+rods+"→"+(rodsNow==null?"没读到":rodsNow)+
+            "，进度 "+progress+"/"+target+"），先停下，进游戏看普通钓鱼能不能手动钓");
+        log("回读验证通过：普通鱼竿 "+rods+"→"+(rodsNow==null?"没读到":rodsNow)+
+          "，月度进度 "+(progressNow==null?"没读到":progressNow+"/"+target)+"，继续补满。","ok");
+      }
+      if(fished%50<10&&left>0)
+        log("月度钓鱼已钓 "+fished+" 次，还剩 "+left+" 次…");
+      await sleep(200);
     }
-    progress=await readProgress();
+    const finalProgress=await readProgress().catch(()=>null);
+    if(finalProgress!=null)progress=finalProgress;
+    else progress=Math.min(target,startProgress+fished);
   }
   const claimed=await claimArtifactExchange(agent,null);
   return "普通钓鱼补满完成：本次钓 "+fished+" 次，月度进度 "+progress+"/"+target+
