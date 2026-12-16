@@ -3088,6 +3088,7 @@ async function runBlackMarket(agent){
   return "黑市已按采购清单购买（"+blackMarketSummary(cfg)+"）";
 }
 async function runGenie(agent,role){
+  try{role=await readRole(agent);}catch(e){/*刷新失败用旧快照继续*/}
   const dailyTime=Number((role.dailyTask&&role.dailyTask.dailyTime)||0);
   const dayStart=dailyTime||Math.floor(new Date().setHours(0,0,0,0)/1000);
   const statistics=role.statistics||{},statisticsTime=role.statisticsTime||{};
@@ -3104,7 +3105,10 @@ async function runGenie(agent,role){
       const params=genieId===5?{genieId,sweepCnt:1}:{genieId};
       await agent.send("genie_sweep",params,8000);
       swept++;log(names[genieId]+"免费扫荡完成。","ok");
-    }catch(e){failed++;log(names[genieId]+"扫荡失败（继续下一个国家）："+e.message,"warn");}
+    }catch(e){
+      if(/已|次数|上限|不足|未开启|没有可/.test(e.message)){skipped++;log(names[genieId]+"今天已扫过/不可扫，跳过（"+e.message+"）。");}
+      else{failed++;log(names[genieId]+"扫荡失败（继续下一个国家）："+e.message,"warn");}
+    }
     await sleep(120);
   }
   const buyKey="genie:sweep:buy";
@@ -5783,6 +5787,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217b";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261217c";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
