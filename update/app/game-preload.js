@@ -218,7 +218,7 @@
           if (li && li.info) {
             log('comb-login bypass combUser len=' + String(li.info).length);
             var cu; try { cu = JSON.parse(li.info); } catch (_) { cu = li.info; }
-            var sdk = (cu && cu.combSdkInfo) || { uniqueId: (cu && cu.uniqueId) || '', userId: (cu && cu.userId) || '', isAuth: true, hasUserInfo: true, isNewUser: false };
+            var sdk = (cu && cu.combSdkInfo) || { uniqueId: (li.deviceUniqueId || (cu && cu.uniqueId) || ''), userId: (li.userId || li.roleId || (cu && cu.userId) || ''), isAuth: true, hasUserInfo: true, isNewUser: false };
             return Promise.resolve(new Response(JSON.stringify({
               meta: { errCode: 0, errMsg: 'success' },
               data: { combUser: cu, combSdkInfo: sdk, envCombSdkInfo: null, isNewUser: false }

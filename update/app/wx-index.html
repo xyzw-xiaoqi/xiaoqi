@@ -12,6 +12,8 @@ function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
 window.GameGlobal=window;
+try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false;}});Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'visible';}});document.hasFocus=function(){return true;};}catch(e){log('visibility override fail '+e);}
+log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
@@ -79,7 +81,7 @@ var fsm={
     if(!buf)throw fsErr('readFileSync:fail '+p);
     return enc?new TextDecoder().decode(new Uint8Array(buf)):buf;
   },
-  readFile:function(o){
+  readFile:function(o){log('fsm.readFile '+o.filePath);
     fetch(o.filePath).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return o.encoding?r.text():r.arrayBuffer();})
     .then(function(d){o.success&&o.success({data:d});o.complete&&o.complete({});})
     .catch(function(e){o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
@@ -235,7 +237,7 @@ var wxTarget={
           log('comb-login bypass (wx.request) combUser len='+String(li.info).length+' infoHead='+String(li.info).slice(0,1));
           try{var pi=JSON.parse(li.info);log('info keys='+(pi&&typeof pi==='object'?Object.keys(pi).join(','):'not-object'));}catch(e){log('info not json');}
           var cu=pi&&typeof pi==='object'?pi:li.info;
-          var sdk=(cu&&cu.combSdkInfo)||{uniqueId:(cu&&cu.uniqueId)||'',userId:(cu&&cu.userId)||'',isAuth:true,hasUserInfo:true,isNewUser:false};
+          var sdk=(cu&&cu.combSdkInfo)||{uniqueId:(li.deviceUniqueId||(cu&&cu.uniqueId)||''),userId:(li.userId||li.roleId||(cu&&cu.userId)||''),isAuth:true,hasUserInfo:true,isNewUser:false};log('combSdkInfo uniqueId='+(sdk.uniqueId?'yes':'no')+' userId='+(sdk.userId?'yes':'no'));
           var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:cu,combSdkInfo:sdk,envCombSdkInfo:null,isNewUser:false}};
           setTimeout(function(){o.success&&o.success({data:resp,statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);
           return{abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
@@ -257,7 +259,7 @@ var wxTarget={
         }catch(e){info=' bonErr='+(e&&e.message||e);}
         log('wx.request login resp '+lm+' status='+r.status+' len='+ab.byteLength+' ms='+(Date.now()-t0)+info);
         var res={data:ab,statusCode:r.status,header:{},cookies:[],errMsg:'request:ok'};
-        try{o.success&&o.success(res);log('wx.request login success returned '+lm);}catch(e){log('wx.request login success throw '+e);}
+        try{o.success&&o.success(res);log('wx.request login success returned '+lm);if(lm==='authuser'){[1000,3000,6000].forEach(function(ms){setTimeout(function(){log('heartbeat +'+ms+'ms hidden='+document.hidden+' state='+document.visibilityState);},ms);});}}catch(e){log('wx.request login success throw '+e);}
         try{o.complete&&o.complete(res);}catch(e){log('wx.request login complete throw '+e);}
       });})
       .catch(function(e){log('wx.request login forward fail '+lm+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
@@ -277,7 +279,7 @@ var wxTarget={
     }).catch(function(e){log('wx.request fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
   },
-  downloadFile:function(o){ if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
+  downloadFile:function(o){log('wx.downloadFile '+String(o.url||'').slice(0,140)); if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onProgressUpdate:function(){},offProgressUpdate:function(){},onHeadersReceived:function(){}};
     fetch(o.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
     .then(function(buf){var p=o.filePath||('wxfile://tmp/'+Date.now());memFS[p]=buf;

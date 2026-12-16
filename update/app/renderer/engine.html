@@ -5967,7 +5967,7 @@ init();
       if(!payload)return null;
       return {platformExt:payload.platformExt,info:typeof payload.info==='string'?payload.info:JSON.stringify(payload.info),
         serverId:e.serverId!=null?String(e.serverId):(payload.serverId!=null?String(payload.serverId):undefined),
-        Isolate:payload.Isolate,platform:payload.platform,binHex:(function(){var buf=e.serverId!=null?buildRoleBin(payload,e.serverId):(e.bin.buffer||buildRoleBin(payload,payload.serverId));return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');})()};},
+        Isolate:payload.Isolate,platform:payload.platform,deviceUniqueId:payload.deviceUniqueId||'',scene:payload.scene,referrerInfo:payload.referrerInfo||'',roleId:e.roleId!=null?String(e.roleId):'',binHex:(function(){var buf=e.serverId!=null?buildRoleBin(payload,e.serverId):(e.bin.buffer||buildRoleBin(payload,payload.serverId));return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');})()};},
     pendingCancelBin:function(id){state.pendingBins=state.pendingBins.filter(b=>b.id!==id);
       renderPending();renderRoles();updateButtons();push();}
   };
