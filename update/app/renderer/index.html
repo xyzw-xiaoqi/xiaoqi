@@ -566,8 +566,16 @@ function bindSettings(){
     el.onclick=()=>{S[k]=el.dataset.v;saveS();bindSettings();};
   });
   $("bossKey").value=S.bossKey||"";
-  $("syncState").textContent=S.syncOn?"状态：已开启（桌面版生效）":"状态：未分组 · 未设置主窗口";
+  updateSyncState();
   renderTopBtns();updateCacheSize();
+}
+function mainWinKey(){try{return localStorage.getItem("xq-main-window")||"";}catch(_){return "";}}
+function updateSyncState(){
+  const el=$("syncState");if(!el)return;
+  const mk=mainWinKey();const a=accounts.find(x=>x.key===mk);
+  el.textContent=!mk?"状态：未设置主窗口（点游戏窗标题栏 👑 设为主窗口）"
+    :(S.syncOn?"状态：同步中 · 主窗口「"+acctName(a||{key:mk})+"」，操作同步到其他游戏窗"
+             :"状态：已暂停 · 主窗口「"+acctName(a||{key:mk})+"」（点开启恢复同步）");
 }
 function syncNums(k){document.querySelectorAll(`[data-setnum="${k}"]`).forEach(n=>n.value=S[k]);}
 const TOP_BTNS=["切号","同步","静音","刷新","截图","录制","代理","脚本","最小化","关闭"];
@@ -578,8 +586,8 @@ function renderTopBtns(){
     S.topBtns[c.dataset.top]=c.checked;saveS();});
 }
 document.querySelectorAll("[data-desk]").forEach(b=>b.onclick=()=>toast("这个在桌面版生效，预览版先看界面"));
-$("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast("窗口同步已开（桌面版生效）");};
-$("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();};
+$("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast(mainWinKey()?"窗口同步已开，主窗口操作同步到其他窗":"窗口同步已开，再点游戏窗标题栏 👑 设主窗口");};
+$("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();toast("窗口同步已暂停");};
 $("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("游戏功能设置已重置");};
 $("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("窗口设置已恢复默认");};
 $("renderReset").onclick=()=>{["renderScheme","force1x","softRender","bgLowRender","gpuRecover","unfocusDrop","unfocusFps","memGuardOn","memGuardMb"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("渲染设置已恢复默认");};
@@ -1135,6 +1143,96 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     const targets=only?[only]:[...document.querySelectorAll('.gameCard webview')];
     targets.forEach(w=>{try{w.executeJavaScript(js);}catch(_){}});
   };
+
+  // ===== 主窗口同步：标题栏 👑 设主窗口，主窗点击/拖动/滚轮同步到其他游戏窗 =====
+  const SYNC_GUEST=function(isMain){
+    if(!window.__xqSync){
+      var st={main:false,queue:[],lastMove:0};
+      window.__xqSync=st;
+      function canvas(){return document.getElementById('GameCanvas');}
+      function norm(e){var c=canvas();if(!c)return null;var r=c.getBoundingClientRect();
+        if(!r.width||!r.height)return null;
+        return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};}
+      ['mousedown','mousemove','mouseup','wheel'].forEach(function(t){
+        window.addEventListener(t,function(e){
+          if(!st.main)return;
+          var c=canvas();if(!c||e.target!==c)return;
+          if(t!=='wheel'&&e.button===2)return; // 右键留给连点
+          if(t==='mousemove'&&!(e.buttons&1))return;
+          var now=Date.now();
+          if(t==='mousemove'){if(now-st.lastMove<16)return;st.lastMove=now;}
+          var n=norm(e);if(!n)return;
+          st.queue.push({t:t,x:n.x,y:n.y,b:e.button||0,bs:e.buttons||0,dy:e.deltaY||0});
+          if(st.queue.length>600)st.queue.splice(0,st.queue.length-600);
+        },true);
+      });
+      st.apply=function(list){
+        var c=canvas();if(!c||!list)return 0;var r=c.getBoundingClientRect();var n=0;
+        list.forEach(function(ev){
+          var cx=r.left+ev.x*r.width,cy=r.top+ev.y*r.height;
+          var opt={bubbles:true,cancelable:true,button:ev.b||0,
+            buttons:ev.t==='mousedown'?1:(ev.t==='mouseup'?0:(ev.bs||0)),
+            clientX:cx,clientY:cy,screenX:cx,screenY:cy};
+          if(ev.t==='wheel')c.dispatchEvent(new WheelEvent('wheel',Object.assign({deltaY:ev.dy||0},opt)));
+          else c.dispatchEvent(new MouseEvent(ev.t,opt));
+          n++;
+        });
+        return n;
+      };
+      try{console.log('[xq] sync guest ready');}catch(_){}
+    }
+    window.__xqSync.main=!!isMain;
+    if(!isMain)window.__xqSync.queue.length=0;
+    return window.__xqSync.main;
+  };
+  function syncInject(wv,isMain){
+    try{return wv.executeJavaScript('('+SYNC_GUEST.toString()+')('+!!isMain+')');}catch(_){return Promise.resolve();}
+  }
+  function mainKey(){try{return localStorage.getItem('xq-main-window')||'';}catch(_){return '';}}
+  function paintCrowns(){
+    const mk=mainKey();
+    views.forEach((card,k)=>{
+      const b=card.querySelector('.crown');if(!b)return;
+      const on=k===mk;
+      b.textContent=on?'👑':'♔';
+      b.title=on?'主窗口（同步中）· 再点取消':'设为主窗口，操作同步到其他窗';
+      b.style.cssText=on?'background:#f5b301;color:#fff;font-size:15px':'opacity:.65;font-size:15px';
+      card.style.outline=on?'3px solid #f5b301':'';
+      card.style.outlineOffset=on?'-3px':'';
+    });
+    try{updateSyncState();}catch(_){}
+  }
+  window.__xqSetMain=function(key){
+    const cur=mainKey();
+    const next=cur===key?'':key;
+    try{if(next)localStorage.setItem('xq-main-window',next);else localStorage.removeItem('xq-main-window');}catch(_){}
+    if(next){try{const st=uiSettings();st.syncOn=true;localStorage.setItem('xq-ui-settings',JSON.stringify(st));
+      if(typeof S!=='undefined'){S.syncOn=true;} try{bindSettings();}catch(_){}}catch(_){}}
+    views.forEach((card,k)=>{const w=card.querySelector('webview');if(w)syncInject(w,k===next);});
+    paintCrowns();
+    const a=(typeof accounts!=='undefined'?accounts:[]).find(x=>x.key===next);
+    toast(next?('👑 已设主窗口「'+acctName(a||{key:next})+'」，操作同步到其他游戏窗'):'已取消主窗口，同步停');
+  };
+  let syncPolling=false;
+  setInterval(async()=>{
+    if(syncPolling)return;
+    const mk=mainKey();if(!mk)return;
+    const st=uiSettings();if(st.syncOn===false)return;
+    const mainCard=views.get(mk);if(!mainCard)return;
+    const mw=mainCard.querySelector('webview');if(!mw)return;
+    const targets=[...views.entries()].filter(([k])=>k!==mk)
+      .map(([,c])=>c.querySelector('webview')).filter(Boolean);
+    if(!targets.length)return;
+    syncPolling=true;
+    try{
+      let evs=await mw.executeJavaScript('window.__xqSync?window.__xqSync.queue.splice(0):null');
+      if(evs===null){await syncInject(mw,true);evs=[];}
+      if(evs&&evs.length){
+        const js='window.__xqSync?window.__xqSync.apply('+JSON.stringify(evs)+'):0';
+        await Promise.all(targets.map(w=>w.executeJavaScript(js).catch(()=>0)));
+      }
+    }catch(_){}finally{syncPolling=false;}
+  },60);
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
     const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
@@ -1166,9 +1264,10 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
         if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
-        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button>关闭</button></div>';
+        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="gclose">关闭</button></div>';
+        card.querySelector('.crown').onclick=(e)=>{e.stopPropagation();window.__xqSetMain(a.key);};
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
-        card.querySelector('button').onclick=(e)=>{e.stopPropagation();closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
+        card.querySelector('.gclose').onclick=(e)=>{e.stopPropagation();if(mainKey()===a.key){try{localStorage.removeItem('xq-main-window');}catch(_){}}closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
         card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放';
         const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/480*100)+'%';};
         const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false)return;if(!e.ctrlKey&&!card.querySelector('.gh').contains(e.target))return;
@@ -1203,7 +1302,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
-        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);});
+        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(s.mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);syncInject(wv,mainKey()===a.key);paintCrowns();});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
         (async()=>{
           let src=GAME_URL;
@@ -1226,6 +1325,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     });
   };
 
+  // 已有卡片补皇冠（旧界面升级后）+ 每轮刷新主窗标记
+  const _rs=window.renderStage;window.renderStage=function(){_rs();paintCrowns();};
   async function importCombUser(combUser,out){
     const api=xq();if(!api||!api.importCombUser)throw new Error('引擎还没就绪，等几秒再试');
     out.textContent='登录成功，正在识别角色…';await api.importCombUser(combUser);
