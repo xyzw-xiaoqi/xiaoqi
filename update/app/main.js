@@ -117,16 +117,16 @@ function ensureLocalServer() {
         const target = u.searchParams.get('u');
         const chunks = []; for await (const c of req) chunks.push(c);
         const headers = { ...req.headers }; delete headers.host; delete headers['content-length']; delete headers.origin; delete headers.referer;
-        const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
+        xqLog('proxy '+req.method+' '+String(target).slice(0,120)); const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
         const buf = Buffer.from(await r.arrayBuffer());
-        res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+        xqLog('proxy ok '+r.status+' '+String(target).slice(0,80)); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
         return res.end(buf);
       }
       let fp = path.join(root, decodeURIComponent(u.pathname));
       if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(root, 'index.html');
       res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream' });
       fs.createReadStream(fp).pipe(res);
-    } catch (e) { res.writeHead(502); res.end(String(e.message || e)); }
+    } catch (e) { xqLog('proxy error '+(e.message||e)); res.writeHead(502); res.end(String(e.message || e)); }
   });
   localPort = 39690;
   srv.on('error', (e) => xqLog('local server error ' + e.message));
@@ -282,7 +282,7 @@ app.on('web-contents-created', (_e, contents) => {
   } catch (_) {}
   contents.on('console-message', (_ev, _level, message) => {
     if (String(message).includes('[xq]')) {
-      try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' ' + message + '\n'); } catch (_) {}
+      try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' ' + String(message).slice(0,600) + '\n'); } catch (_) {}
     }
   });
   try {
@@ -309,7 +309,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.3.7';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
