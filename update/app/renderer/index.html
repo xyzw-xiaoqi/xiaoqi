@@ -753,19 +753,20 @@ $("search").oninput=render;
 $("all").onchange=e=>{const api=xq();if(!api)return;
   accounts.forEach(a=>api.checkOnly(a.key,e.target.checked));};
 $("btnOpen").onclick=()=>{const api=xq();if(!api)return toast("后台还没加载好，等一下");
-  if(!accounts.some(a=>a.checked))return toast("先勾选账号");
-  accounts.filter(a=>a.checked).forEach(a=>{closedKeys.delete(a.key);openedKeys.add(a.key);});renderStage();
-  api.lightChecked();toast("逐个点亮勾选账号中…");};
+  if(!accounts.length)return toast("还没有账号，先导入 bin");
+  accounts.forEach(a=>{a.checked=true;api.checkOnly(a.key,true);closedKeys.delete(a.key);openedKeys.add(a.key);});
+  $("all").checked=true;render();renderStage();
+  if(!window.xqDesktop)api.lightChecked();
+  toast("打开全部 "+accounts.length+" 个账号");};
 $("btnClose").onclick=()=>{const api=xq();
-  let targets=accounts.filter(a=>a.checked);
-  if(!targets.length)targets=accounts.filter(a=>openedKeys.has(a.key)||a.lit);
-  if(!targets.length)return toast("没有已打开的账号，先点绿色打开");
+  let targets=accounts.slice();
+  if(!targets.length)return toast("还没有账号");
   targets.forEach(a=>{closedKeys.add(a.key);a.lit=false;openedKeys.delete(a.key);
     if(typeof views!=="undefined"&&views.has(a.key)){const card=views.get(a.key);
       try{const w=card.querySelector("webview");if(w){w.stop&&w.stop();w.src="about:blank";w.remove();}}catch(_){}
       card.remove();views.delete(a.key);}
     if(api)api.toggle(a.key,false);});
-  renderStage();toast("已关闭 "+targets.length+" 个账号");};
+  renderStage();toast("已关闭全部 "+targets.length+" 个账号");};
 $("btnSwitch").onclick=()=>{const api=xq();if(!api)return;
   const cur=accounts.findIndex(a=>a.lit);
   const next=accounts[(cur+1)%Math.max(accounts.length,1)];

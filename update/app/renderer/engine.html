@@ -1688,7 +1688,7 @@ async function restoreAccounts(){
       bin,binName:bin.name,kind:e.kind||"current",serverId:e.serverId,roleId:e.roleId||"",
       name:e.name||"未命名角色",displayName:e.displayName||"",power:e.power||0,level:e.level||0,
       isCurrent:!!e.isCurrent,tokenText:e.tokenText||"",
-      pickChecked:false,checked:false,batchChecked:false,lit:false,runText:"已断开",runCls:"",
+      pickChecked:false,checked:true,batchChecked:false,lit:false,runText:"已断开",runCls:"",
       createdAt:e.createdAt||Date.now(),lastUsed:e.lastUsed||0,lastRunAt:e.lastRunAt||0,
       lastDailyPoint:e.lastDailyPoint,lastStatus:e.lastStatus||"",dailySyncAt:e.dailySyncAt||0,
       dailyDone:e.dailyDone,syncDailyPoint:e.syncDailyPoint,syncWeekPoint:e.syncWeekPoint
@@ -5520,7 +5520,7 @@ async function importBins(files){
           key:bin.id+"|"+r.serverId+"|"+r.roleId,bin:bin,binName:bin.name,kind:"role",
           serverId:r.serverId,roleId:r.roleId,name:r.name,power:r.power,level:r.level,
           isCurrent:r.serverId===currentServerId,
-          pickChecked:false,checked:false,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
+          pickChecked:false,checked:true,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
         }));
         bin.status="ok";recognized+=bin.entries.length;
         log("「"+file.name+"」识别到 "+roles.length+" 个号："+
@@ -5530,7 +5530,7 @@ async function importBins(files){
           key:bin.id+"|current",bin:bin,binName:bin.name,kind:"current",
           serverId:Number.isFinite(currentServerId)?currentServerId:null,roleId:"",
           name:file.name.replace(/\.bin$/i,"")+" 当前角色",power:0,level:0,isCurrent:true,
-          pickChecked:false,checked:false,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
+          pickChecked:false,checked:true,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
         }];
         bin.status="fallback";recognized+=1;
         log("「"+file.name+"」全部号没识别出来（"+e.message+"），先列出 bin 当前角色，在弹窗里点「添加」试试。","warn");
@@ -5779,7 +5779,7 @@ function init(){
     bin.entries=[{
       key:bin.id+"|token",bin:bin,binName:bin.name,kind:"token",tokenText:text,
       serverId:null,roleId:"",name:"token 账号",power:0,level:0,isCurrent:false,
-      checked:false,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
+      checked:true,batchChecked:false,lit:false,runText:"已断开",runCls:"",createdAt:Date.now(),lastUsed:0,lastRunAt:0,lastDailyPoint:null,lastStatus:""
     }];
     state.bins.push(bin);
     saveAccounts();
