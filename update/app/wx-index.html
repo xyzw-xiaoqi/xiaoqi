@@ -12,6 +12,9 @@ function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
 window.GameGlobal=window;
+/* 游戏 Cocos 微信适配层会覆盖 window.WebSocket（内部转 wx.connectSocket），
+   必须在游戏脚本加载前抓住原生构造器，否则 connectSocket 里 new WebSocket 递归爆栈。 */
+window.__xqNativeWS=window.WebSocket;
 try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false;}});Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'visible';}});document.hasFocus=function(){return true;};}catch(e){log('visibility override fail '+e);}
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
@@ -401,7 +404,7 @@ var wxTarget={
         ' keys='+Object.keys(o||{}).join(',')+' header='+xqHeaderLog(o.header)+
         ' protocols='+JSON.stringify(o.protocols||null));
     var ws;
-    try{ws=new WebSocket(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);}
+    try{var NWS=window.__xqNativeWS||WebSocket;ws=new NWS(o.url,o.protocols&&o.protocols.length?o.protocols:undefined);if(!ws||typeof ws.addEventListener!=='function')throw new Error('native ws unavailable');}
     catch(e){log('wx.connectSocket throw '+e);
       var dummy={readyState:3,send:function(m){m.fail&&m.fail({errMsg:String(e)});m.complete&&m.complete({});},
         close:function(m){m&&m.success&&m.success({});},onOpen:function(){},onMessage:function(){},onClose:function(){},onError:function(){}};
@@ -516,11 +519,7 @@ try{
   }
 }catch(e){log('fragment bin intake err '+e);}
 
-/* 诊断：原生 WebSocket + RAF 帧循环是否在跑 */
-try{var OrigWS=window.WebSocket;window.WebSocket=function(u,pr){log('native WebSocket '+(String(u).split('?')[0]));var ws=pr?new OrigWS(u,pr):new OrigWS(u);
-ws.addEventListener('open',function(){log('native WS open');});ws.addEventListener('message',function(e){log('native WS msg len='+(e.data&&e.data.byteLength||String(e.data).length));});
-ws.addEventListener('close',function(e){log('native WS close '+e.code);});ws.addEventListener('error',function(){log('native WS error');});return ws;};
-window.WebSocket.prototype=OrigWS.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){window.WebSocket[k]=OrigWS[k];});}catch(e){log('WS patch err '+e);}
+/* 诊断：RAF 帧循环是否在跑（不再覆盖 window.WebSocket，避免与游戏适配层互相递归） */
 try{var __frames=0;var __raf=function(){__frames++;requestAnimationFrame(__raf);};requestAnimationFrame(__raf);
 setInterval(function(){log('raf frames/5s='+__frames);__frames=0;},5000);}catch(e){}
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
