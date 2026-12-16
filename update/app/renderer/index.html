@@ -720,7 +720,7 @@ function render(){
   $("accounts").querySelectorAll("input[type=checkbox]").forEach(c=>
     c.onchange=()=>{const api=xq();if(api)api.checkOnly(c.dataset.k,c.checked);});
   $("accounts").querySelectorAll("[data-open]").forEach(b=>
-    b.onclick=()=>{closedKeys.delete(b.dataset.open);openedKeys.add(b.dataset.open);renderStage();const api=xq();if(api)api.toggle(b.dataset.open,true);
+    b.onclick=()=>{closedKeys.delete(b.dataset.open);openedKeys.add(b.dataset.open);renderStage();const api=xq();if(api&&!window.xqDesktop)api.toggle(b.dataset.open,true);
       toast("网页版先点亮登录；桌面版点这里直接进游戏窗口");});
   $("accounts").querySelectorAll("[data-edit]").forEach(b=>
     b.onclick=()=>{const a=accounts.find(x=>x.key===b.dataset.edit);
