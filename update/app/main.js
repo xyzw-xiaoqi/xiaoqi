@@ -80,9 +80,33 @@ ipcMain.handle('apply-settings', (_e, s) => applySettings(s));
 // 资源 bundle 仍由 game-preload 按 manifest 从 CDN /remote/ 远程加载。
 // 没有本地包时退回官方 h5web（旧代码 1.90.3 + 新版远程资源）。
 const { pathToFileURL } = require('url');
+function extractedDir() { return path.join(app.getPath('userData'), 'game-client'); }
+function maybeExtractWxapkg() {
+  try {
+    const srcDir = path.join(__dirname, 'game-client');
+    if (!fs.existsSync(srcDir)) return;
+    const pkgs = fs.readdirSync(srcDir).filter(f => f.endsWith('.wxapkg'));
+    if (!pkgs.length) return;
+    const destDir = extractedDir();
+    const marker = path.join(destDir, '.extracted-' + pkgs.map(p => p + ':' + fs.statSync(path.join(srcDir, p)).size).join(','));
+    if (fs.existsSync(marker)) return;
+    const lines = [];
+    const log = (m) => { lines.push(m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' [xq] unpack ' + m + '\n'); } catch (_) {} };
+    const { extractAll } = require('./wxpkg');
+    fs.mkdirSync(destDir, { recursive: true });
+    const listing = extractAll(srcDir, destDir, 'wx0840558555a454ed', log);
+    fs.writeFileSync(marker, 'ok');
+    fs.writeFileSync(path.join(srcDir, 'UNPACK.txt'), lines.join('\n') + '\n---\n' + listing.join('\n'));
+    log('done files=' + listing.length);
+  } catch (e) {
+    try { fs.writeFileSync(path.join(__dirname, 'game-client', 'UNPACK.txt'), 'ERROR ' + (e && e.stack || e)); } catch (_) {}
+  }
+}
 function gameUrl() {
   const local = path.join(__dirname, 'game-client', 'index.html');
   if (fs.existsSync(local)) return pathToFileURL(local).href;
+  const ext = path.join(extractedDir(), 'index.html');
+  if (fs.existsSync(ext)) return pathToFileURL(ext).href;
   return 'https://xxz-xyzw-res.hortorgames.com/h5web/';
 }
 ipcMain.handle('game-url', () => gameUrl());
@@ -204,6 +228,7 @@ app.on('web-contents-created', (_e, contents) => {
 
 app.whenReady().then(() => {
   profile();
+  maybeExtractWxapkg();
   createWindow();
   try { createTray(); } catch (_) {}
   app.on('activate', () => { if (!win) createWindow(); });
@@ -213,7 +238,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.2.4';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
