@@ -1563,7 +1563,7 @@ function pendingPicked(){return pendingEntries().filter(e=>e.pickChecked&&!e.alr
 /* ===== 本机保存：导入的 bin 和已添加账号存这台手机浏览器，退出重开还在；
    每台手机存各自的，不共享、不上传。删除 bin 时本机保存的也一起删。 ===== */
 const ACCOUNT_DB="xq-xyzw-accounts",ACCOUNT_STORE="kv",ACCOUNT_KEY="bins-v1";
-let accountSaveTimer=null,lastAccountSig="",accountSaveWarned=false;
+let accountSaveTimer=null,lastAccountSig="",accountSaveWarned=false,restoreGen=0;
 function snapshotAccounts(){
   return {v:1,savedAt:Date.now(),binSeq:state.binSeq,nameFormat:state.nameFormat,
     bins:state.bins.map(bin=>({id:bin.id,name:bin.name,buffer:bin.buffer||null,
@@ -1663,12 +1663,14 @@ function saveAccounts(){
   },500);
 }
 async function restoreAccounts(){
+  const gen=restoreGen;
   let snap=null,snapLocal=null;
   try{snap=await idbGet();}catch(_){}
   try{
     const raw=localStorage.getItem("xq-xyzw-accounts");
     if(raw)snapLocal=decodeFromLocal(JSON.parse(raw));
   }catch(_){}
+  if(gen!==restoreGen)return; // 已有更新的快照应用，旧恢复作废，防删除账号复活
   if(snapLocal&&(!snap||(snapLocal.savedAt||0)>(snap.savedAt||0)))snap=snapLocal;
   if(!snap||!Array.isArray(snap.bins)||!snap.bins.length)return;
   let restored=0;
@@ -5923,9 +5925,12 @@ init();
   }
   function push(){try{parent.postMessage(snap(),"*");}catch(_){}}
   window.__xq={
-    snapshotString:function(){try{if(!state.bins.length)return "";return JSON.stringify(encodeForLocal(snapshotAccounts()));}catch(_){return "";}},
-    restoreSnapshotString:function(str){try{var snap=decodeFromLocal(JSON.parse(str));if(!snap||!snap.bins||!snap.bins.length)return false;
-      snap.savedAt=Date.now();localStorage.setItem("xq-xyzw-accounts",JSON.stringify(encodeForLocal(snap)));
+    snapshotString:function(){try{return JSON.stringify(encodeForLocal(snapshotAccounts()));}catch(_){return "";}},
+    restoreSnapshotString:function(str){try{var snap=decodeFromLocal(JSON.parse(str));if(!snap||!Array.isArray(snap.bins))return false;
+      restoreGen++;state.bins=[];state.importKeys=new Set();
+      snap.savedAt=Date.now();try{localStorage.setItem("xq-xyzw-accounts",JSON.stringify(encodeForLocal(snap)));}catch(_){}
+      idbPut(snap).catch(function(){});
+      if(!snap.bins.length){renderPending();renderRoles();renderBatchRoles();updateBinStatus();updateButtons();push();return true;}
       restoreAccounts().then(push);return true;}catch(_){return false;}},
     importFiles:function(files){return importBins(files);},
     toggle:function(key,on){var e=allEntries().find(x=>x.key===key);if(!e)return;

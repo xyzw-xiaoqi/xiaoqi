@@ -736,7 +736,7 @@ function render(){
       if(!g.keys.includes(b.dataset.grpof))g.keys.push(b.dataset.grpof);
       saveGroups();toast("已加入「"+n+"」");});
   $("accounts").querySelectorAll("[data-del]").forEach(b=>
-    b.onclick=async()=>{if(window.__xqConfirm?await window.__xqConfirm("删除这个账号？本机保存的也会一起删。"):confirm("删除这个账号？")){openedKeys.delete(b.dataset.del);const api=xq();if(api)api.remove(b.dataset.del);renderStage();}});
+    b.onclick=async()=>{if(window.__xqConfirm?await window.__xqConfirm("删除这个账号？本机保存的也会一起删。"):confirm("删除这个账号？")){openedKeys.delete(b.dataset.del);const api=xq();if(api)api.remove(b.dataset.del);if(window.__xqSaveAccountsNow)window.__xqSaveAccountsNow();renderStage();}});
   $("btnStop").classList.toggle("hidden",!running);
   $("all").checked=accounts.length>0&&accounts.every(a=>a.checked);
   renderStage();
@@ -1057,20 +1057,21 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     if(!window.xqDesktop.accountsLoad)return;
     let lastSaved='',restored=false;
     function eng(){try{return document.getElementById('engine').contentWindow.__xq;}catch(_){return null;}}
+    function sigOf(str){try{const o=JSON.parse(str);delete o.savedAt;return JSON.stringify(o);}catch(_){return str;}}
+    function saveNow(){if(!restored)return;const api=eng();if(!api||!api.snapshotString)return;
+      const str=api.snapshotString();if(!str)return;const sig=sigOf(str);
+      if(sig!==lastSaved){lastSaved=sig;window.xqDesktop.accountsSave(str).catch(()=>{});}}
+    window.__xqSaveAccountsNow=()=>setTimeout(saveNow,50);
     window.xqDesktop.accountsLoad().then(str=>{
-      if(!str)return;
+      if(!str){restored=true;return;}
       let tries=0;
       const iv=setInterval(()=>{
         const api=eng();tries++;
-        if(api&&api.restoreSnapshotString){restored=api.restoreSnapshotString(str);clearInterval(iv);}
-        else if(tries>40)clearInterval(iv);
+        if(api&&api.restoreSnapshotString){api.restoreSnapshotString(str);restored=true;clearInterval(iv);}
+        else if(tries>40){restored=true;clearInterval(iv);}
       },500);
-    }).catch(()=>{});
-    setInterval(()=>{
-      const api=eng();if(!api||!api.snapshotString)return;
-      const str=api.snapshotString();
-      if(str&&str!==lastSaved){lastSaved=str;window.xqDesktop.accountsSave(str).catch(()=>{});}
-    },5000);
+    }).catch(()=>{restored=true;});
+    setInterval(saveNow,3000);
   })();
   const views=new Map();
   function uiSettings(){try{return JSON.parse(localStorage.getItem('xq-ui-settings')||'{}');}catch(_){return{};}}

@@ -112,27 +112,66 @@ function maybeExtractWxapkg() {
 // 本地服务器：file:// 跨域拦登录接口，改 http://127.0.0.1 提供游戏包 + /__proxy 转发远程请求
 const httpServer = require('http');
 let localPort = 0;
+let proxyStats = { hit: 0, miss: 0, bytes: 0 };
 function ensureLocalServer() {
   if (localPort) return localPort;
   const root = extractedDir();
+  const cacheDir = path.join(app.getPath('userData'), 'res-cache');
+  try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (_) {}
   const mime = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wasm':'application/wasm','.bin':'application/octet-stream','.txt':'text/plain'};
+  // 远程资源磁盘缓存：CDN bundle/图片文件名带版本哈希，内容不变，
+  // 第二次进游戏直接读本地盘，不再重下几百个文件。只缓存资源域 GET，
+  // 登录/manifest/comb 等接口永不缓存。
+  function cacheable(target) {
+    try {
+      const t = new URL(target);
+      return /-res\.hortorgames\.com$/.test(t.hostname) || t.pathname.includes('/remote/');
+    } catch (_) { return false; }
+  }
   const srv = httpServer.createServer(async (req, res) => {
     try {
       const u = new URL(req.url, 'http://127.0.0.1');
       if (u.pathname === '/__proxy') {
         const target = u.searchParams.get('u');
         const chunks = []; for await (const c of req) chunks.push(c);
+        const useCache = req.method === 'GET' && cacheable(target);
+        let cacheFile = '', cacheMeta = '';
+        if (useCache) {
+          const key = crypto.createHash('sha256').update(target).digest('hex');
+          cacheFile = path.join(cacheDir, key);
+          cacheMeta = cacheFile + '.json';
+          try {
+            const meta = JSON.parse(fs.readFileSync(cacheMeta, 'utf8'));
+            const buf = fs.readFileSync(cacheFile);
+            if (buf.length === meta.size) {
+              proxyStats.hit++; proxyStats.bytes += buf.length;
+              if (proxyStats.hit % 200 === 0) xqLog('res-cache hit=' + proxyStats.hit + ' miss=' + proxyStats.miss + ' hitMB=' + (proxyStats.bytes / 1048576).toFixed(1));
+              res.writeHead(200, { 'Content-Type': meta.type || 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=604800', 'X-XQ-Cache': 'hit' });
+              return res.end(buf);
+            }
+          } catch (_) {}
+        }
         const headers = { ...req.headers }; delete headers.host; delete headers['content-length']; delete headers.origin; delete headers.referer;
-        xqLog('proxy '+req.method+' '+String(target).slice(0,120)); const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
+        const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
         const buf = Buffer.from(await r.arrayBuffer());
-        if(r.status>=400)xqLog('proxy '+r.status+' '+String(target).slice(0,80)); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+        if (useCache && r.status === 200 && buf.length > 0 && buf.length < 32 * 1024 * 1024) {
+          proxyStats.miss++;
+          try {
+            fs.writeFile(cacheFile, buf, () => {
+              fs.writeFile(cacheMeta, JSON.stringify({ size: buf.length, type: r.headers.get('content-type') || '', url: target }), () => {});
+            });
+          } catch (_) {}
+        }
+        if (r.status >= 400) xqLog('proxy ' + r.status + ' ' + String(target).slice(0, 80));
+        res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Cache-Control': useCache ? 'public, max-age=604800' : 'no-store' });
         return res.end(buf);
       }
       let fp = path.join(root, decodeURIComponent(u.pathname));
       if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(root, 'index.html');
-      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      const isHtml = path.extname(fp) === '.html';
+      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': isHtml ? 'no-store' : 'public, max-age=86400' });
       fs.createReadStream(fp).pipe(res);
-    } catch (e) { xqLog('proxy error '+(e.message||e)); res.writeHead(502); res.end(String(e.message || e)); }
+    } catch (e) { xqLog('proxy error ' + (e.message || e)); try { res.writeHead(502); res.end(String(e.message || e)); } catch (_) {} }
   });
   localPort = 39690;
   srv.on('error', (e) => xqLog('local server error ' + e.message));
@@ -164,7 +203,7 @@ ipcMain.handle('accounts-save', (_e, str) => {
   try {
     if (!str || typeof str !== 'string' || str.length > 20 * 1024 * 1024) return false;
     const f = path.join(app.getPath('userData'), 'accounts.json');
-    fs.writeFileSync(f + '.tmp', str); fs.renameSync(f + '.tmp', f); return true;
+    fs.writeFileSync(f, str); return true; // Windows rename 不能覆盖已有文件，旧写法首次后全失败，删除不落盘
   } catch (_) { return false; }
 });
 
@@ -312,6 +351,11 @@ app.whenReady().then(() => {
   profile();
   maybeExtractWxapkg();
   try { ensureLocalServer(); } catch (_) {}
+  // 预热 CDN/登录域 DNS+TLS，点绿色时少等一次握手
+  try {
+    fetch('https://xxz-xyzw-res.hortorgames.com/', { method: 'HEAD' }).catch(() => {});
+    fetch('https://xxz-xyzw.hortorgames.com/', { method: 'HEAD' }).catch(() => {});
+  } catch (_) {}
   try { const u=gameUrl(); fs.appendFileSync(path.join(app.getPath('userData'),'xq-game.log'), new Date().toISOString()+' [xq] gameUrl='+u+'\n'); } catch(e) {}
   createWindow();
   try { createTray(); } catch (_) {}
@@ -322,7 +366,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.26';
+const APP_VERSION = '1.5.27';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {
