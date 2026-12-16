@@ -744,7 +744,7 @@
       </div>
       <div class="funcchips" id="funcChips"></div>
       <div id="funcConfig"></div>
-      <p class="hint" id="funcHint">点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买；竞技场默认打 3 场；咸王考验次数和阵容在「任务模板」里设置；咸王梦境开放才进，没开放跳过。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
+      <p class="hint" id="funcHint">点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
     </section>
 
     <section class="card">
@@ -765,7 +765,8 @@
       </div>
     </section>
 
-    <section class="card">
+    <!-- 附加日常已隐藏：竞技场3场/普通钓鱼3次/招募2次/每日咸王考验等全部并入日常自动清理 -->
+    <section class="card hidden" aria-hidden="true">
       <div class="taskhead">
         <h2>附加日常</h2>
         <span class="optsummary" id="optSummary">附加日常已开 5/5</span>
@@ -1397,14 +1398,14 @@ const DAILY_TASKS=[
   {id:5,name:"领取 5 次挂机奖励",target:5,points:5},
   {id:6,name:"进行 3 次点金",target:3,points:15,note:"免费点金"},
   {id:7,name:"开启 3 次宝箱",target:3,points:15,note:"开木质宝箱，开后回读验证进度"},
-  {id:13,name:"进行 1 场竞技场战斗",target:1,points:5,note:"本次按下面设置打满场次"},
+  {id:13,name:"进行 1 场竞技场战斗",target:1,points:5,note:"日常自动打满 3 场"},
   {id:12,name:"黑市购买 1 次物品",target:1,points:15,note:"按黑市采购清单购买"},
   {id:14,name:"收获 1 个任意盐罐",target:1,points:15}
 ];
 const OPTIONS=[
   {key:"paidRecruit",label:"招募补齐第 2 次",small:"消耗 1 个招募令",def:true},
   {key:"extras",label:"其他免费福利",small:"签到、每日礼包、免费扭蛋、邮件附件",def:true},
-  {key:"fishing",label:"免费钓鱼 3 次",small:"",def:true},
+  {key:"fishing",label:"普通钓鱼 3 次",small:"免费次数",def:true},
   {key:"boss",label:"每日咸王考验",small:"次数和 BOSS 阵容在任务模板里设置",def:true},
   {key:"dream",label:"咸王梦境",small:"周日/周一/周三/周四开放才打，没开放跳过",def:true}
 ];
@@ -2074,7 +2075,7 @@ function setBgPhotoFromFile(file){
 }
 
 const FUNC_TAB_HINTS={
-  "日常":"点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买；竞技场默认打 3 场；咸王考验次数和阵容在「任务模板」里设置；咸王梦境开放才进，没开放跳过。",
+  "日常":"点标签开关功能，亮绿框的会执行。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市按「黑市采购清单配置」里的清单买。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。",
   "副本":"点按钮就直接对上面已勾选的号逐个执行。爬塔用任务模板里的爬塔阵容；梦境周日/周一/周三/周四开放；购买梦境商品先勾选要买的清单（默认金币商品）；竞猜先选主胜/平局/客胜再点；逐鹿盐山自动选助威最高的队伍，只在淘汰赛竞猜开放时能押。",
   "宝库":"点按钮就直接对上面已勾选的号逐个执行。按当前宝库层数打：前 3 层打 BOSS 并开箱，4、5 层只打 BOSS；不在对应层数会自动跳过。",
   "怪异塔":"先填爬塔次数（默认 100 次），点按钮就直接对上面已勾选的号逐个执行。用任务模板里的爬塔阵容；爬之前会自动补领未领的章节奖励，爬的过程中顺手领每日任务奖励。",
@@ -2699,15 +2700,14 @@ function updateOptSummary(){
   el.textContent="附加日常已开 "+on+"/"+OPTIONS.length;
 }
 function setAllOpts(on){
-  for(const o of OPTIONS){const el=$("opt-"+o.key);if(el)el.checked=on;}
-  state.settings.payRecruit=on;
+  for(const o of OPTIONS){const el=$("opt-"+o.key);if(el)el.checked=true;}
+  state.settings.payRecruit=true;
   updateOptSummary();
 }
 function updateArenaNote(){
   const el=state.taskEls.get(13);
   if(!el||!el.note)return;
-  const n=Math.max(0,Math.min(10,Math.floor(Number($("arenaCount").value)||0)));
-  el.note.textContent=n>0?("本次打满 "+n+" 场，场次在下方设置"):"场次设为 0，本次不打竞技场";
+  el.note.textContent="日常自动打满 3 场";
 }
 function buildOptions(){
   const box=$("opts");box.innerHTML="";
@@ -2717,7 +2717,7 @@ function buildOptions(){
     main.textContent=opt.label;
     if(opt.small){const sm=document.createElement("small");sm.textContent=opt.small;main.appendChild(sm);}
     const sw=document.createElement("span");sw.className="switch";
-    const input=document.createElement("input");input.type="checkbox";input.id="opt-"+opt.key;input.checked=opt.def;
+    const input=document.createElement("input");input.type="checkbox";input.id="opt-"+opt.key;input.checked=true;
     input.setAttribute("aria-label",opt.label);
     input.addEventListener("change",()=>{
       if(opt.key==="paidRecruit")state.settings.payRecruit=input.checked;
@@ -2729,7 +2729,7 @@ function buildOptions(){
   }
   updateOptSummary();
 }
-function optOn(key){const el=$("opt-"+key);return !!(el&&el.checked);}
+function optOn(key){return true;} /* 附加日常已隐藏并入日常：招募补齐/免费福利/普通钓鱼/咸王考验/梦境全部自动清理 */
 function taskProgress(role,task){
   const complete=(role&&role.dailyTask&&role.dailyTask.complete)||{};
   const raw=complete[task.id]!==undefined?complete[task.id]:complete[String(task.id)];
@@ -3396,7 +3396,7 @@ async function claimRewards(agent){
   }
 }
 async function runDailyOnce(entry){
-  const arenaCount=Math.max(0,Math.min(10,Math.floor(Number($("arenaCount").value)||0)));
+  const arenaCount=3; /* 日常清理固定竞技场3场 */
   let agent=null;
   const steps=[];
   const addStep=(name,taskId,fn)=>steps.push({name,taskId,fn});
@@ -3476,8 +3476,7 @@ async function runDailyOnce(entry){
       if(left<=0)return "已完成，跳过";
       return await runOpenBox(agent,role,left);
     });
-    if(funcOn("arena"))addStep("竞技场 "+arenaCount+" 场",13,async()=>{
-      if(arenaCount<=0)return "场次设为 0，跳过";
+    addStep("竞技场 "+arenaCount+" 场",13,async()=>{
       const done=await runArena(agent,arenaCount);
       return "竞技场打完 "+done+" 场";
     });
@@ -3524,23 +3523,26 @@ async function runDailyOnce(entry){
         await agent.send("collection_claimfreereward",{},10000);return "珍宝阁免费礼包已领取";
       }catch(e){return "珍宝阁："+e.message+"（多半是今天已领过）";}
     });
-    if(optOn("extras")||state.settings.claimEmail)addStep("其他免费福利",null,async()=>{
-      await runExtras(agent,role,{extras:optOn("extras"),mail:state.settings.claimEmail});
+    addStep("其他免费福利",null,async()=>{
+      await runExtras(agent,role,{extras:true,mail:true});
       return "其他免费福利处理完成";
     });
-    if(optOn("fishing"))addStep("免费钓鱼 3 次",null,async()=>{
+    addStep("普通钓鱼 3 次",null,async()=>{
+      const dayStart=Math.floor(new Date().setHours(0,0,0,0)/1000);
+      const freeTime=Number(((role.statisticsTime)||{})["artifact:normal:lottery:time"]||0);
+      if(freeTime>=dayStart)return "今天普通钓鱼免费次数已用完，跳过";
       let done=0;
       for(let i=0;i<3;i++){
         throwIfStopped();
         const r=await agent.sendNoReply("artifact_lottery",{type:1,lotteryNumber:1,newFree:true},1200);
-        if(r.code&&r.code!==0){log("钓鱼第 "+(i+1)+" 次失败："+(r.error||ERROR_TEXT[r.code]||r.code),"warn");break;}
+        if(r.code&&r.code!==0){log("普通钓鱼第 "+(i+1)+" 次失败："+(r.error||ERROR_TEXT[r.code]||r.code),"warn");break;}
         done++;await sleep(120);
       }
-      return "免费钓鱼完成 "+done+"/3 次";
+      return "普通钓鱼完成 "+done+"/3 次";
     });
     if(funcOn("genie"))addStep("一键灯神扫荡",null,async()=>{await runGenie(agent,role);return "灯神处理完成";});
-    if(optOn("boss"))addStep("每日咸王考验",null,async()=>{const d=await runBoss(agent,role);return "咸王考验打完 "+d+" 次";});
-    if(optOn("dream"))addStep("咸王梦境",null,async()=>await runDream(agent,role));
+    addStep("每日咸王考验",null,async()=>{const d=await runBoss(agent,role,state.settings.bossTimes>0?state.settings.bossTimes:2);return "咸王考验打完 "+d+" 次";});
+    addStep("咸王梦境",null,async()=>await runDream(agent,role));
     if(funcOn("study"))addStep("一键答题（咸鱼大冲关）",null,async()=>{await runStudy(agent,role);return "答题处理完成";});
     if(funcOn("camp"))addStep("营地挑战（挑战宠物）",null,async()=>await runCampPet(agent,role));
     if(funcOn("xuanwu"))addStep("一键玄武赐福",null,async()=>await runXuanwu(agent));
@@ -3808,7 +3810,8 @@ function applySettingsToUI(){
   setFunc("arena",s.arenaEnable);
   setFunc("blackMarket",s.blackMarketPurchase);
   const paid=$("opt-paidRecruit");
-  if(paid)paid.checked=!!s.payRecruit;
+  if(paid)paid.checked=true;
+  s.payRecruit=true;s.arenaEnable=true;state.funcs.add("arena");
   updateOptSummary();
   buildFuncChips();
 }
@@ -5466,7 +5469,7 @@ function exportConfig(){
   const options={};
   for(const o of OPTIONS)options[o.key]=optOn(o.key);
   const data={
-    funcs:Array.from(state.funcs),options,arenaCount:Number($("arenaCount").value)||0,
+    funcs:Array.from(state.funcs),options,arenaCount:3,
     settings:state.settings,templateName:state.templateName,
     templates:state.templates.map(t=>({name:t.name,settings:t.settings})),
     blackMarket:state.blackMarket,
@@ -5486,14 +5489,9 @@ async function importConfig(file){
   try{
     const parsed=JSON.parse(await file.text());
     if(Array.isArray(parsed.funcs))state.funcs=new Set(parsed.funcs.map(String));
-    if(parsed.options&&typeof parsed.options==="object"){
-      for(const o of OPTIONS){
-        const el=$("opt-"+o.key);
-        if(el&&o.key in parsed.options)el.checked=!!parsed.options[o.key];
-      }
-    }
-    if(Number.isFinite(parsed.arenaCount))
-      $("arenaCount").value=String(Math.max(0,Math.min(10,Math.floor(parsed.arenaCount))));
+    /* 附加日常已并入日常自动清理，导入旧配置也不关这些项，竞技场固定3场 */
+    for(const o of OPTIONS){const el=$("opt-"+o.key);if(el)el.checked=true;}
+    $("arenaCount").value="3";
     if(parsed.settings)state.settings=normalizeSettings(parsed.settings);
     if(typeof parsed.templateName==="string")state.templateName=parsed.templateName;
     if(Array.isArray(parsed.templates)){
