@@ -173,6 +173,7 @@ var wxTarget={
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
   request:function(o){
     var task={abort:function(){},onHeadersReceived:function(){},offHeadersReceived:function(){}};
+    if(/^wxfile:/.test(o.url||'')){setTimeout(function(){o.success&&o.success({data:[],statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);return task;}
     var init={method:o.method||'GET',headers:o.header||{}};
     if(o.data!==undefined&&init.method!=='GET')init.body=(typeof o.data==='string'||o.data instanceof ArrayBuffer||ArrayBuffer.isView(o.data))?o.data:JSON.stringify(o.data);
     fetch(o.url,init).then(function(r){
