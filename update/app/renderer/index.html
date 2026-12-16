@@ -527,7 +527,7 @@ function acctName(a){if(!a)return"账号";const n=(typeof alias!=="undefined"&&a
 const DEF={fps:120,stopFps:30,engineSpeed:22.3,textureQ:100,mute:true,memOpt:true,render:true,
 loginPopup:false,hidePluginUI:false,pluginDock:false,hideChat:false,fastLoad:true,lessAnim:false,
 autoRefreshOn:false,autoRefreshH:6,reconnectOn:true,reconnectS:0,rightClickOn:true,rightClickMs:10,
-syncOn:false,winMode:"inner",winSort:"auto",winPerRow:2,winScale:1,winW:380,winH:667,keepRatio:true,
+syncOn:false,winMode:"inner",winSort:"auto",winPerRow:2,winScale:1,winW:480,winH:843,keepRatio:true,
 launchGap:240,outerLaunch:false,outerSort:true,topBtns:{},
 localResOn:false,localResDir:"",texMode:"DDS",resPack:"分包",resDds:true,resKtx2:true,gameVersion:"0.1.0-androidh5",
 proxyOn:false,proxyPerIp:3,scriptDir:"",localScriptOn:true,execConc:5,
@@ -535,6 +535,7 @@ sdSpeed:true,sdFastJoin:false,sdNoSyncLineup:true,sdCloseNonLeader:false,sdDisba
 noSleep:true,autostart:false,trayClose:true,bossKey:"Alt+`",vmDisk:"C:",vmSize:16179,cacheDir:"",cleanStatic:true,cleanStorage:false,
 loadAnim:true,dragMode:"无损拖拽",renderScheme:"自定义",force1x:false,softRender:true,bgLowRender:false,gpuRecover:true,unfocusDrop:false,unfocusFps:10,memGuardOn:false,memGuardMb:400};
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("xq-ui-settings")||"{}"));
+if(Number(S.winW)===380&&Number(S.winH)===667){S.winW=480;S.winH=843;localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function saveS(){localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function bindSettings(){
   document.querySelectorAll("[data-set]").forEach(el=>{
@@ -1115,7 +1116,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
 
   // 右边游戏区：小窗口平铺、可拖大小、独立 session、bin 登录注入
   const style=document.createElement('style');
-  style.textContent='.gameCard{resize:both;overflow:hidden;min-width:240px;min-height:360px;width:380px;height:667px;display:flex;flex-direction:column;background:#000;border-radius:10px}'+
+  style.textContent='.gameCard{resize:both;overflow:hidden;min-width:240px;min-height:360px;width:480px;height:843px;display:flex;flex-direction:column;background:#000;border-radius:10px}'+
     '.gameCard webview{flex:1;width:100%;border:0}'+
     '#stageGrid{display:grid;gap:10px;align-content:flex-start;justify-content:start;overflow:auto;padding:10px}';
   document.head.appendChild(style);
@@ -1136,7 +1137,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       if(!card){
         card=document.createElement('div');card.className='gameCard';
         const saved=JSON.parse(localStorage.getItem('xq-winsize')||'{}')[a.key];
-        if(saved&&saved.w>=340){card.style.width=saved.w+'px';card.style.height=saved.h+'px';}
+        if(saved&&saved.w>=340&&!(Math.abs(saved.w-380)<=2&&Math.abs(saved.h-667)<=2)){card.style.width=saved.w+'px';card.style.height=saved.h+'px';}
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         card.innerHTML='<div class="gh"><span class="nm"></span><button>关闭</button></div>';
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
@@ -1146,8 +1147,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           if(e.target.tagName==='BUTTON')return;
           if(card.dataset.big){
             delete card.dataset.big;
-            card.style.width=card.dataset.prevW||'380px';
-            card.style.height=card.dataset.prevH||'667px';
+            card.style.width=card.dataset.prevW||'480px';
+            card.style.height=card.dataset.prevH||'843px';
           }else{
             card.dataset.big='1';
             card.dataset.prevW=card.offsetWidth+'px';
