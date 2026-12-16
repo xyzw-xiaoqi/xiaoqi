@@ -15,7 +15,7 @@
     --purple:#6a5fd0; --purple-d:#4c3fd6; --pink:#d6336c; --orange:#f59e0b; --blue:#2f7de1; --red:#e03131;
   }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;overflow-x:hidden}body{overflow-x:hidden;max-width:100vw}img,button{max-width:100%}.roleitem{width:100%;min-width:0;overflow:hidden}
   /* 动漫动态背景：预设只换这组变量，动效全走 transform/opacity，不卡 */
   body{
     --bg1:#6fc3f7;--bg2:#a5ddfb;--bg3:#ffe3f1;--bg4:#fff3d4;
@@ -570,6 +570,7 @@
     .funcchips{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
     .funcchips button{min-height:42px;font-size:13.5px;line-height:1.3;padding:6px 6px;white-space:normal;word-break:keep-all}
     .hint{font-size:11.5px;line-height:1.6}
+    .hero-main{min-width:0}h1.list-title{white-space:normal;font-size:22px}.rmain{min-width:0}
   }
 </style>
 </head>
@@ -685,7 +686,7 @@
 
       <div class="mainlist-head"><h2>Token列表账号</h2><span id="mainListCount">已添加 0 个</span></div>
       <div id="roleBox"></div>
-      <p class="hint">导入的 bin 和已添加账号存在这台手机浏览器里，退出重开还在，不用重新导入；每台手机存各自的，不共享。Token列表只显示你在添加弹窗里点了「添加」的号。<b>点一下账号（或左边的勾选框）就自动登录点亮，绿点＝已接入游戏，红点＝已断开，再点一下就断开</b>，不用再点别的按钮。点亮几个号后，点「批量功能」进批量日常；没点亮的不会动。为避免多个号同时在线互相顶号，点亮是逐个登录验证后先断开，开始执行时会自动逐个重新登录。点某个号的「控制台」进它的控制台首页。选文件时如果 bin 是灰色选不了：先把 bin 存到手机「文件」里再选；还不行就用手机浏览器打开本页再导入。</p>
+      <p class="hint">导入的 bin 和已添加账号存在这台手机浏览器里，退出重开还在，不用重新导入；每台手机存各自的，不共享。Token列表只显示你在添加弹窗里点了「添加」的号。<b>点一下账号（或左边的勾选框）就自动登录点亮，绿点＝已接入游戏，红点＝已断开，再点一下就断开</b>，不用再点别的按钮。点亮几个号后，点「批量功能」进批量日常；没点亮的不会动。为避免多个号同时在线互相顶号，点亮是逐个登录验证后先断开，开始执行时会自动逐个重新登录。选文件时如果 bin 是灰色选不了：先把 bin 存到手机「文件」里再选；还不行就用手机浏览器打开本页再导入。</p>
     </section>
   </div>
 
@@ -2387,88 +2388,6 @@ function renderRoles(){
     const meta=document.createElement("div");meta.className="rmeta";
     meta.textContent=bin.status==="loading"?"正在识别大小号…":("导入失败："+(bin.error||""));
     main.appendChild(name);main.appendChild(meta);row.appendChild(main);
-    const acts=document.createElement("div");acts.className="ractions";
-    const rm=document.createElement("button");rm.type="button";rm.className="danger-o";rm.textContent="删除这个 bin";
-    rm.disabled=state.running;
-    rm.addEventListener("click",()=>removeBin(bin.id));
-    acts.appendChild(rm);row.appendChild(acts);li.appendChild(row);list.appendChild(li);
-  }
-  for(const entry of entries){
-    const bin=entry.bin;
-    const li=document.createElement("li");
-    li.className="roleitem"+(entry.checked?" checked":"");
-    const row=document.createElement("div");row.className="row1";
-    const checkwrap=document.createElement("label");checkwrap.className="checkwrap";
-    checkwrap.title=entry.lit?"已点亮接入游戏，点一下断开":"点一下自动点亮接入游戏";
-    const input=document.createElement("input");input.type="checkbox";
-    input.checked=!!entry.checked;input.disabled=state.running&&!state.autoLighting;
-    input.setAttribute("aria-label","点一下自动点亮接入游戏，再点一下断开："+entry.name);
-    const dot=document.createElement("span");
-    dot.className="dot"+(entry.runCls==="run"?" run":(entry.runCls==="err"?" err":(entry.lit?" ok":"")));
-    const st=document.createElement("span");
-    st.className="rstate"+(entry.runCls?" "+entry.runCls:"");
-    st.textContent=entry.runText||(entry.lit?"已点亮":"已断开");
-    checkwrap.appendChild(input);checkwrap.appendChild(dot);checkwrap.appendChild(st);
-    const avatar=document.createElement("span");avatar.className="avatar";
-    avatar.style.backgroundColor=avatarColor(entry.name);
-    avatar.textContent=entry.name.slice(0,1)||"鱼";
-    avatar.setAttribute("aria-hidden","true");
-    const main=document.createElement("div");main.className="rmain";
-    const line=document.createElement("div");line.className="rline";
-    const name=document.createElement("span");name.className="rname";
-    name.textContent=entryDisplayName(entry);
-    line.appendChild(name);
-    if(entry.serverId!=null)line.appendChild(serverTag(entry));
-    if(entry.isCurrent&&entry.kind==="role"){
-      const cur=document.createElement("span");cur.className="currenttag";cur.textContent="当前角色";
-      line.appendChild(cur);
-    }
-    const meta=document.createElement("div");meta.className="rmeta";
-    const binSpan=document.createElement("span");binSpan.textContent=entry.binName;meta.appendChild(binSpan);
-    if(entry.power){const sp=document.createElement("span");sp.textContent="战力 "+formatPower(entry.power);meta.appendChild(sp);}
-    if(entry.level){const sp=document.createElement("span");sp.textContent=entry.level+" 级";meta.appendChild(sp);}
-    if(entry.kind==="current"){const sp=document.createElement("span");sp.textContent="角色列表没拉到，按 bin 当前角色跑";meta.appendChild(sp);}
-    if(entry.kind==="token"){const sp=document.createElement("span");sp.textContent="粘贴的 token";meta.appendChild(sp);}
-    if(entrySyncToday(entry)){
-      const sp=document.createElement("span");
-      sp.textContent="日常已同步 "+syncTimeText(entry.dailySyncAt)+" · "+entrySyncShort(entry);
-      meta.appendChild(sp);
-    }
-    if(entry.lastRunAt){
-      const sp=document.createElement("span");
-      sp.textContent="上次 "+new Date(entry.lastRunAt).toLocaleString("zh-CN",{hour12:false})+
-        (entry.lastDailyPoint!=null?" · 日活跃 "+entry.lastDailyPoint:"")+
-        (entry.lastStatus?" · "+entry.lastStatus:"");
-      meta.appendChild(sp);
-    }
-    const remarkBtn=document.createElement("button");remarkBtn.type="button";remarkBtn.className="remarkbtn";
-    remarkBtn.textContent=bin.remark?("备注："+bin.remark):"点击添加备注";
-    remarkBtn.setAttribute("aria-label","给 "+bin.name+" 添加备注");
-    remarkBtn.addEventListener("click",()=>{
-      state.remarkBinId=state.remarkBinId===bin.id?null:bin.id;
-      renderRoles();
-      const inp=box.querySelector(".remarkedit input");if(inp)inp.focus();
-    });
-    meta.appendChild(remarkBtn);
-    main.appendChild(line);main.appendChild(meta);
-    const acts=document.createElement("div");acts.className="ractions";
-    const loc=document.createElement("span");loc.className="loctag";loc.textContent="本页";
-    const consoleBtn=document.createElement("button");consoleBtn.type="button";consoleBtn.className="green";
-    consoleBtn.textContent="⌂ 控制台";consoleBtn.disabled=state.running;
-    consoleBtn.setAttribute("aria-label","打开 "+entry.name+" 的控制台");
-    consoleBtn.addEventListener("click",()=>openConsole(entry));
-    const refreshBtn=document.createElement("button");refreshBtn.type="button";
-    refreshBtn.textContent="⟳ 刷新";refreshBtn.disabled=state.running;
-    refreshBtn.setAttribute("aria-label","刷新 "+bin.name+" 的角色列表");
-    refreshBtn.addEventListener("click",()=>refreshBin(bin));
-    const menuBtn=document.createElement("button");menuBtn.type="button";menuBtn.textContent="···";
-    menuBtn.setAttribute("aria-label",bin.name+" 的更多操作");
-    menuBtn.setAttribute("aria-expanded",state.menuBinId===bin.id?"true":"false");
-    menuBtn.addEventListener("click",()=>{
-      state.menuBinId=state.menuBinId===bin.id?null:bin.id;
-      renderRoles();
-    });
-    acts.appendChild(loc);acts.appendChild(consoleBtn);acts.appendChild(refreshBtn);acts.appendChild(menuBtn);
     input.addEventListener("change",()=>{
       /* 点一下勾选框 = 自动登录点亮接入游戏；再点一下取消 = 断开 */
       if(input.checked)queueAutoLight(entry);
@@ -2485,42 +2404,8 @@ function renderRoles(){
       else queueAutoLight(entry);
       renderRoles();updateButtons();
     });
-    row.appendChild(checkwrap);row.appendChild(avatar);row.appendChild(main);row.appendChild(acts);
+    row.appendChild(checkwrap);row.appendChild(avatar);row.appendChild(main);
     li.appendChild(row);
-    if(state.remarkBinId===bin.id){
-      const edit=document.createElement("div");edit.className="remarkedit";
-      const inp=document.createElement("input");
-      inp.placeholder="备注，比如：主号 / 小号1";inp.value=bin.remark||"";
-      inp.setAttribute("aria-label","备注内容");
-      const save=document.createElement("button");save.type="button";save.className="green";save.textContent="保存备注";
-      save.addEventListener("click",()=>{
-        bin.remark=inp.value.trim();state.remarkBinId=null;saveAccounts();renderRoles();
-        log("备注已保存（只在本页，关掉页面就没了）。","ok");
-      });
-      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";
-      cancel.addEventListener("click",()=>{state.remarkBinId=null;renderRoles();});
-      edit.appendChild(inp);edit.appendChild(save);edit.appendChild(cancel);
-      li.appendChild(edit);
-    }
-    if(state.menuBinId===bin.id){
-      const menu=document.createElement("div");menu.className="menurow";
-      const allBtn=document.createElement("button");allBtn.type="button";allBtn.textContent="本 bin 全部点亮";
-      allBtn.addEventListener("click",()=>{
-        state.menuBinId=null;
-        for(const e of bin.entries)queueAutoLight(e);
-        renderRoles();updateButtons();
-      });
-      const noneBtn=document.createElement("button");noneBtn.type="button";noneBtn.textContent="本 bin 全部断开";
-      noneBtn.addEventListener("click",()=>{
-        for(const e of bin.entries)unlightEntry(e);
-        state.menuBinId=null;renderRoles();updateButtons();
-      });
-      const delBtn=document.createElement("button");delBtn.type="button";delBtn.className="danger-o";
-      delBtn.textContent="删除这个 bin";delBtn.disabled=state.running;
-      delBtn.addEventListener("click",()=>{state.menuBinId=null;removeBin(bin.id);});
-      menu.appendChild(allBtn);menu.appendChild(noneBtn);menu.appendChild(delBtn);
-      li.appendChild(menu);
-    }
     list.appendChild(li);
     state.roleEls.set(entry.key,{label:li,input,state:st,dot});
   }
@@ -5969,5 +5854,7 @@ function init(){
 }
 init();
 </script>
+<script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
+(function(){var V="20261216c";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
