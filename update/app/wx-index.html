@@ -167,6 +167,10 @@ var wxTarget={
   createUserInfoButton:function(){return stubObj();},
   getSetting:function(o){log('wx.getSetting');o&&o.success&&o.success({authSetting:{'scope.userInfo':true}});o&&o.complete&&o.complete({});},
   authorize:function(o){log('wx.authorize');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  getPrivacySetting:function(o){log('wx.getPrivacySetting');var r={needAuthorization:false,privacyContractName:'用户协议与隐私政策'};o&&o.success&&o.success(r);o&&o.complete&&o.complete(r);},
+  requirePrivacyAuthorize:function(o){log('wx.requirePrivacyAuthorize');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
+  onNeedPrivacyAuthorization:function(cb){log('wx.onNeedPrivacyAuthorization');},
+  openPrivacyContract:function(o){log('wx.openPrivacyContract');o&&o.success&&o.success({});o&&o.complete&&o.complete({});},
   getStorageSync:function(k){try{var v=localStorage.getItem('wx_'+k);return v===null?'':JSON.parse(v);}catch(_){return '';}},
   setStorageSync:function(k,v){try{localStorage.setItem('wx_'+k,JSON.stringify(v));}catch(_){}},
   removeStorageSync:function(k){try{localStorage.removeItem('wx_'+k);}catch(_){}},
@@ -282,6 +286,25 @@ try{
   });
 }catch(e){log('location patch err '+e);}
 window.addEventListener('beforeunload',function(e){log('beforeunload');});
+/* Cocos 微信适配层把 wx 触摸回调的普通对象直接 dispatchEvent 到 canvas，
+   Chromium 要求真 Event，抛错导致协议同意等所有点击无效。包装成 CustomEvent 并拷贝属性。 */
+try{
+  var origDispatch=EventTarget.prototype.dispatchEvent;
+  EventTarget.prototype.dispatchEvent=function(ev){
+    if(ev&&!(ev instanceof Event)){
+      var type=ev.type||'touchstart';
+      var wrapped;
+      try{wrapped=new CustomEvent(type,{bubbles:true,cancelable:true,detail:ev});}
+      catch(_){wrapped=document.createEvent('Event');wrapped.initEvent(type,true,true);}
+      for(var k in ev){try{if(!(k in wrapped))wrapped[k]=ev[k];}catch(_){}}
+      if(!wrapped.touches&&ev.touches)try{wrapped.touches=ev.touches;}catch(_){}
+      if(!wrapped.changedTouches&&ev.changedTouches)try{wrapped.changedTouches=ev.changedTouches;}catch(_){}
+      log('dispatchEvent wrap '+type);
+      return origDispatch.call(this,wrapped);
+    }
+    return origDispatch.call(this,ev);
+  };
+}catch(e){log('dispatchEvent patch fail '+e);}
 log('shim ready '+window.innerWidth+'x'+window.innerHeight);
 })();
 </script>
