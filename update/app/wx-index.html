@@ -385,7 +385,7 @@ var wxTarget={
   downloadFile:function(o){log('wx.downloadFile '+String(o.url||'').slice(0,140)); if(/^https?:/.test(o.url||'')&&location.protocol==='http:')o=Object.assign({},o,{url:'/__proxy?u='+encodeURIComponent(o.url)});
     var task={abort:function(){},onProgressUpdate:function(){},offProgressUpdate:function(){},onHeadersReceived:function(){}};
     fetch(o.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
-    .then(function(buf){var p=o.filePath||('wxfile://tmp/'+Date.now());memFS[p]=buf;
+    .then(function(buf){window.__xqTmpN=(window.__xqTmpN||0)+1;var p=o.filePath||('wxfile://tmp/'+Date.now()+'_'+window.__xqTmpN);memFS[p]=buf;
       o.success&&o.success({tempFilePath:p,filePath:p,statusCode:200});o.complete&&o.complete({});})
     .catch(function(e){log('downloadFile fail '+o.url+' '+e);o.fail&&o.fail({errMsg:String(e)});o.complete&&o.complete({});});
     return task;
@@ -441,7 +441,18 @@ var wxTarget={
     .catch(function(e){log('subpackage fail '+name+' '+e);o.fail&&o.fail({errMsg:'loadSubpackage fail '+name});o.complete&&o.complete({});});
     return task;
   },
-  createInnerAudioContext:function(){return stubObj();},
+  createInnerAudioContext:function(){var cbs={};var a={src:'',autoplay:false,loop:false,volume:1,currentTime:0,duration:0,paused:true,
+      play:function(){a.paused=false;setTimeout(function(){cbs.canplay&&cbs.canplay();cbs.play&&cbs.play();},0);},
+      pause:function(){a.paused=true;cbs.pause&&cbs.pause();},stop:function(){a.paused=true;cbs.stop&&cbs.stop();},
+      seek:function(){cbs.seeked&&cbs.seeked();},destroy:function(){},
+      onPlay:function(cb){cbs.play=cb;},onPause:function(cb){cbs.pause=cb;},onStop:function(cb){cbs.stop=cb;},
+      onEnded:function(cb){cbs.ended=cb;},onError:function(cb){cbs.error=cb;},
+      onCanplay:function(cb){cbs.canplay=cb;if(a.src)setTimeout(cb,0);},
+      onTimeUpdate:function(cb){cbs.time=cb;},onWaiting:function(cb){cbs.waiting=cb;},
+      onSeeking:function(cb){cbs.seeking=cb;},onSeeked:function(cb){cbs.seeked=cb;},
+      offPlay:function(){},offPause:function(){},offStop:function(){},offEnded:function(){},offError:function(){},offCanplay:function(){},offTimeUpdate:function(){}};
+    var _src='';Object.defineProperty(a,'src',{get:function(){return _src;},set:function(v){_src=v;setTimeout(function(){cbs.canplay&&cbs.canplay();if(a.autoplay)a.play();},0);}});
+    return a;},
   createVideo:function(){return stubObj();},
   getRecorderManager:function(){return stubObj();},
   createRewardedVideoAd:function(){return stubObj();},
@@ -468,7 +479,7 @@ var wxTarget={
 };
 window.wx=new Proxy(wxTarget,{
   get:function(t,p){
-    if(window.__xqAfterAuth&&typeof p==='string'&&p!=='connectSocket')log('wx-after-auth wx.'+p);
+    
     if(p in t)return t[p];
     if(typeof p==='symbol'||p==='then')return undefined;
     if(!loggedUnknown[p]){loggedUnknown[p]=1;log('wx.'+String(p)+' 未实现，用空函数');}
