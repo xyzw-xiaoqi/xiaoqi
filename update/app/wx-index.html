@@ -179,7 +179,7 @@ var wxTarget={
   setStorage:function(o){wxTarget.setStorageSync(o.key,o.data);o.success&&o.success({});o.complete&&o.complete({});},
   removeStorage:function(o){wxTarget.removeStorageSync(o.key);o.success&&o.success({});o.complete&&o.complete({});},
   getStorageInfoSync:function(){return{keys:[],currentSize:0,limitSize:10240};},
-  request:function(o){log('wx.request '+(o.method||'GET')+' '+String(o.url||'').slice(0,140));
+  request:function(o){log('wx.request '+(o.method||'GET')+' '+String(o.url||'').slice(0,140)+' rt='+(o.responseType||'')+' dt='+(o.dataType||''));
     // wx.login 是假 code，comb 登录真接口必被拒循环；bin 的 info 就是 combUser，直接放行
     if(o.url&&/comb-login-server\/api\/v1\/login(\?|$)/.test(o.url)){
       try{

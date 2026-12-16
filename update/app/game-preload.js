@@ -202,7 +202,38 @@
     return u;
   }
   var origFetch = window.fetch;
+  // 预取 authuser/serverlist：游戏请求时直接给缓存，避免上游慢响应触发游戏超时弹「加载失败」
+  var xqLoginCache = {};
+  function xqPrefetchLogin() {
+    if (!origFetch) return;
+    var buf = binBytes(); if (!buf) return;
+    ['authuser', 'serverlist'].forEach(function (name) {
+      var url = 'https://xxz-xyzw.hortorgames.com/login/' + name + '?_seq=1';
+      var t0 = Date.now();
+      xqLoginCache[name] = origFetch.call(window, proxy(url), {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf,
+      }).then(function (r) {
+        return r.arrayBuffer().then(function (ab) {
+          var info = '';
+          try {
+            var msg = xqBonDecode(new Uint8Array(ab));
+            var d = (msg && msg.body instanceof Uint8Array) ? xqBonDecode(msg.body) : msg;
+            if (d && typeof d === 'object') {
+              info = ' keys=' + Object.keys(d).join(',');
+              ['code', 'errCode', 'errorCode', 'ret', 'status'].forEach(function (k) {
+                if (d[k] !== undefined) info += ' ' + k + '=' + d[k];
+              });
+              if (msg && msg.cmd !== undefined) info += ' cmd=' + msg.cmd;
+            }
+          } catch (e) { info = ' bonErr=' + (e && e.message || e); }
+          log('prefetch ' + name + ' status=' + r.status + ' len=' + ab.byteLength + ' ms=' + (Date.now() - t0) + info);
+          return { status: r.status, ab: ab };
+        });
+      }).catch(function (e) { log('prefetch ' + name + ' fail ' + e); return null; });
+    });
+  }
   if (origFetch) {
+    xqPrefetchLogin();
     window.fetch = function (input, init) {
       var url = realUrl(typeof input === 'string' ? input : (input && input.url));
       try {
@@ -212,6 +243,14 @@
           if (buf) { init = init || {}; init.method = 'POST'; init.body = buf;
             init.headers = { 'Content-Type': 'application/octet-stream' };
             if (typeof input !== 'string') input = url; }
+          var cname = url.indexOf('/login/authuser') >= 0 ? 'authuser' : 'serverlist';
+          if (xqLoginCache[cname]) {
+            log('fetch login cache hit ' + cname);
+            return xqLoginCache[cname].then(function (c) {
+              if (!c) return origFetch.call(window, proxy(url), init);
+              return new Response(c.ab.slice(0), { status: c.status, headers: { 'Content-Type': 'application/octet-stream' } });
+            });
+          }
         }
       } catch (e) { log('fetch hook err ' + e); }
       // wx.login 是假 code，comb 登录必被拒循环；bin 的 info 就是 combUser，直接放行
