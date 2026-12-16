@@ -119,7 +119,7 @@ function ensureLocalServer() {
         const headers = { ...req.headers }; delete headers.host; delete headers['content-length']; delete headers.origin; delete headers.referer;
         xqLog('proxy '+req.method+' '+String(target).slice(0,120)); const r = await fetch(target, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
         const buf = Buffer.from(await r.arrayBuffer());
-        xqLog('proxy ok '+r.status+' '+String(target).slice(0,80)); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+        if(r.status>=400)xqLog('proxy '+r.status+' '+String(target).slice(0,80)); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
         return res.end(buf);
       }
       let fp = path.join(root, decodeURIComponent(u.pathname));
@@ -315,7 +315,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

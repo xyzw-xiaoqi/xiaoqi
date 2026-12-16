@@ -98,7 +98,7 @@
       var cc = window.cc;
       if (!cc || !cc.assetManager || !cc.assetManager.downloader) return false;
       var dl = cc.assetManager.downloader;
-      dl.maxConcurrency = 30; dl.maxRequestsPerFrame = 30;
+      dl.maxConcurrency = 4; dl.maxRequestsPerFrame = 4;
       if (xqBundleVers) {
         dl.bundleVers = dl.bundleVers || {};
         Object.keys(xqBundleVers).forEach(function (k) { dl.bundleVers[k] = xqBundleVers[k]; });
@@ -166,7 +166,7 @@
           v.server = v.server || XQ_CDN;
           log('settings launchScene=' + v.launchScene + ' bundles=' +
             (v.bundleVers ? Object.keys(v.bundleVers).length : 0) + ' remoteBundles=' +
-            JSON.stringify(v.remoteBundles || []));
+            (v.remoteBundles||[]).length);
         }
         xqSettings = v;
       },
@@ -211,7 +211,7 @@
       try { p.then(function (r) {
         if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0) {
           r.clone().arrayBuffer().then(function (ab) {
-            log('fetch resp ' + url + ' status=' + r.status + ' len=' + ab.byteLength + ' txt=' + printable(new Uint8Array(ab)));
+            if(r.status!==200||/login|authuser|serverlist|manifest/.test(url))log('fetch resp '+String(url).slice(0,120)+' status='+r.status+' len='+ab.byteLength);
           }).catch(function () {});
         }
       }).catch(function () {}); } catch (_) {}
