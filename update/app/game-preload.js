@@ -1,29 +1,15 @@
-// 游戏窗口主世界注入（由主进程 CDP addScriptToEvaluateOnNewDocument 在页面脚本前执行）
-// 原理：游戏自己发 /login/authuser、/login/serverlist 登录包，我们把请求体替换成该账号 bin 原始字节，
-// 服务器返回的就是这个账号的 token，游戏自然进这个号（上号器通用做法）。
+// 游戏窗口主世界注入：bin 登录拦截 + 版本门诊断日志
 (function () {
   if (window.__xqHooked) return;
   window.__xqHooked = true;
-  // 版本门：官方 h5web 资源停在 1.90.3，服务器要求新客户端会弹强制下载。
-  // 提前锁定版本号为新版，game-defines 的赋值会被 setter 吞掉。
   try {
-    var spoof = { GAME_VERSION: '2.58.1-h5web', CODE_VERSION: '2.58.1' };
+    var spoof = { GAME_VERSION: 'v2.58.1', CODE_VERSION: 'v2.58.1' };
     Object.keys(spoof).forEach(function (k) {
-      Object.defineProperty(window, k, {
-        configurable: true, enumerable: true,
-        get: function () { return spoof[k]; },
-        set: function () {}
-      });
+      Object.defineProperty(window, k, { configurable: true, enumerable: true,
+        get: function () { return spoof[k]; }, set: function () {} });
     });
   } catch (_) {}
-  function log(msg) {
-    try {
-      var a = JSON.parse(localStorage.getItem('xq_debug') || '[]');
-      a.push(new Date().toISOString() + ' ' + msg);
-      localStorage.setItem('xq_debug', JSON.stringify(a.slice(-50)));
-    } catch (_) {}
-    try { console.log('[xq] ' + msg); } catch (_) {}
-  }
+  function log(msg) { try { console.log('[xq] ' + msg); } catch (_) {} }
   function binBytes() {
     try {
       var id = localStorage.getItem('current_bin_id');
@@ -34,49 +20,84 @@
       return buf;
     } catch (_) { return null; }
   }
-  function isLoginUrl(u) {
-    return typeof u === 'string' && (u.indexOf('/login/authuser') >= 0 || u.indexOf('/login/serverlist') >= 0);
+  function isLoginUrl(u) { return typeof u === 'string' && (u.indexOf('/login/authuser') >= 0 || u.indexOf('/login/serverlist') >= 0); }
+  function printable(buf) {
+    try {
+      var s = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+      var parts = s.match(/[\u4e00-\u9fffA-Za-z0-9_.\-:\/]{4,}/g) || [];
+      return parts.join(' | ').slice(0, 1500);
+    } catch (_) { return ''; }
   }
-  // fetch 拦截
   var origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url);
       try {
-        var url = typeof input === 'string' ? input : (input && input.url);
         if (isLoginUrl(url)) {
           var buf = binBytes();
-          log('fetch login ' + url + ' bin=' + (buf ? buf.length : 0));
-          if (buf) {
-            init = init || {};
-            init.method = 'POST';
-            init.body = buf;
+          log('fetch req '+url); log('fetch login ' + url + ' bin=' + (buf ? buf.length : 0));
+          if (buf) { init = init || {}; init.method = 'POST'; init.body = buf;
             init.headers = { 'Content-Type': 'application/octet-stream' };
-            if (typeof input !== 'string') input = url;
-          }
+            if (typeof input !== 'string') input = url; }
         }
       } catch (e) { log('fetch hook err ' + e); }
-      return origFetch.call(this, input, init);
+      var p = origFetch.call(this, input, init);
+      try { p.then(function (r) {
+        if (url && url.indexOf('hortorgames') >= 0 && url.indexOf('-res') < 0) {
+          r.clone().arrayBuffer().then(function (ab) {
+            log('fetch resp ' + url + ' status=' + r.status + ' len=' + ab.byteLength + ' txt=' + printable(new Uint8Array(ab)));
+          }).catch(function () {});
+        }
+      }).catch(function () {}); } catch (_) {}
+      return p;
     };
   }
-  // XHR 拦截
   var origOpen = XMLHttpRequest.prototype.open;
   var origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
-    this.__xqUrl = url;
+    this.__xqUrl = url; this.__xqMethod = method;
     return origOpen.apply(this, arguments);
   };
   XMLHttpRequest.prototype.send = function (body) {
+    var xhr = this;
     try {
-      if (isLoginUrl(this.__xqUrl)) {
+      if (isLoginUrl(xhr.__xqUrl)) {
         var buf = binBytes();
-        log('xhr login ' + this.__xqUrl + ' bin=' + (buf ? buf.length : 0));
-        if (buf) {
-          try { this.setRequestHeader('Content-Type', 'application/octet-stream'); } catch (_) {}
-          body = buf;
-        }
+        log('xhr login ' + xhr.__xqUrl + ' bin=' + (buf ? buf.length : 0));
+        if (buf) { try { xhr.setRequestHeader('Content-Type', 'application/octet-stream'); } catch (_) {} body = buf; }
+      }
+      if (xhr.__xqUrl) { log('xhr req '+xhr.__xqMethod+' '+xhr.__xqUrl+' body='+(body?printable(body instanceof ArrayBuffer?new Uint8Array(body):(body instanceof Uint8Array?body:new TextEncoder().encode(String(body)))):'')); }
+      if (xhr.__xqUrl && String(xhr.__xqUrl).indexOf('hortorgames') >= 0 && String(xhr.__xqUrl).indexOf('-res') < 0) {
+        xhr.addEventListener('load', function () {
+          try {
+            var resp = xhr.response;
+            var txt = '';
+            if (resp instanceof ArrayBuffer) txt = printable(new Uint8Array(resp));
+            else if (typeof resp === 'string') txt = printable(new TextEncoder().encode(resp));
+            log('xhr resp ' + xhr.__xqUrl + ' status=' + xhr.status + ' type=' + xhr.responseType + ' txt=' + txt);
+          } catch (e) { log('xhr resp log err ' + e); }
+        });
       }
     } catch (e) { log('xhr hook err ' + e); }
     return origSend.call(this, body);
   };
-  log('hook installed, bin ready=' + !!binBytes());
+  try {
+    var OrigWS = window.WebSocket;
+    window.WebSocket = function (url, protocols) {
+      log('ws open ' + url);
+      var ws = protocols ? new OrigWS(url, protocols) : new OrigWS(url);
+      ws.addEventListener('message', function (ev) {
+        try {
+          var d = ev.data;
+          if (d instanceof ArrayBuffer) log('ws msg len=' + d.byteLength + ' txt=' + printable(new Uint8Array(d)));
+          else if (d && d.size !== undefined) log('ws msg blob size=' + d.size);
+          else log('ws msg ' + String(d).slice(0, 500));
+        } catch (_) {}
+      });
+      return ws;
+    };
+    window.WebSocket.prototype = OrigWS.prototype;
+    ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function (k) { window.WebSocket[k] = OrigWS[k]; });
+  } catch (e) { log('ws hook err ' + e); }
+  log('hook installed diag, bin ready=' + !!binBytes());
 })();
