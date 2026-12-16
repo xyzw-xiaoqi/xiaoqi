@@ -269,7 +269,17 @@ function xqStorageInfo(){var keys=[],size=0;try{for(var i=0;i<localStorage.lengt
 var wxTarget={
   env:{USER_DATA_PATH:'wxfile://usr'},
   createCanvas:function(){if(firstCanvas){firstCanvas=false;return canvas;}return document.createElement('canvas');},
-  createImage:function(){return new NativeImage();},
+  createImage:function(){var img=new NativeImage();var _src='';
+    try{Object.defineProperty(img,'src',{configurable:true,enumerable:true,
+      get:function(){return _src;},
+      set:function(v){_src=v;
+        if(typeof v==='string'&&memFS[v]!==undefined){
+          try{var buf=memFS[v];var blob=new Blob([buf]);NativeImage.prototype.__lookupSetter__('src').call(img,URL.createObjectURL(blob));return;}catch(e){log('createImage blob fail '+v+' '+e);}
+        }
+        if(typeof v==='string'&&/^https?:/.test(v)&&location.protocol==='http:')v='/__proxy?u='+encodeURIComponent(v);
+        NativeImage.prototype.__lookupSetter__('src').call(img,v);
+      }});}catch(e){log('createImage patch fail '+e);}
+    return img;},
   getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1,
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
