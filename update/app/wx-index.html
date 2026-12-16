@@ -234,7 +234,7 @@ var wxTarget={
         if(li&&li.info){
           log('comb-login bypass (wx.request) combUser len='+String(li.info).length+' infoHead='+String(li.info).slice(0,1));
           try{var pi=JSON.parse(li.info);log('info keys='+(pi&&typeof pi==='object'?Object.keys(pi).join(','):'not-object'));}catch(e){log('info not json');}
-          var cu=li.info;try{var pj=JSON.parse(li.info);if(pj&&typeof pj==='object')cu=pj;}catch(e){}
+          var cu=li.info;
           var sdk=(cu&&cu.combSdkInfo)||{uniqueId:(cu&&cu.uniqueId)||'',userId:(cu&&cu.userId)||'',isAuth:true,hasUserInfo:true,isNewUser:false};
           var resp={meta:{errCode:0,errMsg:'success'},data:{combUser:cu,combSdkInfo:sdk,envCombSdkInfo:null,isNewUser:false}};
           setTimeout(function(){o.success&&o.success({data:resp,statusCode:200,header:{},errMsg:'request:ok'});o.complete&&o.complete({});},0);

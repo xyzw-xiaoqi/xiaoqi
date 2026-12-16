@@ -217,7 +217,7 @@
           var li = JSON.parse(localStorage.getItem('xq_login_info') || 'null');
           if (li && li.info) {
             log('comb-login bypass combUser len=' + String(li.info).length);
-            var cu = li.info; try { var pj = JSON.parse(li.info); if (pj && typeof pj === 'object') cu = pj; } catch (e) {}
+            var cu = li.info;
             var sdk = (cu && cu.combSdkInfo) || { uniqueId: (cu && cu.uniqueId) || '', userId: (cu && cu.userId) || '', isAuth: true, hasUserInfo: true, isNewUser: false };
             return Promise.resolve(new Response(JSON.stringify({
               meta: { errCode: 0, errMsg: 'success' },
