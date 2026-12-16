@@ -824,7 +824,7 @@
     </div>
   </div>
 
-  <p class="foot hidden" id="footNote">说明：任务逐个直接发指令执行，已完成的自动跳过；答题题库与协议细节参考开源项目 datouy/xyzw-game-manager（MIT）与 yi51/xyzw_web_helper。自动化有被游戏判定违规的风险，请自行评估。</p>
+  <p class="foot hidden" id="footNote">说明：任务逐个直接发指令执行，已完成的自动跳过；协议细节参考开源项目 datouy/xyzw-game-manager（MIT）与 yi51/xyzw_web_helper。自动化有被游戏判定违规的风险，请自行评估。</p>
 
   <div class="modal-overlay hidden" id="addModalOverlay">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
@@ -1445,13 +1445,11 @@ const BATCH_FUNCS=[
   {key:"saltReset",label:"重置罐子",def:true},
   {key:"saltClaim",label:"一键领取罐子",def:true},
   {key:"clubSignin",label:"一键俱乐部签到",def:true},
-  {key:"study",label:"一键答题",def:true},
   {key:"arena",label:"一键竞技场战斗3次",def:true},
   {key:"blackMarket",label:"一键黑市采购",def:true},
   {key:"collection",label:"一键领取珍宝阁",def:true},
   {key:"genie",label:"一键灯神扫荡",def:true},
-  {key:"camp",label:"营地挑战（挑战宠物）",def:true},
-  {key:"xuanwu",label:"一键玄武赐福",def:true}
+  {key:"xuanwu",label:"一键玄武赐福（不抽奖）",def:true}
 ];
 /* 任务模板默认设置（阵容 1~6、BOSS 次数 0~4、七个开关） */
 const DEFAULT_SETTINGS={
@@ -3310,7 +3308,7 @@ async function runCampPet(agent,role){
   }
   return "营地挑战宠物 "+attacks+" 次（胜利 "+wins+" 次），营地任务奖励领取 "+claimed+" 个";
 }
-/* 玄武赐福：通行证任务/奖励、免费珍宝、抽奖1次、点卯补领，抽奖后再领一轮。
+/* 玄武赐福：通行证任务/奖励、免费珍宝、点卯补领，不抽奖。
    活动ID按日期推导（YYMMDD+后缀），指令参考 yi51/xyzw_web_helper。 */
 function xuanwuActBase(date){
   const y=String(date.getFullYear()).slice(-2);
@@ -3383,12 +3381,6 @@ async function runXuanwu(agent){
   const buyRes=await agent.sendNoReply("activity_commonbuygoods",{goodsId},1200);
   if(buyRes.code&&buyRes.code!==0)log("玄武免费珍宝：今天已购买或不可购买，跳过。","warn");
   else log("玄武免费珍宝已购买。","ok");
-  let lotteryCnt=0;
-  try{
-    const res=await agent.send("activity_lottery",{times:1},8000);
-    lotteryCnt=1;
-    log("玄武抽奖 1 次："+(formatRewardList(res&&res.reward)||"无奖励"),"ok");
-  }catch(e){log("玄武抽奖失败："+e.message,"warn");}
   let signCnt=0;
   for(let patchDay=0;patchDay<=6;patchDay++){
     throwIfStopped();
@@ -3402,7 +3394,7 @@ async function runXuanwu(agent){
     }catch(e){if(isSkipError(e))break;/* 已领取或未到天数 */}
     await sleep(100);
   }
-  if(lotteryCnt>0||signCnt>0){
+  if(signCnt>0){
     const latest=await fetchInfo(actId);
     if(latest){
       const second=await claimTasks(latest);
@@ -3410,8 +3402,8 @@ async function runXuanwu(agent){
       if(second>0)passRewards+=await claimPass();
     }
   }
-  return "玄武赐福完成：任务领取 "+taskClaimed+"，通行证奖励 "+passRewards+
-    " 轮，点卯 "+signCnt+" 天，抽奖 "+lotteryCnt+" 次";
+  return "玄武赐福完成（未抽奖）：任务领取 "+taskClaimed+"，通行证奖励 "+passRewards+
+    " 轮，点卯 "+signCnt+" 天";
 }
 async function claimRewards(agent){
   log("正在领取单项任务积分…");
@@ -3578,9 +3570,7 @@ async function runDailyOnce(entry){
     if(funcOn("genie"))addStep("一键灯神扫荡",null,async()=>{await runGenie(agent,role);return "灯神处理完成";});
     addStep("每日咸王考验",null,async()=>{const d=await runBoss(agent,role,state.settings.bossTimes>0?state.settings.bossTimes:2);return "咸王考验打完 "+d+" 次";});
     addStep("咸王梦境",null,async()=>await runDream(agent,role));
-    if(funcOn("study"))addStep("一键答题（咸鱼大冲关）",null,async()=>{await runStudy(agent,role);return "答题处理完成";});
-    if(funcOn("camp"))addStep("营地挑战（挑战宠物）",null,async()=>await runCampPet(agent,role));
-    if(funcOn("xuanwu"))addStep("一键玄武赐福",null,async()=>await runXuanwu(agent));
+    if(funcOn("xuanwu"))addStep("一键玄武赐福（不抽奖）",null,async()=>await runXuanwu(agent));
     addStep("领取活跃奖励",null,async()=>{await claimRewards(agent);return "活跃奖励领取完成";});
 
     const total=steps.length;
@@ -5594,7 +5584,7 @@ function exportConfig(){
 async function importConfig(file){
   try{
     const parsed=JSON.parse(await file.text());
-    if(Array.isArray(parsed.funcs))state.funcs=new Set(parsed.funcs.map(String));
+    if(Array.isArray(parsed.funcs))state.funcs=new Set(parsed.funcs.map(String).filter(k=>BATCH_FUNCS.some(f=>f.key===k)));
     /* 附加日常已并入日常自动清理，导入旧配置也不关这些项，竞技场固定3场 */
     for(const o of OPTIONS){const el=$("opt-"+o.key);if(el)el.checked=true;}
     $("arenaCount").value="3";
