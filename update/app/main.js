@@ -393,36 +393,84 @@ app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
+// 版本号单一来源 package.json，避免 main.js 写死旧版本导致"更新成功仍显示旧版"死循环（v1.5.45/46 实测）
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.47';
-const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
+const APP_VERSION = (() => { try { return require('./package.json').version || '1.5.49'; } catch (_) { return '1.5.49'; } })();
+const UPDATE_BASES = [
+  'https://xyzw-xiaoqi.github.io/xiaoqi/update/',
+  'https://cdn.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/update/',
+  'https://raw.githubusercontent.com/xyzw-xiaoqi/xiaoqi/main/update/',
+];
+function verCmp(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); }
+  return 0;
+}
+function updLog(msg) {
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-update.log'), new Date().toISOString() + ' ' + msg + '\n'); } catch (_) {}
+}
+async function fetchText(url) {
+  const r = await http(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { headers: { 'Cache-Control': 'no-cache' } });
+  if (r.status !== 200 || !r.text) throw new Error('HTTP ' + r.status + ' ' + url);
+  return r.text;
+}
 async function checkUpdate(manual) {
+  const backups = [];
   try {
-    const r = await http(UPDATE_BASE + 'version.json?t=' + Date.now(), {});
-    if (r.status !== 200) throw new Error('版本信息获取失败 HTTP ' + r.status);
-    const meta = JSON.parse(r.text);
-    if (!meta.version || meta.version === APP_VERSION) {
+    // 三个源都问，取版本号最高的一份，防 Pages/CDN 缓存新旧不一致
+    let meta = null; const errs = [];
+    for (const base of UPDATE_BASES) {
+      try {
+        const m = JSON.parse(await fetchText(base + 'version.json'));
+        if (m.version && (!meta || verCmp(m.version, meta.version) > 0)) meta = m;
+      } catch (e) { errs.push(base + ' ' + (e.message || e)); }
+    }
+    if (!meta) throw new Error('版本信息获取失败：' + errs.join('；'));
+    updLog('check current=' + APP_VERSION + ' remote=' + meta.version);
+    if (verCmp(meta.version, APP_VERSION) <= 0) {
       if (manual && win) dialog.showMessageBox(win, { message: '已是最新版 v' + APP_VERSION });
       return { updated: false, version: APP_VERSION };
     }
     const files = Array.isArray(meta.files) ? meta.files : [];
     if (!files.length) throw new Error('更新包为空');
+    // 先全部下载到内存并校验，全部对了才写盘，杜绝写一半/写旧文件还报成功
+    const staged = [];
     for (const f of files) {
-      const fr = await http(UPDATE_BASE + f.url + '?t=' + Date.now(), {});
-      if (fr.status !== 200 || !fr.text) throw new Error('下载失败：' + f.path);
+      let text = null, lastErr = '';
+      for (const base of UPDATE_BASES) {
+        try {
+          const t = await fetchText(base + f.url);
+          if (f.sha256 && crypto.createHash('sha256').update(t).digest('hex') !== f.sha256) { lastErr = '校验不一致（缓存旧文件）'; continue; }
+          text = t; break;
+        } catch (e) { lastErr = String(e.message || e); }
+      }
+      if (text === null) throw new Error('下载失败：' + f.path + ' ' + lastErr);
+      staged.push({ path: f.path, text, sha256: f.sha256 });
+    }
+    // 包内版本号必须与 version.json 一致，否则拒绝写入（45/46 包内写死44就是这样卡住的）
+    const pkg = staged.find(f => f.path === 'package.json');
+    if (pkg && JSON.parse(pkg.text).version !== meta.version) throw new Error('更新包版本号不一致，已取消写入');
+    for (const f of staged) {
       const dest = path.join(__dirname, f.path);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      try { fs.copyFileSync(dest, dest + '.bak'); } catch (_) {}
-      fs.writeFileSync(dest, fr.text);
+      try { fs.copyFileSync(dest, dest + '.bak'); backups.push(dest); } catch (_) {}
+      fs.writeFileSync(dest + '.xqtmp', f.text);
+      fs.copyFileSync(dest + '.xqtmp', dest);
+      try { fs.unlinkSync(dest + '.xqtmp'); } catch (_) {}
+      const back = fs.readFileSync(dest, 'utf8');
+      if (f.sha256 && crypto.createHash('sha256').update(back).digest('hex') !== f.sha256) throw new Error('写入校验失败：' + f.path);
     }
+    updLog('updated ' + APP_VERSION + ' -> ' + meta.version + ' files=' + staged.length);
     if (win) {
       const { response } = await dialog.showMessageBox(win, {
         message: '已更新到 v' + meta.version + '，重启生效', buttons: ['立即重启', '稍后'], defaultId: 0,
       });
-      if (response === 0) { quitting = true; app.relaunch(); app.exit(0); }
+      if (response === 0) { quitting = true; app.relaunch({ args: process.argv.slice(1) }); app.exit(0); }
     }
     return { updated: true, version: meta.version };
   } catch (e) {
+    for (const dest of backups) { try { fs.copyFileSync(dest + '.bak', dest); } catch (_) {} }
+    updLog('update failed current=' + APP_VERSION + ' err=' + (e.message || e));
     if (manual && win) dialog.showMessageBox(win, { message: '检查更新失败：' + (e.message || e) + '\n当前版本 v' + APP_VERSION + ' 可继续使用' });
     return { updated: false, error: String(e.message || e) };
   }
