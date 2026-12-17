@@ -181,8 +181,36 @@ window.__xqApplyOpt=function(cfg,why){
       ccOk=true;
       try{if(cc.game&&cc.game.setFrameRate)cc.game.setFrameRate(Math.max(1,Number(o.fps)||120));}catch(_){}
       try{
-        var sch=cc.director&&cc.director.getScheduler&&cc.director.getScheduler();
-        if(sch&&sch.setTimeScale){sch.setTimeScale(Math.max(0.1,Math.min(3,Number(o.engineSpeed)||1)));schedOk=true;}
+        /* 引擎速度真生效：旧版只调 scheduler.setTimeScale，只缩放
+           scheduler 里的回调（Action/AnimationManager），组件 update
+           （骨骼动画/战斗逻辑）拿的是 director._deltaTime 未缩放，
+           所以切磋看不出快进。改放大 calculateDeltaTime 算出的
+           _deltaTime 本身：compScheduler/scheduler/lateUpdate/render
+           全部吃缩放后的 dt。scheduler 不再叠加（防平方），只清掉
+           旧版残留的同值缩放；游戏自己的战斗倍速（1.5x 等）保留。 */
+        var dir=cc.director,sch=dir&&dir.getScheduler&&dir.getScheduler();
+        var spd=Math.max(0.1,Math.min(3,Number(o.engineSpeed)||1));
+        if(dir&&dir.calculateDeltaTime&&!dir.__xqSpeedWrapped){
+          var origCalc=dir.calculateDeltaTime;
+          dir.calculateDeltaTime=function(t){
+            origCalc.call(dir,t);
+            var raw=dir._deltaTime||0;
+            var s=Math.max(0.1,Math.min(3,Number(window.__xqOpt.engineSpeed)||1));
+            var scaled=raw*s;
+            /* 卡顿后防 dt 爆炸：缩放后封顶 0.25s（原始已超则保持原始） */
+            if(scaled>0.25)scaled=Math.max(raw,0.25);
+            dir._deltaTime=scaled;
+            window.__xqSpeedStats={raw:raw,scaled:scaled,speed:s,
+              calls:((window.__xqSpeedStats||{}).calls||0)+1};
+          };
+          dir.__xqSpeedWrapped=true;
+          log('opt speed wrap installed');
+        }
+        if(sch&&sch.setTimeScale&&sch.getTimeScale){
+          var cur=Number(sch.getTimeScale())||1;
+          if(Math.abs(cur-spd)<0.001&&spd!==1)sch.setTimeScale(1);
+          schedOk=!!(dir&&dir.__xqSpeedWrapped);
+        }
       }catch(e){log('opt scheduler err '+e);}
       try{
         var dl=cc.assetManager&&cc.assetManager.downloader;
@@ -234,6 +262,9 @@ window.__xqApplyOpt=function(cfg,why){
     ' texQ='+o.textureQ+' mute='+o.mute+' memOpt='+o.memOpt+' render='+o.render+
     ' loginPopup='+o.loginPopup+' hideChat='+o.hideChat+' fastLoad='+o.fastLoad+
     ' lessAnim='+o.lessAnim+' cc='+ccOk+' scheduler='+schedOk+
+    ' speedWrap='+!!(window.cc&&window.cc.director&&window.cc.director.__xqSpeedWrapped)+
+    ' dtRawMs='+Math.round(((window.__xqSpeedStats||{}).raw||0)*1000)+
+    ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
     ' chatHidden='+st.chatHidden+' anim='+st.animTouched+' frames='+st.frames+viewInfo);
   return st;
 };
