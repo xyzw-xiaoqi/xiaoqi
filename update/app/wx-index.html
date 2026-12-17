@@ -19,12 +19,12 @@ try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){re
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* ---- 游戏优化设置（管理器下发，fragment 首传 + __xqApplyOpt 实时改） ---- */
-window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:110,mute:true,memOpt:true,render:true,
+window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:100,mute:true,memOpt:true,render:true,
   loginPopup:false,hideChat:false,fastLoad:true,lessAnim:false,reconnectOn:true,reconnectS:0};
 try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);
-  /* v1.5.47: 旧默认135%放大过头重叠，一次性迁到110%（之后手动改不再迁） */
-  if(!localStorage.getItem('xq-font110')){if(Number(window.__xqOpt.fontScale)===135)window.__xqOpt.fontScale=110;
-    localStorage.setItem('xq-font110','1');}}catch(_){}
+  /* v1.5.48: 放回原来，旧默认135%/110%一次性迁到100%原始大小（之后手动拉滑杆不再迁） */
+  if(!localStorage.getItem('xq-font100')){if(Number(window.__xqOpt.fontScale)===135||Number(window.__xqOpt.fontScale)===110)window.__xqOpt.fontScale=100;
+    localStorage.setItem('xq-font100','1');}}catch(_){}
 window.__xqOptStats={frames:0,chatHidden:0,animTouched:0,cc:false,scheduler:false,appliedQ:100};
 window.__xqWsInfo={everOpen:false,open:false,closedAt:0,code:0,opens:0,closes:0};
 /* 帧率门：fps<120 时按 fps 放行 RAF；关渲染时按 stopFps 慢跑保在线。
@@ -238,7 +238,7 @@ function xqFontTrack(holder,cur,f){
   return holder.__xqOrigFont;
 }
 function xqFontScale(pct){
-  var f=Math.max(100,Math.min(160,Number(pct)||110))/100;
+  var f=Math.max(100,Math.min(160,Number(pct)||100))/100;
   var samples=[],n=0,diag={comps:0,fontComps:0,panels:0,fguiTexts:0,ccTexts:0};
   var uiRoots=[];
   /* 第一遍：收集 UIPanel 的 _ui 根 + 诊断计数 */
@@ -789,7 +789,7 @@ window.__xqApplyOpt=function(cfg,why){
     ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
     ' chatHidden='+st.chatHidden+' animLoopOnce='+st.animTouched+
     ' loadNodes='+(st.loadNodes||0)+' loadHidden='+(st.loadHidden||0)+
-    ' fontScale='+(o.fontScale||110)+' fontScaled='+(st.fontScaled||0)+
+    ' fontScale='+(o.fontScale||100)+' fontScaled='+(st.fontScaled||0)+
     ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
     ' fontDiag='+(st.fontDiag?('comps'+st.fontDiag.comps+'/fontComps'+st.fontDiag.fontComps+'/panels'+st.fontDiag.panels+'/fguiTexts'+st.fontDiag.fguiTexts+'/ccTexts'+st.fontDiag.ccTexts):'-')+
     ' frames='+st.frames+viewInfo);
