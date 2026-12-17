@@ -234,6 +234,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">停渲染帧率</span><input type="range" min="1" max="120" data-set="stopFps"><input type="number" data-setnum="stopFps"> FPS</div>
       <div class="ctl"><span class="lb">引擎速度</span><input type="range" min="0.1" max="3" step="0.1" data-set="engineSpeed"><input type="number" step="0.1" data-setnum="engineSpeed"> x</div>
       <div class="ctl"><span class="lb">贴图质量</span><input type="range" min="10" max="100" data-set="textureQ"><input type="number" data-setnum="textureQ"> %</div>
+      <div class="ctl"><span class="lb">数字放大</span><input type="range" min="100" max="160" step="5" data-set="fontScale"><input type="number" step="5" data-setnum="fontScale"> %</div>
       <label class="sw"><input type="checkbox" data-set="mute"> 游戏静音</label>
       <label class="sw"><input type="checkbox" data-set="memOpt"> 内存优化</label>
       <label class="sw"><input type="checkbox" data-set="render"> 游戏渲染</label>
@@ -246,7 +247,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><label><input type="checkbox" data-set="autoRefreshOn"> 每</label><input type="number" data-setnum="autoRefreshH" style="width:56px"> 小时定时刷新</div>
       <div class="ctl"><label><input type="checkbox" data-set="reconnectOn"> 掉线</label><input type="number" data-setnum="reconnectS" style="width:56px"> 秒重连</div>
       <div class="ctl"><label><input type="checkbox" data-set="rightClickOn"> 右键连点（按住右键）</label><input type="number" data-setnum="rightClickMs" style="width:56px"> ms</div>
-      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮。</small>
+      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；数字放大只放大游戏内小字/数字（默认135%，100%=原始大小，画面仍满屏）；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮。</small>
       <button class="btn sm danger" id="gfuncReset">重置设置</button>
     </div>
   </div>
@@ -527,7 +528,7 @@ function srvDisp(id){let n=Number(id);if(!isFinite(n))return id;if(n>=2000000)n-
 function acctName(a){if(!a)return"账号";const n=(typeof alias!=="undefined"&&alias[a.key])||a.name||a.displayName||"";if(String(n).trim())return String(n).trim();if(a.serverId)return srvDisp(a.serverId)+"服账号";const rid=a.roleId||a.id||"";if(rid)return"角色"+rid;return"账号"+(a.key?" "+String(a.key).slice(-6):"");}
 
 /* ===== 设置本机保存 ===== */
-const DEF={fps:120,stopFps:30,engineSpeed:1,textureQ:100,mute:true,memOpt:true,render:true,
+const DEF={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:135,mute:true,memOpt:true,render:true,
 loginPopup:false,hidePluginUI:false,pluginDock:false,hideChat:false,fastLoad:true,lessAnim:false,
 autoRefreshOn:false,autoRefreshH:6,reconnectOn:true,reconnectS:0,rightClickOn:true,rightClickMs:10,
 syncOn:false,winMode:"inner",winSort:"auto",winPerRow:8,winScale:1,winW:480,winH:843,keepRatio:true,wheelZoom:true,
@@ -593,7 +594,7 @@ function renderTopBtns(){
 document.querySelectorAll("[data-desk]").forEach(b=>b.onclick=()=>toast("这个在桌面版生效，预览版先看界面"));
 $("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast(mainWinKey()?"窗口同步已开，主窗口操作同步到其他窗":"窗口同步已开，再点游戏窗标题栏 👑 设主窗口");};
 $("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();toast("窗口同步已暂停");};
-$("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqPushOpt)window.__xqPushOpt();if(window.__xqPushRC)window.__xqPushRC();toast("游戏功能设置已重置");};
+$("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","fontScale","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqPushOpt)window.__xqPushOpt();if(window.__xqPushRC)window.__xqPushRC();toast("游戏功能设置已重置");};
 $("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("窗口设置已恢复默认");};
 $("renderReset").onclick=()=>{["renderScheme","force1x","softRender","bgLowRender","gpuRecover","unfocusDrop","unfocusFps","memGuardOn","memGuardMb"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("渲染设置已恢复默认");};
 $("vmReset").onclick=()=>{S.vmSize=DEF.vmSize;saveS();bindSettings();};
@@ -1158,6 +1159,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       stopFps:Math.max(1,Math.min(120,Number(s.stopFps)||30)),
       engineSpeed:Math.max(0.1,Math.min(3,Number(s.engineSpeed)||1)),
       textureQ:Math.max(10,Math.min(100,Number(s.textureQ)||100)),
+      fontScale:Math.max(100,Math.min(160,s.fontScale===undefined?135:Number(s.fontScale)||135)),
       mute:s.mute!==false,memOpt:s.memOpt!==false,render:s.render!==false,
       loginPopup:!!s.loginPopup,hideChat:!!s.hideChat,fastLoad:s.fastLoad!==false,
       lessAnim:!!s.lessAnim,reconnectOn:s.reconnectOn!==false,

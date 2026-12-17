@@ -394,7 +394,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.43';
+const APP_VERSION = '1.5.44';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

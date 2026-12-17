@@ -19,7 +19,7 @@ try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){re
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* ---- 游戏优化设置（管理器下发，fragment 首传 + __xqApplyOpt 实时改） ---- */
-window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,mute:true,memOpt:true,render:true,
+window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:135,mute:true,memOpt:true,render:true,
   loginPopup:false,hideChat:false,fastLoad:true,lessAnim:false,reconnectOn:true,reconnectS:0};
 try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);}catch(_){}
 window.__xqOptStats={frames:0,chatHidden:0,animTouched:0,cc:false,scheduler:false,appliedQ:100};
@@ -143,6 +143,70 @@ function xqHideChat(on){
     log('opt hideChat n='+targets.length+' names='+names.join(',')+' chain='+chainLog);}
   return targets.length;
 }
+/* 游戏内数字/小字放大：不动 pixelRatio/设计分辨率/画布尺寸（v1.5.40 改
+   pixelRatio=2 导致画面缩中间黑边，已回滚），只放大场景里小字号
+   Label/RichText 的 fontSize。设计分辨率下 20 号字在 420px 窗里只剩
+   ~11px，放大 135% 后 ~15px 看得清；大标题(>34)不动防溢出。
+   SHRINK/CLAMP 溢出模式会把放大字号缩回/裁掉，缩放时改 NONE，
+   调回 100% 时按原值完整恢复。游戏重设 fontSize（新文本/池复用）
+   时以新值为原值重新放大，周期补应用覆盖新建节点。 */
+function xqFontScale(pct){
+  var f=Math.max(100,Math.min(160,Number(pct)||135))/100;
+  var samples=[];
+  var n=xqOptSceneWalk(function(node){
+    var comps=node._components||node.components||[];var hit=false;
+    for(var i=0;i<comps.length;i++){
+      var c=comps[i];if(!c)continue;
+      var cn=(c.constructor&&c.constructor.name)||'';
+      if(!/label|richtext/i.test(cn))continue;
+      if(typeof c.fontSize!=='number'||!('string' in c||'_string' in c))continue;
+      try{
+        var cur=c.fontSize;
+        if(c.__xqOrigFont===undefined){
+          if(f===1)continue;
+          c.__xqOrigFont=cur;
+          c.__xqOrigLine=(typeof c.lineHeight==='number'&&c.lineHeight>0)?c.lineHeight:0;
+          c.__xqOrigOverflow=('overflow' in c)?c.overflow:undefined;
+        }else{
+          var lastF=c.__xqFontF||1;
+          var expect=Math.round(Math.min(c.__xqOrigFont*lastF,c.__xqOrigFont+12));
+          if(cur!==c.__xqOrigFont&&cur!==expect){
+            /* 游戏自己改了字号，以新值为原值；行高按比例推原值
+               （当前行高可能是我们放大过的，不能直接当原值） */
+            if(c.__xqOrigLine>0&&c.__xqOrigFont>0)
+              c.__xqOrigLine=Math.round(c.__xqOrigLine*cur/c.__xqOrigFont);
+            c.__xqOrigFont=cur;
+          }
+        }
+        var orig=c.__xqOrigFont;
+        if(orig<8||orig>34){
+          if(cur!==orig&&f!==1){/* 原值超范围不放大，恢复原样 */}
+          continue;
+        }
+        var want=f===1?orig:Math.round(Math.min(orig*f,orig+12));
+        if(c.fontSize!==want)c.fontSize=want;
+        c.__xqFontF=f;
+        if(c.__xqOrigLine>0&&typeof c.lineHeight==='number'){
+          var wantLine=f===1?c.__xqOrigLine:Math.round(c.__xqOrigLine*(want/orig));
+          if(c.lineHeight!==wantLine)c.lineHeight=wantLine;
+        }
+        if('overflow' in c){
+          var wantOv=f===1?c.__xqOrigOverflow:0; /* 0=NONE，防 SHRINK 缩回 */
+          if(wantOv!==undefined&&c.overflow!==wantOv)c.overflow=wantOv;
+        }
+        if(f!==1){hit=true;
+          if(samples.length<5){
+            var s=String(c.string!==undefined?c.string:(c._string||''));
+            if(/^[0-9.,万亿%+\-/ ]+$/.test(s))samples.push(orig+'->'+want+':'+s.slice(0,12));
+          }
+        }
+      }catch(_){}
+    }
+    return hit;
+  });
+  /* walk 返回命中节点数；样本只记纯数字文本，不记聊天内容 */
+  return{n:n,samples:samples};
+}
 window.__xqApplyOpt=function(cfg,why){
   if(cfg&&typeof cfg==='object')Object.assign(window.__xqOpt,cfg);
   var o=window.__xqOpt,st=window.__xqOptStats;
@@ -224,6 +288,9 @@ window.__xqApplyOpt=function(cfg,why){
      名字匹配作兜底。藏法 active=false+scale=0，游戏每来新消息
      重新 active=true 也看不见；关掉时恢复。 */
   st.chatHidden=xqHideChat(!!o.hideChat);
+  /* 数字/小字放大（Label fontSize 法，满屏不变） */
+  try{var fs=xqFontScale(o.fontScale);st.fontScaled=fs.n;st.fontSamples=fs.samples;}
+  catch(e){log('opt font err '+e);st.fontScaled=0;st.fontSamples=[];}
   /* 减少动画：骨骼/动画组件降速，粒子停用；关掉时恢复 */
   st.animTouched=xqOptSceneWalk(function(node){
     var comps=node._components||node.components||[];var hit=false;
@@ -265,7 +332,10 @@ window.__xqApplyOpt=function(cfg,why){
     ' speedWrap='+!!(window.cc&&window.cc.director&&window.cc.director.__xqSpeedWrapped)+
     ' dtRawMs='+Math.round(((window.__xqSpeedStats||{}).raw||0)*1000)+
     ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
-    ' chatHidden='+st.chatHidden+' anim='+st.animTouched+' frames='+st.frames+viewInfo);
+    ' chatHidden='+st.chatHidden+' anim='+st.animTouched+
+    ' fontScale='+(o.fontScale||135)+' fontScaled='+(st.fontScaled||0)+
+    ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
+    ' frames='+st.frames+viewInfo);
   return st;
 };
 /* cc/场景晚到：加载后多次补应用引擎/聊天/动画/贴图项 */
@@ -282,6 +352,14 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
+/* 新建/池复用的 Label 会带原始小字号，字号放大开启时周期补放大 */
+setInterval(function(){
+  var o=window.__xqOpt;
+  if(o&&Number(o.fontScale)>100)try{
+    var fs=xqFontScale(o.fontScale);
+    window.__xqOptStats.fontScaled=fs.n;window.__xqOptStats.fontSamples=fs.samples;
+  }catch(_){}
+},1000);
 
 
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
