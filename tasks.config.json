@@ -1,0 +1,224 @@
+{
+  "_说明": "咸鱼之王第一版网页版任务配置。以后改次数、开关、开放日、客户端版本、提示文案，只改这个文件，不改 index.html 代码。改完把 configVersion 改大（日期+序号），推送本文件即可，用户刷新或下次点开始执行自动拉新配置。黑市永远只按游戏内采购清单，配置改不了；俱乐部BOSS免费次数代码封顶2次，防止误花金砖。",
+  "batchFuncs": [
+    {
+      "def": true,
+      "key": "hangup",
+      "label": "领取挂机"
+    },
+    {
+      "def": true,
+      "key": "hangupShare",
+      "label": "一键加钟"
+    },
+    {
+      "def": true,
+      "key": "saltReset",
+      "label": "重置罐子"
+    },
+    {
+      "def": true,
+      "key": "saltClaim",
+      "label": "一键领取罐子"
+    },
+    {
+      "def": true,
+      "key": "clubSignin",
+      "label": "一键俱乐部签到"
+    },
+    {
+      "def": true,
+      "key": "clubBoss",
+      "label": "一键俱乐部BOSS"
+    },
+    {
+      "def": true,
+      "key": "arena",
+      "label": "一键竞技场战斗3次"
+    },
+    {
+      "def": true,
+      "key": "blackMarket",
+      "label": "一键黑市采购"
+    },
+    {
+      "def": true,
+      "key": "collection",
+      "label": "一键领取珍宝阁"
+    },
+    {
+      "def": true,
+      "key": "genie",
+      "label": "一键灯神扫荡"
+    }
+  ],
+  "blackMarket": {
+    "mode": "inGameListOnly"
+  },
+  "configVersion": "20261217.1",
+  "daily": {
+    "arenaCount": 3,
+    "bossIdByWeekday": [
+      9904,
+      9905,
+      9901,
+      9902,
+      9903,
+      9904,
+      9905
+    ],
+    "clubBossFreeTimes": 2,
+    "dailyPointFull": 110,
+    "dreamOpenDays": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "excluded": [
+      "xuanwu",
+      "camp",
+      "quiz"
+    ],
+    "fishingFreeCount": 3,
+    "genieFreeTickets": 3,
+    "genieIds": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "genieMondayExtraId": 5,
+    "hangupHelperSlots": 4,
+    "mailCategories": [
+      0,
+      4,
+      5
+    ],
+    "steps": {
+      "arena": true,
+      "blackMarket": true,
+      "boss": true,
+      "clubBoss": true,
+      "clubSignin": true,
+      "collection": true,
+      "dream": true,
+      "extras": true,
+      "fishing": true,
+      "genie": true,
+      "gift": true,
+      "gold": true,
+      "hangup": true,
+      "hangupShare": true,
+      "openBox": true,
+      "recruit": true,
+      "rewards": true,
+      "salt": true,
+      "share": true
+    }
+  },
+  "dailyTasks": [
+    {
+      "id": 1,
+      "name": "登录 1 次游戏",
+      "note": "连接后自动完成",
+      "points": 5,
+      "target": 1
+    },
+    {
+      "id": 2,
+      "name": "分享 1 次游戏",
+      "points": 5,
+      "target": 1
+    },
+    {
+      "id": 3,
+      "name": "赠送好友 3 次金币",
+      "points": 15,
+      "target": 3
+    },
+    {
+      "id": 4,
+      "name": "进行 2 次招募",
+      "note": "第 1 次免费，第 2 次消耗招募令",
+      "points": 15,
+      "target": 2
+    },
+    {
+      "id": 5,
+      "name": "领取 5 次挂机奖励",
+      "points": 5,
+      "target": 5
+    },
+    {
+      "id": 6,
+      "name": "进行 3 次点金",
+      "note": "免费点金",
+      "points": 15,
+      "target": 3
+    },
+    {
+      "id": 7,
+      "name": "开启 3 次宝箱",
+      "note": "开木质宝箱，开后回读验证进度",
+      "points": 15,
+      "target": 3
+    },
+    {
+      "id": 13,
+      "name": "进行 1 场竞技场战斗",
+      "note": "日常自动打满 3 场",
+      "points": 5,
+      "target": 1
+    },
+    {
+      "id": 12,
+      "name": "黑市购买 1 次物品",
+      "note": "按游戏内采购清单购买",
+      "points": 15,
+      "target": 1
+    },
+    {
+      "id": 14,
+      "name": "收获 1 个任意盐罐",
+      "points": 15,
+      "target": 1
+    }
+  ],
+  "defaultSettings": {
+    "arenaEnable": true,
+    "arenaFormation": 1,
+    "blackMarketPurchase": true,
+    "bossFormation": 1,
+    "bossTimes": 2,
+    "claimBottle": true,
+    "claimEmail": true,
+    "claimHangUp": true,
+    "openBox": true,
+    "payRecruit": true,
+    "towerFormation": 1
+  },
+  "game": {
+    "authUrl": "https://xxz-xyzw.hortorgames.com/login/authuser?_seq=1",
+    "clientVersion": "2.43.4-a7db1319a3025acb-wx",
+    "platform": "hortor",
+    "platformExt": "mix",
+    "serverListUrl": "https://xxz-xyzw.hortorgames.com/login/serverlist?_seq=3",
+    "wsHost": "wss://xxz-xyzw.hortorgames.com/agent"
+  },
+  "monthly": {
+    "arenaCloseHour": 22,
+    "arenaOpenHour": 6,
+    "arenaTarget": 240,
+    "fishingTarget": 320
+  },
+  "schemaVersion": 1,
+  "texts": {
+    "dailyHint": "点哪个标签就直接做哪一项，点「开始执行」跑全部日常；没勾选账号会自动用全部账号逐个登录执行，不用先点亮。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市购买需号主自己上线提前调好（按游戏里采购清单一键采购）。竞技场 3 场、普通钓鱼 3 次、招募 2 次、俱乐部BOSS免费 2 次（第3、4次花金砖不打）、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。"
+  },
+  "timeouts": {
+    "commandCapMs": 3500,
+    "connectMs": 15000,
+    "heartbeatMs": 5000
+  }
+}
