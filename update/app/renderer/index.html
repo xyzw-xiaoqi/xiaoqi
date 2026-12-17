@@ -242,12 +242,12 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <label class="sw"><input type="checkbox" data-set="hidePluginUI"> 隐藏插件UI</label>
       <label class="sw"><input type="checkbox" data-set="pluginDock"> 插件收纳</label>
       <label class="sw"><input type="checkbox" data-set="hideChat"> 隐藏聊天框</label>
-      <label class="sw"><input type="checkbox" data-set="fastLoad"> 快速加载</label>
-      <label class="sw"><input type="checkbox" data-set="lessAnim"> 减少动画</label>
+      <label class="sw" title="切换页面时不需要等待就不显示加载画面；确实需要加载时也跳过加载画面的入场与出场动画"><input type="checkbox" data-set="fastLoad"> 快速加载</label>
+      <label class="sw" title="削减游戏内循环动画的播放：循环动效只播一遍后静止，一次性过场保持正常以确保逻辑运行。仅降低动画计算（骨骼蒙皮/补间遍历）开销，Cocos 渲染主循环（drawcall/场景遍历）的 CPU 与 GPU 占用基本不变，故帧率仍照常刷新；多开、发热场景仍有收益。默认关闭"><input type="checkbox" data-set="lessAnim"> 减少动画</label>
       <div class="ctl"><label><input type="checkbox" data-set="autoRefreshOn"> 每</label><input type="number" data-setnum="autoRefreshH" style="width:56px"> 小时定时刷新</div>
       <div class="ctl"><label><input type="checkbox" data-set="reconnectOn"> 掉线</label><input type="number" data-setnum="reconnectS" style="width:56px"> 秒重连</div>
       <div class="ctl"><label><input type="checkbox" data-set="rightClickOn"> 右键连点（按住右键）</label><input type="number" data-setnum="rightClickMs" style="width:56px"> ms</div>
-      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；数字放大只放大游戏内小字/数字（默认135%，100%=原始大小，画面仍满屏）；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮。</small>
+      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；数字放大只放大游戏内小字/数字（默认135%，100%=原始大小，画面仍满屏）；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮；快速加载=不需要等待不显示加载画面、需要加载跳过入场/出场动画（另含下载并发+资源缓存）；减少动画=循环动效只播一遍后静止、一次性过场正常、不降帧率，默认关闭。</small>
       <button class="btn sm danger" id="gfuncReset">重置设置</button>
     </div>
   </div>

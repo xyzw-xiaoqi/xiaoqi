@@ -207,6 +207,314 @@ function xqFontScale(pct){
   /* walk 返回命中节点数；样本只记纯数字文本，不记聊天内容 */
   return{n:n,samples:samples};
 }
+
+/* ---- 减少动画（按参考说明对齐）----
+   语义：削减循环动画——循环动效只播一遍后静止，一次性过场保持正常
+   以确保逻辑运行；只降动画计算开销，不降帧率（渲染主循环照常刷新）。
+   旧版做法（骨骼/动画 timeScale=0.3 降速 + 粒子全关）与说明不符：
+   一次性过场也被拖慢、循环动画仍在循环。改为：
+   - cc.Animation 循环状态（wrapMode 带 Loop 位）改 Normal，当前这一遍
+     播完停在最后一帧静止；一次性（Normal）状态完全不动。
+   - 骨骼（sp.Skeleton）当前轨道 entry.loop=true 改 false，播完当前
+     循环停住；组件默认 loop 同步关掉，后续播放也只播一遍。
+   - 循环粒子（loop=true 或 duration=-1 无限）改为播一遍后停发，
+     不再一开开关就把粒子全关掉。
+   - cc.repeatForever 动作 / Tween.repeatForever 在开启时退化为只播
+     一遍（包装函数按开关动态判断，关掉即恢复原行为）。
+   关掉开关时按记录逐项恢复原值。默认关闭（lessAnim:false）。 */
+var __xqAnimTouched=[];
+function xqAnimRemember(obj,kind,orig){
+  if(!obj.__xqLessAnim){obj.__xqLessAnim={kind:kind,orig:orig};__xqAnimTouched.push(obj);}
+}
+function xqLessAnimRestore(){
+  __xqAnimTouched.forEach(function(obj){
+    try{
+      var r=obj.__xqLessAnim;if(!r)return;
+      if(r.kind==='wrap'){obj.wrapMode=r.orig.wrap;
+        if(r.orig.repeat!==undefined&&'repeatCount' in obj)obj.repeatCount=r.orig.repeat;}
+      else if(r.kind==='entry')obj.loop=r.orig;
+      else if(r.kind==='compLoop')obj.loop=r.orig;
+      else if(r.kind==='particleLoop'){obj.loop=r.orig;
+        if(obj.resetSystem)obj.resetSystem();}
+      else if(r.kind==='particleDur'){obj.duration=r.orig;
+        if(obj.resetSystem)obj.resetSystem();}
+      delete obj.__xqLessAnim;
+    }catch(_){}
+  });
+  __xqAnimTouched=[];
+}
+function xqInstallAnimWrappers(){
+  try{
+    var cc=window.cc;if(!cc||cc.__xqAnimWrapped)return;
+    cc.__xqAnimWrapped=true;
+    if(typeof cc.repeatForever==='function'){
+      var origRF=cc.repeatForever;
+      cc.repeatForever=function(a){
+        return window.__xqOpt.lessAnim?a:origRF.call(cc,a);};
+    }
+    if(cc.Tween&&cc.Tween.prototype&&
+       typeof cc.Tween.prototype.repeatForever==='function'){
+      var origTRF=cc.Tween.prototype.repeatForever;
+      cc.Tween.prototype.repeatForever=function(){
+        return window.__xqOpt.lessAnim?this:origTRF.apply(this,arguments);};
+    }
+    log('opt lessAnim wrappers installed');
+  }catch(e){log('opt lessAnim wrap err '+e);}
+}
+function xqLessAnim(on){
+  xqInstallAnimWrappers();
+  if(!on){
+    if(__xqAnimTouched.length)log('opt lessAnim off restored='+__xqAnimTouched.length);
+    xqLessAnimRestore();
+    window.__xqOptStats.animTouched=0;
+    return 0;
+  }
+  var converted=0;
+  xqOptSceneWalk(function(node){
+    var comps=node._components||node.components||[];
+    for(var i=0;i<comps.length;i++){
+      var comp=comps[i];if(!comp)continue;
+      var cn=(comp.constructor&&comp.constructor.name)||'';
+      try{
+        /* 旧版残留清理：恢复被降速的 timeScale / 被关掉的粒子 */
+        if(comp.__xqOrigTS!==undefined){
+          comp.timeScale=comp.__xqOrigTS;delete comp.__xqOrigTS;}
+        if(comp.__xqOrigEnabled!==undefined){
+          comp.enabled=comp.__xqOrigEnabled;delete comp.__xqOrigEnabled;}
+        if(/particle/i.test(cn)){
+          if(typeof comp.loop==='boolean'&&comp.loop){
+            xqAnimRemember(comp,'particleLoop',true);
+            comp.loop=false;converted++;
+          }else if(typeof comp.duration==='number'&&comp.duration<0){
+            xqAnimRemember(comp,'particleDur',comp.duration);
+            comp.duration=(comp.life>0?comp.life:1)+(comp.lifeVar||0);
+            converted++;
+          }
+        }else if(/skeleton/i.test(cn)){
+          if(typeof comp.loop==='boolean'&&comp.loop){
+            xqAnimRemember(comp,'compLoop',true);
+            comp.loop=false;converted++;
+          }
+          if(comp.getCurrent){
+            for(var tr=0;tr<4;tr++){
+              var entry=null;
+              try{entry=comp.getCurrent(tr);}catch(_){}
+              if(entry&&entry.loop){
+                xqAnimRemember(entry,'entry',true);
+                entry.loop=false;converted++;
+              }
+            }
+          }
+        }else if(/animation/i.test(cn)){
+          var states=[];
+          var sm=comp._animationStates||comp.animationStates;
+          if(sm)for(var k in sm)if(sm[k])states.push(sm[k]);
+          var clips=comp.clips||comp._clips||[];
+          if(comp.getState)for(var ci=0;ci<clips.length;ci++){
+            try{var stt=comp.getState(clips[ci]&&clips[ci].name);
+              if(stt&&states.indexOf(stt)<0)states.push(stt);}catch(_){}
+          }
+          states.forEach(function(state){
+            var wm=state.wrapMode;
+            /* WrapMode 是位标志：Loop=2，PingPong/LoopReverse 等都带
+               Loop 位；Normal=1/Reverse 不带，只动循环的 */
+            if(typeof wm==='number'&&(wm&2)!==0){
+              xqAnimRemember(state,'wrap',
+                {wrap:wm,repeat:('repeatCount' in state)?state.repeatCount:undefined});
+              state.wrapMode=1; /* Normal：这一遍播完静止 */
+              if('repeatCount' in state&&
+                 (state.repeatCount>1||state.repeatCount===Infinity))
+                state.repeatCount=1;
+              converted++;
+            }
+          });
+        }else if(/movieclip/i.test(cn)){
+          if(typeof comp.loop==='boolean'&&comp.loop){
+            xqAnimRemember(comp,'compLoop',true);
+            comp.loop=false;converted++;
+          }
+        }
+      }catch(_){}
+    }
+    return false;
+  });
+  window.__xqOptStats.animTouched=converted;
+  var key='on:'+converted+':'+__xqAnimTouched.length;
+  if(key!==window.__xqLessAnimLogKey){window.__xqLessAnimLogKey=key;
+    log('opt lessAnim loopOnce converted='+converted+
+        ' tracked='+__xqAnimTouched.length);}
+  return converted;
+}
+
+/* ---- 快速加载（按参考说明对齐）----
+   语义：切换页面时不需要等待就不显示加载画面；确实需要加载时也跳过
+   加载画面的入场与出场动画。旧版只有下载并发12+资源缓存（保留，
+   那是真加速），缺加载画面这一半。补法：
+   - 延迟显示：加载节点出现后 500ms 内先透明（opacity=0，节点仍
+     active、逻辑照跑、不拦流程）；500ms 内消失=用户根本没看见
+     加载画面；超过 500ms 还在才真正显示出来。
+   - 跳过入场/出场动画：加载节点子树里的 Animation 状态、骨骼
+     timeScale、FairyGUI Transition timeScale 临时加速 20 倍，
+     入场/出场动画一闪而过且完成回调照常触发（不直接掐断动画，
+     避免游戏等动画回调的逻辑卡死）；节点消失后恢复原速。
+   加载节点识别：名字含 loading / load+panel|view|tip|screen / 加载，
+   或含「加载中」文本的节点往上找面板祖先；排除 download/preload。 */
+var __xqLoadRecords=[];
+function xqNodeText(node){
+  var comps=node._components||node.components||[];
+  for(var i=0;i<comps.length;i++){var c=comps[i];if(!c)continue;
+    var t=c.string!==undefined?c.string:
+      (c._string!==undefined?c._string:(c.text!==undefined?c.text:''));
+    if(t)return String(t);}
+  return '';
+}
+function xqIsLoadingName(nm){
+  if(/download|preload|reload/i.test(nm))return false;
+  return /loading|load(panel|view|tip|screen|anim)|加载/i.test(nm);
+}
+function xqLoadOpacityGet(node){
+  if(typeof node.opacity==='number')return{kind:'node',val:node.opacity};
+  var comps=node._components||node.components||[];
+  for(var i=0;i<comps.length;i++){var c=comps[i];if(!c)continue;
+    var cn=(c.constructor&&c.constructor.name)||'';
+    if(/uiopacity/i.test(cn)&&typeof c.opacity==='number')
+      return{kind:'comp',comp:c,val:c.opacity};}
+  return null;
+}
+function xqLoadOpacitySet(rec,val){
+  try{
+    if(rec.opKind==='node')rec.node.opacity=val;
+    else if(rec.opKind==='comp'&&rec.opComp)rec.opComp.opacity=val;
+  }catch(_){}
+}
+function xqLoadAccel(rec,on){
+  /* 加速/恢复加载子树动画；rec.accel 记录被改对象与原值 */
+  if(!on){
+    (rec.accel||[]).forEach(function(a){
+      try{a.obj[a.prop]=a.orig;}catch(_){}});
+    rec.accel=[];
+    return;
+  }
+  if(rec.accel&&rec.accel.length)return;
+  rec.accel=[];
+  var stack=[rec.node],seen=0;
+  while(stack.length&&seen<600){
+    var node=stack.pop();seen++;
+    var comps=node._components||node.components||[];
+    for(var i=0;i<comps.length;i++){
+      var comp=comps[i];if(!comp)continue;
+      var cn=(comp.constructor&&comp.constructor.name)||'';
+      try{
+        if(/animation/i.test(cn)){
+          var sm=comp._animationStates||comp.animationStates;
+          if(sm)for(var k in sm){
+            var state=sm[k];
+            if(state&&typeof state.speed==='number'){
+              rec.accel.push({obj:state,prop:'speed',orig:state.speed});
+              state.speed=Math.max(state.speed,20);
+            }
+          }
+        }else if(/skeleton/i.test(cn)&&typeof comp.timeScale==='number'){
+          rec.accel.push({obj:comp,prop:'timeScale',orig:comp.timeScale});
+          comp.timeScale=Math.max(comp.timeScale,20);
+        }
+        /* FairyGUI UIPanel：_ui 是 GComponent，_transitions 入场/出场 */
+        var ui=comp._ui||comp.ui;
+        if(ui){
+          var uistack=[ui],uiseen=0;
+          while(uistack.length&&uiseen<300){
+            var g=uistack.pop();uiseen++;
+            var trans=g._transitions||[];
+            for(var ti=0;ti<trans.length;ti++){
+              var tr=trans[ti];
+              if(tr&&typeof tr.timeScale==='number'&&tr.timeScale<20){
+                rec.accel.push({obj:tr,prop:'timeScale',orig:tr.timeScale});
+                tr.timeScale=20;
+              }
+            }
+            var gch=g._children||[];
+            for(var gi=0;gi<gch.length;gi++)uistack.push(gch[gi]);
+          }
+        }
+      }catch(_){}
+    }
+    var ch=node.children||node._children||[];
+    for(var j=0;j<ch.length;j++)stack.push(ch[j]);
+  }
+}
+function xqFastLoadScan(){
+  var o=window.__xqOpt;
+  if(!o||o.fastLoad===false){
+    if(__xqLoadRecords.length){
+      __xqLoadRecords.forEach(function(rec){
+        xqLoadOpacitySet(rec,rec.opOrig);xqLoadAccel(rec,false);});
+      log('opt fastLoad off restored='+__xqLoadRecords.length);
+      __xqLoadRecords=[];
+    }
+    window.__xqOptStats.loadNodes=0;window.__xqOptStats.loadHidden=0;
+    return 0;
+  }
+  var roots=[];
+  xqOptSceneWalk(function(node){
+    if(node.active===false)return false;
+    if(node.activeInHierarchy===false)return false;
+    var nm=String(node.name||'');
+    var root=null;
+    if(xqIsLoadingName(nm))root=node;
+    else if(/加载中|loading/i.test(xqNodeText(node))){
+      var n=node;
+      for(var d=0;d<4&&n;d++){
+        if(xqIsLoadingName(String(n.name||''))||
+           /panel|view|screen/i.test(String(n.name||''))){root=n;break;}
+        n=n.parent;
+      }
+      if(!root)root=node.parent||node;
+    }
+    if(root&&roots.indexOf(root)<0)roots.push(root);
+    return false;
+  });
+  /* 嵌套候选只留最外层 */
+  roots=roots.filter(function(r){
+    var n=r.parent;
+    while(n){if(roots.indexOf(n)>=0)return false;n=n.parent;}
+    return true;
+  });
+  var now=Date.now(),hidden=0;
+  /* 清理已消失的记录：恢复透明度与动画速度 */
+  __xqLoadRecords=__xqLoadRecords.filter(function(rec){
+    if(roots.indexOf(rec.node)>=0)return true;
+    xqLoadOpacitySet(rec,rec.opOrig);xqLoadAccel(rec,false);
+    return false;
+  });
+  roots.forEach(function(node){
+    var rec=null;
+    for(var i=0;i<__xqLoadRecords.length;i++)
+      if(__xqLoadRecords[i].node===node)rec=__xqLoadRecords[i];
+    if(!rec){
+      var op=xqLoadOpacityGet(node);
+      rec={node:node,firstSeen:now,shown:false,accel:[],
+        opKind:op?op.kind:null,opComp:op?op.comp:null,
+        opOrig:op?op.val:255};
+      __xqLoadRecords.push(rec);
+    }
+    xqLoadAccel(rec,true); /* 入场/出场动画加速跳过 */
+    if(!rec.shown&&now-rec.firstSeen<500){
+      xqLoadOpacitySet(rec,0);hidden++; /* 不需要等待：不显示 */
+    }else{
+      rec.shown=true;
+      xqLoadOpacitySet(rec,rec.opOrig); /* 确实要等：显示（无入场动画） */
+    }
+  });
+  window.__xqOptStats.loadNodes=roots.length;
+  window.__xqOptStats.loadHidden=hidden;
+  var key=roots.length+':'+hidden+':'+
+    roots.map(function(r){return r.name||'?';}).join(',');
+  if(key!==window.__xqFastLoadLogKey){window.__xqFastLoadLogKey=key;
+    if(roots.length)log('opt fastLoad loading n='+roots.length+
+      ' hidden='+hidden+' names='+
+      roots.map(function(r){return r.name||'?';}).join(','));}
+  return roots.length;
+}
 window.__xqApplyOpt=function(cfg,why){
   if(cfg&&typeof cfg==='object')Object.assign(window.__xqOpt,cfg);
   var o=window.__xqOpt,st=window.__xqOptStats;
@@ -291,24 +599,10 @@ window.__xqApplyOpt=function(cfg,why){
   /* 数字/小字放大（Label fontSize 法，满屏不变） */
   try{var fs=xqFontScale(o.fontScale);st.fontScaled=fs.n;st.fontSamples=fs.samples;}
   catch(e){log('opt font err '+e);st.fontScaled=0;st.fontSamples=[];}
-  /* 减少动画：骨骼/动画组件降速，粒子停用；关掉时恢复 */
-  st.animTouched=xqOptSceneWalk(function(node){
-    var comps=node._components||node.components||[];var hit=false;
-    for(var i=0;i<comps.length;i++){
-      var comp=comps[i];if(!comp)continue;
-      var cn=(comp.constructor&&comp.constructor.name)||'';
-      try{
-        if(/particle/i.test(cn)){
-          if(comp.__xqOrigEnabled===undefined)comp.__xqOrigEnabled=comp.enabled!==false;
-          comp.enabled=o.lessAnim?false:comp.__xqOrigEnabled;hit=true;
-        }else if(/skeleton|animation/i.test(cn)&&'timeScale' in comp){
-          if(comp.__xqOrigTS===undefined)comp.__xqOrigTS=comp.timeScale;
-          comp.timeScale=o.lessAnim?0.3:(comp.__xqOrigTS||1);hit=true;
-        }
-      }catch(_){}
-    }
-    return hit;
-  });
+  /* 减少动画：循环动效只播一遍后静止，一次性过场不动（见 xqLessAnim） */
+  st.animTouched=xqLessAnim(!!o.lessAnim);
+  /* 快速加载：加载画面延迟显示+入场/出场动画加速跳过（见 xqFastLoadScan） */
+  try{xqFastLoadScan();}catch(e){log('opt fastLoad err '+e);}
   var viewInfo='';
   try{
     var v=window.cc&&window.cc.view,cv2=document.getElementById('GameCanvas');
@@ -332,7 +626,8 @@ window.__xqApplyOpt=function(cfg,why){
     ' speedWrap='+!!(window.cc&&window.cc.director&&window.cc.director.__xqSpeedWrapped)+
     ' dtRawMs='+Math.round(((window.__xqSpeedStats||{}).raw||0)*1000)+
     ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
-    ' chatHidden='+st.chatHidden+' anim='+st.animTouched+
+    ' chatHidden='+st.chatHidden+' animLoopOnce='+st.animTouched+
+    ' loadNodes='+(st.loadNodes||0)+' loadHidden='+(st.loadHidden||0)+
     ' fontScale='+(o.fontScale||135)+' fontScaled='+(st.fontScaled||0)+
     ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
     ' frames='+st.frames+viewInfo);
@@ -342,11 +637,16 @@ window.__xqApplyOpt=function(cfg,why){
 [1500,4000,9000,18000,35000].forEach(function(ms){
   setTimeout(function(){try{window.__xqApplyOpt(null,'retry'+ms);}catch(_){}},ms);
 });
-/* 聊天框/动画节点会随场景重建，开启时周期补隐藏/降速 */
+/* 循环动画会随场景/战斗新建，开启时每秒补改只播一遍（不刷全量日志） */
 setInterval(function(){
   var o=window.__xqOpt;
-  if(o&&o.lessAnim)try{window.__xqApplyOpt(null,'periodic');}catch(_){}
-},15000);
+  if(o&&o.lessAnim)try{xqLessAnim(true);}catch(_){}
+},1000);
+/* 加载画面出现/消失很快，快速加载开启时高频扫描做延迟显示 */
+setInterval(function(){
+  var o=window.__xqOpt;
+  if(o&&o.fastLoad!==false)try{xqFastLoadScan();}catch(_){}
+},200);
 /* 聊天条随新消息重建/重显，开启时高频补藏（只走聊天逻辑，不刷日志） */
 setInterval(function(){
   var o=window.__xqOpt;
