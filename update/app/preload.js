@@ -12,4 +12,9 @@ contextBridge.exposeInMainWorld('xqDesktop', {
   checkUpdate: () => ipcRenderer.invoke('check-update'),
   appVersion: () => ipcRenderer.invoke('app-version'),
   onTimer: (cb) => ipcRenderer.on('timer-fire', () => cb()),
+  openExternal: (cfg) => ipcRenderer.invoke('open-external', cfg),
+  arrangeExternal: (cfg) => ipcRenderer.invoke('arrange-external', cfg),
+  closeExternal: (key) => ipcRenderer.invoke('close-external', key),
+  closeAllExternal: () => ipcRenderer.invoke('close-all-external'),
+  onExternalClosed: (cb) => ipcRenderer.on('external-closed', (_e, key) => cb(key)),
 });

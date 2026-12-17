@@ -1,5 +1,5 @@
 // 小柒之王桌面版主进程：窗口/托盘/防休眠/自启/定时 + 微信扫码与手机登录本地转发
-const { app, BrowserWindow, Tray, Menu, ipcMain, powerSaveBlocker, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, powerSaveBlocker, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -391,6 +391,113 @@ app.whenReady().then(() => {
 });
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
+
+
+// ===== 外部窗口：每个账号一个独立 BrowserWindow，同分区登录，自动排序平铺 =====
+const externalWins = new Map();
+let lastExternalOpt = {};
+function applyOptToExternal(w) {
+  try { w.webContents.setAudioMuted(lastExternalOpt.mute !== false); } catch (_) {}
+  try { w.webContents.setFrameRate(effectiveFps()); } catch (_) {}
+  try {
+    w.webContents.executeJavaScript(
+      'window.__xqApplyOpt&&window.__xqApplyOpt(' + JSON.stringify(lastExternalOpt) + ',"external")'
+    ).catch(() => {});
+  } catch (_) {}
+}
+function arrangeExternal(cfg) {
+  cfg = cfg || {};
+  if (cfg.opt) { lastExternalOpt = cfg.opt; settings.gameOpt = { ...(settings.gameOpt || {}), ...cfg.opt }; }
+  const keys = (Array.isArray(cfg.keys) ? cfg.keys : []).filter(k => externalWins.has(k));
+  // 先同步优化/静音/帧率，再排序
+  keys.forEach(k => applyOptToExternal(externalWins.get(k)));
+  if (cfg.outerSort === false || !keys.length) return { ok: true, arranged: 0 };
+  const perRow = Math.max(1, Math.min(8, Math.round(Number(cfg.perRow) || 8)));
+  const baseW = Math.max(240, Math.min(720, Math.round(Number(cfg.w) || 480)));
+  const baseH = Math.max(420, Math.min(1280, Math.round(Number(cfg.h) || 843)));
+  const scale = Math.max(0.5, Math.min(3, Number(cfg.scale) || 1));
+  const area = screen.getPrimaryDisplay().workArea;
+  let x = area.x, y = area.y, rowH = 0, col = 0;
+  for (const k of keys) {
+    const w = externalWins.get(k); if (!w || w.isDestroyed()) continue;
+    const f = k === cfg.mainKey ? scale : 1;
+    const ww = Math.round(baseW * f), hh = Math.round(baseH * f);
+    if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
+    try { w.setAspectRatio(cfg.keepRatio === false ? 0 : ww / hh); } catch (_) {}
+    w.setBounds({ x, y, width: ww, height: hh });
+    x += ww + 8; rowH = Math.max(rowH, hh); col++;
+  }
+  xqLog('external arrange n=' + keys.length + ' perRow=' + perRow + ' size=' + baseW + 'x' + baseH + ' scale=' + scale);
+  return { ok: true, arranged: keys.length };
+}
+ipcMain.handle('open-external', (_e, cfg) => {
+  cfg = cfg || {};
+  const key = String(cfg.key || '');
+  const url = String(cfg.url || '');
+  if (!key) return { error: '缺少账号' };
+  if (!/^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/^https:\/\/[a-z0-9.-]*hortorgames\.com\//.test(url))
+    return { error: '游戏地址不合法' };
+  if (cfg.opt) lastExternalOpt = cfg.opt;
+  const exist = externalWins.get(key);
+  if (exist && !exist.isDestroyed()) { exist.show(); exist.focus(); applyOptToExternal(exist); return { ok: true, existed: true }; }
+  const w = Math.max(240, Math.min(1440, Math.round(Number(cfg.w) || 480)));
+  const h = Math.max(360, Math.min(1600, Math.round(Number(cfg.h) || 843)));
+  const preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
+    .find(p => fs.existsSync(p));
+  const ext = new BrowserWindow({
+    width: w, height: h, title: String(cfg.title || '小柒之王'), autoHideMenuBar: true,
+    webPreferences: {
+      preload: preloadPath, partition: 'persist:acct-' + key.replace(/[^a-zA-Z0-9_-]/g, '_'),
+      nodeIntegration: false, contextIsolation: false, sandbox: false,
+      webSecurity: false, allowRunningInsecureContent: true, backgroundThrottling: false,
+    },
+  });
+  externalWins.set(key, ext);
+  try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
+    const ses = ext.webContents.session;
+    if (!corsSessions.has(ses)) {
+      corsSessions.add(ses);
+      ses.webRequest.onHeadersReceived((details, cb) => {
+        const hh = Object.assign({}, details.responseHeaders);
+        for (const k of Object.keys(hh)) if (/^access-control-/i.test(k)) delete hh[k];
+        hh['Access-Control-Allow-Origin'] = ['*'];
+        hh['Access-Control-Allow-Methods'] = ['GET,POST,PUT,DELETE,OPTIONS'];
+        hh['Access-Control-Allow-Headers'] = ['*'];
+        cb({ responseHeaders: hh });
+      });
+    }
+  } catch (_) {}
+  try { ext.setAspectRatio(cfg.keepRatio === false ? 0 : w / h); } catch (_) {}
+  let navs = 0;
+  ext.webContents.on('will-navigate', (e, u) => {
+    navs++; if (navs > 1 || String(u).includes('[object')) e.preventDefault();
+  });
+  ext.webContents.on('console-message', (_ev, _lv, message) => {
+    if (String(message).includes('[xq]')) xqLog('ext ' + String(message).replace(/^\[xq\]\s*/, '').slice(0, 600));
+  });
+  ext.webContents.on('dom-ready', () => applyOptToExternal(ext));
+  ext.on('closed', () => {
+    externalWins.delete(key);
+    xqLog('external closed key=' + key);
+    if (win && !win.isDestroyed()) win.webContents.send('external-closed', key);
+  });
+  ext.loadURL(url);
+  xqLog('external open key=' + key + ' size=' + w + 'x' + h);
+  return { ok: true };
+});
+ipcMain.handle('arrange-external', (_e, cfg) => arrangeExternal(cfg));
+ipcMain.handle('close-external', (_e, key) => {
+  const w = externalWins.get(String(key || ''));
+  if (w && !w.isDestroyed()) { try { w.close(); } catch (_) {} }
+  externalWins.delete(String(key || ''));
+  return { ok: true };
+});
+ipcMain.handle('close-all-external', () => {
+  let n = 0;
+  for (const w of [...externalWins.values()]) { try { w.close(); n++; } catch (_) {} }
+  externalWins.clear();
+  return { ok: true, closed: n };
+});
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 // 版本号单一来源 package.json，避免 main.js 写死旧版本导致"更新成功仍显示旧版"死循环（v1.5.45/46 实测）

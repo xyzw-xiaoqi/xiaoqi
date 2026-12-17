@@ -263,10 +263,11 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">主窗口倍率</span><input type="range" min="0.5" max="3" step="0.1" data-set="winScale"><input type="number" step="0.1" data-setnum="winScale"></div>
       <div class="ctl"><span class="lb">窗口宽度(px)</span><input type="range" min="240" max="720" data-set="winW"><input type="number" data-setnum="winW"></div>
       <div class="ctl"><span class="lb">窗口高度(px)</span><input type="range" min="420" max="1280" data-set="winH"><input type="number" data-setnum="winH"></div>
-      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（游戏内 / 标题栏直接滚轮，Shift+滚轮滚动游戏列表）</label>
+      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label>
+      <small class="mut">每行数量/主窗口倍率/宽高改完立即调整已开游戏窗；保持比例开时宽高联动；排序选自定义后拖游戏窗标题栏换顺序；内部/外部窗口与外部窗口启动决定下次打开方式，启动间隔决定「打开」全部时逐个打开的间隔。</small> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（游戏内 / 标题栏直接滚轮，Shift+滚轮滚动游戏列表）</label>
     </div>
     <div class="card"><h4>启动设置</h4>
-      <div class="ctl"><span class="lb">启动间隔(ms)</span><input type="range" min="0" max="2000" step="10" data-set="launchGap"><input type="number" data-setnum="launchGap"></div>
+      <div class="ctl"><span class="lb">启动间隔（毫秒）</span><input type="range" min="0" max="2000" step="10" data-set="launchGap"><input type="number" data-setnum="launchGap"></div>
       <label class="sw"><input type="checkbox" data-set="outerLaunch"> 外部窗口启动</label>
       <label class="sw"><input type="checkbox" data-set="outerSort"> 外部窗口自动排序</label>
     </div>
@@ -549,11 +550,11 @@ function bindSettings(){
   document.querySelectorAll("[data-set]").forEach(el=>{
     const k=el.dataset.set;
     if(el.type==="checkbox")el.checked=!!S[k];else el.value=S[k];
-    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);if(k==="winPerRow"&&window.renderStage)window.renderStage();if(k==="rightClickOn"&&window.__xqPushRC)window.__xqPushRC();if(window.__xqPushOpt)window.__xqPushOpt();};
+    el.oninput=()=>{S[k]=el.type==="checkbox"?el.checked:Number(el.value);saveS();syncNums(k);if(window.__xqApplyWinSettings)window.__xqApplyWinSettings(k);if(k==="rightClickOn"&&window.__xqPushRC)window.__xqPushRC();if(window.__xqPushOpt)window.__xqPushOpt();};
   });
   document.querySelectorAll("[data-setnum]").forEach(el=>{
     const k=el.dataset.setnum;el.value=S[k];
-    el.oninput=()=>{S[k]=Number(el.value);saveS();if(k==="rightClickMs"&&window.__xqPushRC)window.__xqPushRC();if(window.__xqPushOpt)window.__xqPushOpt();
+    el.oninput=()=>{S[k]=Number(el.value);saveS();if(window.__xqApplyWinSettings)window.__xqApplyWinSettings(k);if(k==="rightClickMs"&&window.__xqPushRC)window.__xqPushRC();if(window.__xqPushOpt)window.__xqPushOpt();
       document.querySelectorAll(`[data-set="${k}"]`).forEach(r=>r.value=S[k]);};
   });
   document.querySelectorAll("[data-settext]").forEach(el=>{
@@ -571,7 +572,7 @@ function bindSettings(){
   document.querySelectorAll("[data-seg]").forEach(el=>{
     const k=el.dataset.seg;
     el.classList.toggle("blue",S[k]===el.dataset.v);
-    el.onclick=()=>{S[k]=el.dataset.v;saveS();bindSettings();};
+    el.onclick=()=>{S[k]=el.dataset.v;saveS();bindSettings();if(window.__xqApplyWinSettings)window.__xqApplyWinSettings(k);};
   });
   $("bossKey").value=S.bossKey||"";
   updateSyncState();
@@ -597,7 +598,7 @@ document.querySelectorAll("[data-desk]").forEach(b=>b.onclick=()=>toast("这个�
 $("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast(mainWinKey()?"窗口同步已开，主窗口操作同步到其他窗":"窗口同步已开，再点游戏窗标题栏 👑 设主窗口");};
 $("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();toast("窗口同步已暂停");};
 $("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","fontScale","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqPushOpt)window.__xqPushOpt();if(window.__xqPushRC)window.__xqPushRC();toast("游戏功能设置已重置");};
-$("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("窗口设置已恢复默认");};
+$("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqApplyWinSettings)window.__xqApplyWinSettings("reset");toast("窗口设置已恢复默认");};
 $("renderReset").onclick=()=>{["renderScheme","force1x","softRender","bgLowRender","gpuRecover","unfocusDrop","unfocusFps","memGuardOn","memGuardMb"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("渲染设置已恢复默认");};
 $("vmReset").onclick=()=>{S.vmSize=DEF.vmSize;saveS();bindSettings();};
 $("resVerReset").onclick=()=>{S.gameVersion=DEF.gameVersion;saveS();bindSettings();};
@@ -1396,7 +1397,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   },60);
   window.renderStage=function(){
     const grid=document.getElementById('stageGrid');
-    const open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
+    let open=(typeof accounts!=='undefined'?accounts:[]).filter(a=>!closedKeys.has(a.key)&&(a.lit||openedKeys.has(a.key)));
+    open=window.__xqSortOpen?window.__xqSortOpen(open):open;
     if(!open.length){
       // 只清理明确关闭的卡片；状态抖动（未关闭）时保留，避免重载循环黑屏
       let removed=false;
@@ -1416,13 +1418,12 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     [...views.keys()].forEach(k=>{if(!keep.has(k)&&closedKeys.has(k)){const c=views.get(k);
       try{const w=c.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}
       c.remove();views.delete(k);}});
-    open.forEach(a=>{
+    open.forEach((a,__idx)=>{
       let card=views.get(a.key);
       if(!card){
         card=document.createElement('div');card.className='gameCard';
-        const saved=JSON.parse(localStorage.getItem('xq-winsize')||'{}')[a.key];
-        if(saved&&saved.w>=340&&!(Math.abs(saved.w-380)<=2&&Math.abs(saved.h-667)<=2)){card.style.width=saved.w+'px';card.style.height=saved.h+'px';}
-        else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
+        const __sz=window.__xqWinSize?window.__xqWinSize(a.key):{w:480,h:843};
+        card.style.width=__sz.w+'px';card.style.height=__sz.h+'px';
         {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
         if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
         card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="游戏内滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="grestart" title="重启这个游戏窗（重新加载，自动重新登录）">🔄</button><button class="gclose">关闭</button></div>';
@@ -1430,7 +1431,13 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.querySelector('.grestart').onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,a.key);};
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('.gclose').onclick=(e)=>{e.stopPropagation();if(mainKey()===a.key){try{localStorage.removeItem('xq-main-window');}catch(_){}}closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
-        card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放';
+        card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放 · 自定义排序时拖标题栏换顺序';
+        card.dataset.key=a.key;
+        const __gh=card.querySelector('.gh');__gh.draggable=true;
+        __gh.addEventListener('dragstart',e=>{if(uiSettings().winSort!=='custom'){e.preventDefault();return;}e.dataTransfer.setData('text/plain',a.key);});
+        card.addEventListener('dragover',e=>{if(uiSettings().winSort==='custom')e.preventDefault();});
+        card.addEventListener('drop',e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');
+          if(from&&from!==a.key&&window.__xqReorderWin)window.__xqReorderWin(from,a.key);});
         const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/480*100)+'%';};
         const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false||e.shiftKey)return;
           e.preventDefault();window.__xqZoomCard(card,e.deltaY);};
@@ -1493,9 +1500,156 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           localStorage.setItem('xq-winsize',JSON.stringify(all));}).observe(card);
         views.set(a.key,card);
       }
-      if(card.parentNode!==grid)grid.appendChild(card);
+      if(grid.children[__idx]!==card)grid.insertBefore(card,grid.children[__idx]||null); /* 顺序变了才挪 DOM，防 webview 重载 */
     });
   };
+
+
+  // ===== 窗口设置真生效：每行/主窗倍率/宽高/比例/排序/启动间隔/外部窗口 =====
+  const extKeys=new Set();
+  function winCfg(){
+    const s=uiSettings();
+    return {mode:s.winMode==='outer'?'outer':'inner',sort:s.winSort==='custom'?'custom':'auto',
+      perRow:Math.max(1,Math.min(8,Math.round(Number(s.winPerRow)||8))),
+      scale:Math.max(0.5,Math.min(3,Number(s.winScale)||1)),
+      w:Math.max(240,Math.min(720,Math.round(Number(s.winW)||480))),
+      h:Math.max(420,Math.min(1280,Math.round(Number(s.winH)||843))),
+      keepRatio:s.keepRatio!==false,gap:Math.max(0,Math.min(5000,Number(s.launchGap)||0)),
+      outerLaunch:!!s.outerLaunch,outerSort:s.outerSort!==false};
+  }
+  window.__xqWinSize=function(key){
+    const c=winCfg();const f=(key&&key===mainKey())?c.scale:1;
+    return {w:Math.round(c.w*f),h:Math.round(c.h*f)};
+  };
+  window.__xqSortOpen=function(open){
+    const c=winCfg();if(c.sort!=='custom')return open;
+    let order=[];try{order=JSON.parse(localStorage.getItem('xq-win-order')||'[]');}catch(_){}
+    const idx=k=>{const i=order.indexOf(k);return i<0?9999:i;};
+    return open.slice().sort((a,b)=>idx(a.key)-idx(b.key));
+  };
+  window.__xqReorderWin=function(from,to){
+    const open=window.__xqSortOpen((typeof accounts!=='undefined'?accounts:[])
+      .filter(a=>openedKeys.has(a.key)||extKeys.has(a.key)));
+    let keys=open.map(a=>a.key);
+    keys=keys.filter(k=>k!==from);keys.splice(Math.max(0,keys.indexOf(to)),0,from);
+    try{localStorage.setItem('xq-win-order',JSON.stringify(keys));}catch(_){}
+    console.log('[xq] win custom order '+keys.join(','));
+    window.renderStage();window.__xqApplyWinSettings('winSort');
+    toast('已调整窗口顺序');
+  };
+  function extOrder(){
+    const list=(typeof accounts!=='undefined'?accounts:[]).filter(a=>extKeys.has(a.key));
+    return window.__xqSortOpen(list).map(a=>a.key);
+  }
+  function pushExternalArrange(){
+    if(!window.xqDesktop.arrangeExternal)return;
+    const c=winCfg();
+    window.xqDesktop.arrangeExternal({keys:extOrder(),perRow:c.perRow,w:c.w,h:c.h,
+      scale:c.scale,mainKey:mainKey(),outerSort:c.outerSort,keepRatio:c.keepRatio,
+      opt:window.__xqOptCfg?window.__xqOptCfg():{}}).catch(()=>{});
+  }
+  window.__xqApplyWinSettings=function(changed){
+    try{
+      // 保持比例：宽高联动（按 480:843）
+      if(typeof S!=='undefined'&&S.keepRatio!==false&&(changed==='winW'||changed==='winH')){
+        if(changed==='winW')S.winH=Math.max(420,Math.min(1280,Math.round(Number(S.winW)*843/480)));
+        else S.winW=Math.max(240,Math.min(720,Math.round(Number(S.winH)*480/843)));
+        saveS();
+        document.querySelectorAll('[data-set="winW"],[data-setnum="winW"]').forEach(e=>e.value=S.winW);
+        document.querySelectorAll('[data-set="winH"],[data-setnum="winH"]').forEach(e=>e.value=S.winH);
+      }
+      const c=winCfg();
+      // 已开内部窗立即按新宽高/主窗倍率调整（双击放大中的不动）
+      views.forEach((card,key)=>{
+        if(card.dataset.big)return;
+        const sz=window.__xqWinSize(key);
+        card.style.width=sz.w+'px';card.style.height=sz.h+'px';
+        const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(sz.w/480*100)+'%';
+      });
+      if(window.renderStage)window.renderStage();
+      pushExternalArrange();
+      console.log('[xq] winSettings apply changed='+changed+' perRow='+c.perRow+' scale='+c.scale+
+        ' size='+c.w+'x'+c.h+' keepRatio='+c.keepRatio+' sort='+c.sort+' mode='+c.mode+
+        ' gap='+c.gap+' outerLaunch='+c.outerLaunch+' outerSort='+c.outerSort+' ext='+extKeys.size);
+      if(changed==='winMode'||changed==='outerLaunch')
+        toast(c.mode==='outer'||c.outerLaunch?'下次打开将用外部窗口':'下次打开将用内部窗口');
+    }catch(e){console.warn('applyWinSettings',e);}
+  };
+  async function gameSrcFor(a){
+    let src=GAME_URL;
+    try{
+      const api=xq();const login=api&&api.getLogin?await api.getLogin(a.key):null;
+      if(login&&login.binHex){
+        const st=uiSettings();
+        const hp=new URLSearchParams({binId:String(a.key),bin:login.binHex,login:JSON.stringify(login),
+          name:acctName(a),rc:st.rightClickOn===false?'0':'1',
+          rcms:String(Math.max(5,Math.min(1000,Number(st.rightClickMs)||10))),
+          opt:JSON.stringify(window.__xqOptCfg?window.__xqOptCfg():{})});
+        src=GAME_URL+'#'+hp.toString();
+      }
+    }catch(e){console.warn('login fragment',e);}
+    return src;
+  }
+  async function openExternal(a){
+    if(!window.xqDesktop.openExternal){toast('外部窗口需要桌面版');return;}
+    const c=winCfg();const sz=window.__xqWinSize(a.key);
+    const src=await gameSrcFor(a);
+    // 同号只开一处：关内部卡再开外部，防双开互踢
+    openedKeys.delete(a.key);
+    if(views.has(a.key)){const card=views.get(a.key);
+      try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}
+      card.remove();views.delete(a.key);window.renderStage();}
+    extKeys.add(a.key);closedKeys.delete(a.key);
+    const r=await window.xqDesktop.openExternal({key:a.key,
+      title:acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':''),
+      url:src,w:sz.w,h:sz.h,keepRatio:c.keepRatio,
+      opt:window.__xqOptCfg?window.__xqOptCfg():{}}).catch(e=>({error:String(e&&e.message||e)}));
+    if(r&&r.error){extKeys.delete(a.key);toast('外部窗口打开失败：'+r.error);return;}
+    console.log('[xq] external open key='+a.key+' size='+sz.w+'x'+sz.h);
+    pushExternalArrange();
+    toast('已用外部窗口打开「'+acctName(a)+'」');
+  }
+  function openOne(a){
+    const api=xq();const c=winCfg();
+    a.checked=true;if(api)api.checkOnly(a.key,true);
+    closedKeys.delete(a.key);
+    if(c.mode==='outer'||c.outerLaunch){openExternal(a);return;}
+    if(extKeys.has(a.key)){extKeys.delete(a.key);
+      if(window.xqDesktop.closeExternal)window.xqDesktop.closeExternal(a.key).catch(()=>{});}
+    openedKeys.add(a.key);window.renderStage();
+  }
+  // 「打开」全部：按启动间隔逐个打开
+  const btnOpenEl=document.getElementById('btnOpen');
+  if(btnOpenEl)btnOpenEl.onclick=()=>{
+    const api=xq();if(!api)return toast('后台还没加载好，等一下');
+    if(typeof accounts==='undefined'||!accounts.length)return toast('还没有账号，先导入 bin');
+    const c=winCfg();const list=accounts.slice();
+    list.forEach((a,i)=>setTimeout(()=>openOne(a),i*c.gap));
+    const allEl=document.getElementById('all');if(allEl)allEl.checked=true;
+    try{render();}catch(_){}
+    console.log('[xq] launch all n='+list.length+' gap='+c.gap+' mode='+c.mode+' outerLaunch='+c.outerLaunch);
+    toast('打开全部 '+list.length+' 个账号'+(c.gap?'（间隔 '+c.gap+' 毫秒逐个打开）':''));
+  };
+  // 绿色单开：外部模式时拦截走外部窗口
+  document.addEventListener('click',e=>{
+    const b=e.target&&e.target.closest?e.target.closest('[data-open]'):null;
+    if(!b)return;
+    const c=winCfg();if(c.mode!=='outer'&&!c.outerLaunch)return;
+    e.preventDefault();e.stopPropagation();
+    const a=(typeof accounts!=='undefined'?accounts:[]).find(x=>x.key===b.dataset.open);
+    if(a)openOne(a);
+  },true);
+  // 关闭全部：外部窗一起关
+  const btnCloseEl=document.getElementById('btnClose');
+  if(btnCloseEl){const origClose=btnCloseEl.onclick;
+    btnCloseEl.onclick=e=>{extKeys.clear();
+      if(window.xqDesktop.closeAllExternal)window.xqDesktop.closeAllExternal().catch(()=>{});
+      if(origClose)origClose(e);};}
+  if(window.xqDesktop.onExternalClosed)window.xqDesktop.onExternalClosed(key=>{
+    extKeys.delete(key);console.log('[xq] external closed key='+key);});
+  // 主窗口切换后倍率立即跟随
+  const _setMain=window.__xqSetMain;
+  window.__xqSetMain=function(key){_setMain(key);window.__xqApplyWinSettings('winScale');};
 
   // 已有卡片补皇冠（旧界面升级后）+ 每轮刷新主窗标记
   const _rs=window.renderStage;window.renderStage=function(){_rs();paintCrowns();};
