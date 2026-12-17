@@ -9,6 +9,20 @@
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
+/* v1.5.52 触摸坐标彻底修复:游戏/Cocos/FairyGUI 按【初始化时】的窗口尺寸
+   (首次 getSystemInfoSync)缓存 frame/design/舞台尺寸并换算触摸。双击放大/
+   滚轮缩放后真实 clientX 变大,超出初始化尺寸,点击整体偏移到画面外=
+   点了没反应;v1.5.51 的 resize 同步改画布后备+cc.view.setFrameSize 又把
+   viewport/舞台弄乱,缩回原尺寸也恢复不了。
+   修法:对游戏永远报告初始化尺寸(getSystemInfoSync/onWindowResize 固定),
+   所有触摸坐标按 base/当前 比例归一化回初始化坐标系,resize 时绝不动
+   画布后备与 Cocos frame。放大只是 CSS 拉伸画面,坐标 1:1 对应。 */
+window.__xqBaseSize=null;
+window.__xqNormXY=function(x,y){
+  var b=window.__xqBaseSize;
+  if(!b||!window.innerWidth||!window.innerHeight)return{x:x,y:y};
+  return{x:x*b.w/window.innerWidth,y:y*b.h/window.innerHeight};
+};
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
 window.GameGlobal=window;
@@ -773,8 +787,9 @@ window.__xqApplyOpt=function(cfg,why){
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var wantW=Math.max(120,Math.round(cv.clientWidth*q/100));
-      var wantH=Math.max(200,Math.round(cv.clientHeight*q/100));
+      var __b=window.__xqBaseSize||{w:cv.clientWidth,h:cv.clientHeight};
+      var wantW=Math.max(120,Math.round(__b.w*q/100));
+      var wantH=Math.max(200,Math.round(__b.h*q/100));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
         log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(q/100)+' q='+q);
@@ -889,39 +904,20 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
-/* v1.5.51 窗口尺寸变化(双击放大/滚轮/拖拽)后同步画布与 Cocos frame:
-   旧版只在 applyOpt 时按当时 clientWidth 设画布后备,放大后画布/CSS/Cocos
-   frame 三者尺寸不一致,触摸坐标换算偏移表现为点不了东西。
-   resize 后防抖同步:画布后备=CSS*q/100;cc.view frame 与 inner 差>4 才
-   setFrameSize(引擎已自己更新则不动);日志 resize sync 可核。 */
+/* v1.5.52 resize 只记录,不动任何东西:改画布后备/setFrameSize 会弄乱
+   Cocos viewport 与 FairyGUI 舞台且缩回不恢复(v1.5.51 实测点不了)。
+   触摸靠 __xqNormXY 归一化,任意尺寸点击都对。 */
 (function(){
-  var timer=null,lastW=window.innerWidth,lastH=window.innerHeight;
+  var timer=null;
   window.addEventListener('resize',function(){
     if(timer)clearTimeout(timer);
     timer=setTimeout(function(){
       timer=null;
-      var W=window.innerWidth,H=window.innerHeight;
-      if(!W||!H||(W===lastW&&H===lastH))return;
-      lastW=W;lastH=H;
-      var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
-      var cv=document.getElementById('GameCanvas'),frame='-';
-      try{
-        if(cv&&cv.clientWidth>0){
-          var wantW=Math.max(120,Math.round(cv.clientWidth*q/100));
-          var wantH=Math.max(200,Math.round(cv.clientHeight*q/100));
-          if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){cv.width=wantW;cv.height=wantH;}
-        }
-      }catch(e){log('resize canvas err '+e);}
-      try{
-        var v=window.cc&&window.cc.view;
-        if(v&&v.getFrameSize){var fs=v.getFrameSize();frame=Math.round(fs.width)+'x'+Math.round(fs.height);
-          if(v.setFrameSize&&(Math.abs(fs.width-W)>4||Math.abs(fs.height-H)>4)){
-            v.setFrameSize(W,H);frame+='->'+W+'x'+H;
-          }}
-      }catch(e){log('resize frame err '+e);}
-      log('resize sync inner='+W+'x'+H+' canvas='+(cv?cv.width+'x'+cv.height:'?')+
-        ' css='+(cv?cv.clientWidth+'x'+cv.clientHeight:'?')+' frame='+frame);
-    },120);
+      var b=window.__xqBaseSize;
+      log('resize inner='+window.innerWidth+'x'+window.innerHeight+
+        ' base='+(b?b.w+'x'+b.h:'-')+
+        ' touchScale='+(b&&window.innerWidth?(b.w/window.innerWidth).toFixed(3):'-'));
+    },150);
   });
 })();
 /* 新建/池复用的 Label 会带原始小字号，字号放大开启时周期补放大 */
@@ -1044,12 +1040,13 @@ var firstCanvas=true;
 function touchList(e){
   var out=[];
   var list=e.changedTouches||e.touches;
-  if(list){for(var i=0;i<list.length;i++){var t=list[i];out.push({identifier:t.identifier,clientX:t.clientX,clientY:t.clientY,pageX:t.pageX,pageY:t.pageY,screenX:t.screenX,screenY:t.screenY});}}
-  else out.push({identifier:0,clientX:e.clientX,clientY:e.clientY,pageX:e.pageX,pageY:e.pageY,screenX:e.screenX,screenY:e.screenY});
+  if(list){for(var i=0;i<list.length;i++){var t=list[i];var n=window.__xqNormXY(t.clientX,t.clientY);out.push({identifier:t.identifier,clientX:n.x,clientY:n.y,pageX:n.x,pageY:n.y,screenX:n.x,screenY:n.y});}}
+  else{var n2=window.__xqNormXY(e.clientX,e.clientY);out.push({identifier:0,clientX:n2.x,clientY:n2.y,pageX:n2.x,pageY:n2.y,screenX:n2.x,screenY:n2.y});}
   return out;
 }
 var touchCbs={start:[],move:[],end:[],cancel:[]};
 function fireTouchCbs(type,x,y){
+  var n=window.__xqNormXY(x,y);x=n.x;y=n.y;
   var t={identifier:0,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y};
   var ev={type:'touch'+type,timeStamp:Date.now(),touches:type==='end'||type==='cancel'?[]:[t],changedTouches:[t]};
   (touchCbs[type]||[]).slice().forEach(function(cb){try{cb(ev);}catch(err){log('touch cb err '+err);}});
@@ -1283,7 +1280,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
+  getSystemInfoSync:function(){if(!window.__xqBaseSize&&window.innerWidth>0){window.__xqBaseSize={w:window.innerWidth,h:window.innerHeight};log('base size locked '+window.__xqBaseSize.w+'x'+window.__xqBaseSize.h);}var W=(window.__xqBaseSize||{}).w||window.innerWidth||380,H=(window.__xqBaseSize||{}).h||window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
@@ -1300,7 +1297,7 @@ var wxTarget={
   offTouchStart:function(){},offTouchMove:function(){},offTouchEnd:function(){},offTouchCancel:function(){},
   onShow:function(cb){(window.__xqShowCbs=window.__xqShowCbs||[]).push(cb);log('wx.onShow registered');setTimeout(function(){try{cb&&cb({scene:1001,query:{},referrerInfo:{}});log('wx.onShow fired');}catch(e){log('onShow cb err '+e);}},500);},onHide:function(){},offShow:function(){},offHide:function(){},
   onError:function(cb){window.addEventListener('error',function(e){cb(e.message);});},
-  onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.innerWidth,windowHeight:window.innerHeight});});},
+  onWindowResize:function(cb){window.addEventListener('resize',function(){var b=window.__xqBaseSize||{w:window.innerWidth,h:window.innerHeight};cb({windowWidth:b.w,windowHeight:b.h});});},
   setKeepScreenOn:function(o){o.success&&o.success({});o.complete&&o.complete({});},
   setPreferredFramesPerSecond:function(f){if(!window.__xqPrefFpsLogged){window.__xqPrefFpsLogged=1;log('wx.setPreferredFramesPerSecond game='+f+' userFps='+((window.__xqOpt||{}).fps));}window.__xqGamePrefFps=f;},
   vibrateShort:function(o){o&&o.success&&o.success({});},vibrateLong:function(o){o&&o.success&&o.success({});},
@@ -1511,7 +1508,7 @@ var wxTarget={
   exitMiniProgram:function(){},
   updateShareMenu:function(o){o&&o.success&&o.success({});},
   createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
-  getMenuButtonBoundingClientRect:function(){return{top:0,left:window.innerWidth-90,right:window.innerWidth,bottom:32,width:90,height:32};},
+  getMenuButtonBoundingClientRect:function(){var __bw=(window.__xqBaseSize||{}).w||window.innerWidth;return{top:0,left:__bw-90,right:__bw,bottom:32,width:90,height:32};},
   getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
   getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
 };
