@@ -53,6 +53,9 @@ aside{width:360px;flex:none;background:#fff;padding:0;display:flex;flex-directio
 .gameCard .gh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#3b6fe0;color:#fff}
 .gameCard .gh .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gameCard .gh button{border:0;background:#ffffff33;color:#fff;border-radius:7px;padding:4px 10px;cursor:pointer}
+.gameCard .gh .grestart{font-size:15px;line-height:1;padding:5px 8px}
+.gameCard .gh .grestart.spinning{animation:xqspin .8s linear infinite;pointer-events:none;opacity:.7}
+@keyframes xqspin{to{transform:rotate(360deg)}}
 .gameCard .gbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 16px;text-align:center;background:linear-gradient(180deg,#bde7fb,#e8f9ff 58%,#a8e6e0)}
 .gameCard .gbody .gfish{width:92px;animation:floaty 4s ease-in-out infinite}
 .gameCard .gbody .gname{font-size:21px;font-weight:800;color:#174a73;word-break:break-all}
@@ -1262,9 +1265,28 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     try{return wv.executeJavaScript('('+SYNC_GUEST.toString()+')('+!!isMain+')');}catch(_){return Promise.resolve();}
   }
   function mainKey(){try{return localStorage.getItem('xq-main-window')||'';}catch(_){return '';}}
+  window.__xqRestartCard=function(card,key){
+    const w=card&&card.querySelector('webview');if(!w){toast('游戏窗还没打开');return;}
+    const b=card.querySelector('.grestart');
+    if(b&&b.classList.contains('spinning'))return;
+    if(b){b.classList.add('spinning');setTimeout(()=>b.classList.remove('spinning'),4000);}
+    console.log('[xq] restart game window key='+key);
+    toast('🔄 正在重启这个游戏窗…');
+    try{w.reload();}catch(_){try{const u=w.getURL&&w.getURL();w.src=u||w.src;}catch(__){}}
+  };
+  function ensureRestart(card,key){
+    if(!card||card.querySelector('.grestart'))return;
+    const gh=card.querySelector('.gh');if(!gh)return;
+    const b=document.createElement('button');b.className='grestart';b.textContent='🔄';
+    b.title='重启这个游戏窗（重新加载，自动重新登录）';
+    b.onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,key);};
+    const close=gh.querySelector('.gclose');
+    if(close)gh.insertBefore(b,close);else gh.appendChild(b);
+  }
   function paintCrowns(){
     const mk=mainKey();
     views.forEach((card,k)=>{
+      ensureRestart(card,k);
       const b=card.querySelector('.crown');if(!b)return;
       const on=k===mk;
       b.textContent=on?'👑':'♔';
@@ -1345,8 +1367,9 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
         if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
-        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="gclose">关闭</button></div>';
+        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="grestart" title="重启这个游戏窗（重新加载，自动重新登录）">🔄</button><button class="gclose">关闭</button></div>';
         card.querySelector('.crown').onclick=(e)=>{e.stopPropagation();window.__xqSetMain(a.key);};
+        card.querySelector('.grestart').onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,a.key);};
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('.gclose').onclick=(e)=>{e.stopPropagation();if(mainKey()===a.key){try{localStorage.removeItem('xq-main-window');}catch(_){}}closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
         card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放';
