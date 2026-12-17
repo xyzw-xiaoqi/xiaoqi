@@ -157,21 +157,19 @@ window.__xqApplyOpt=function(cfg,why){
   }catch(e){log('opt mem err '+e);}
   /* 渲染开关：隐藏画布 + RAF 降到 stopFps（逻辑慢跑，WS 不断） */
   try{var cvs=document.getElementById('GameCanvas');if(cvs)cvs.style.visibility=o.render===false?'hidden':'visible';}catch(_){}
-  /* 贴图质量：100%=手机式 2 倍像素比高清渲染（旧版 100% 只给 1 倍，
-     420x691 画布后备只有 420x691，游戏内小字/数字糊成一团看不见）；
-     50%=1 倍，往下更省。CSS 仍铺满，坐标按 rect 映射不受影响。 */
+  /* 贴图质量：画布后备分辨率按比例（CSS 仍铺满，坐标按 rect 映射不受影响）。
+     v1.5.41 紧急回滚 v1.5.40 的 2 倍像素比：pixelRatio=2 而 windowWidth
+     仍是 CSS 宽，Cocos viewport 按双倍帧尺寸算，画面缩到中间四周黑边。
+     恢复 100%=1 倍满屏；字清晰另想办法，不再动 pixelRatio/Retina。 */
   try{
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
-    var dprScale=2*q/100;
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var wantW=Math.max(120,Math.round(cv.clientWidth*dprScale));
-      var wantH=Math.max(200,Math.round(cv.clientHeight*dprScale));
+      var wantW=Math.max(120,Math.round(cv.clientWidth*q/100));
+      var wantH=Math.max(200,Math.round(cv.clientHeight*q/100));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
-        /* 通知 Cocos 适配层按新后备分辨率重算 viewport，防改画布后画面错位 */
-        try{window.dispatchEvent(new Event('resize'));}catch(_){}
-        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+dprScale+' q='+q);
+        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(q/100)+' q='+q);
       }else st.appliedQ=q;
     }
   }catch(e){log('opt texture err '+e);}
@@ -182,7 +180,6 @@ window.__xqApplyOpt=function(cfg,why){
     if(cc){
       ccOk=true;
       try{if(cc.game&&cc.game.setFrameRate)cc.game.setFrameRate(Math.max(1,Number(o.fps)||120));}catch(_){}
-      try{if(cc.view&&cc.view.enableRetina)cc.view.enableRetina((Number(o.textureQ)||100)>50);}catch(_){}
       try{
         var sch=cc.director&&cc.director.getScheduler&&cc.director.getScheduler();
         if(sch&&sch.setTimeScale){sch.setTimeScale(Math.max(0.1,Math.min(3,Number(o.engineSpeed)||1)));schedOk=true;}
@@ -605,7 +602,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:2*__q/100,
+  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
