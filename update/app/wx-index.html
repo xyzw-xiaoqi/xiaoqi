@@ -33,18 +33,9 @@ try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){re
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* ---- 游戏优化设置（管理器下发，fragment 首传 + __xqApplyOpt 实时改） ---- */
-window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:120,mute:true,memOpt:true,render:true,
+window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,mute:true,memOpt:true,render:true,
   loginPopup:false,hideChat:false,fastLoad:true,lessAnim:false,reconnectOn:true,reconnectS:0};
-try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);
-  /* v1.5.48: 放回原来，旧默认135%/110%一次性迁到100%原始大小（之后手动拉滑杆不再迁） */
-  if(!localStorage.getItem('xq-font100')){if(Number(window.__xqOpt.fontScale)===135||Number(window.__xqOpt.fontScale)===110)window.__xqOpt.fontScale=100;
-localStorage.setItem('xq-font100','1');}
-/* v1.5.50: 小字放大默认120%（只放大8-24号小字、封顶+4、解除shrink-to-fit，
-战斗大字/聊天不动）；存量100/110/135一次性迁到120，之后手动改不再迁 */
-if(!localStorage.getItem('xq-font120-v50')){var __fs=Number(window.__xqOpt.fontScale);
-if(!__fs||__fs===100||__fs===110||__fs===135)window.__xqOpt.fontScale=120;
-localStorage.setItem('xq-font120-v50','1');
-try{localStorage.setItem('xq-game-opt',JSON.stringify(window.__xqOpt));}catch(_){}}}catch(_){}
+try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);delete window.__xqOpt.fontScale;}catch(_){} /* v1.5.54 字号放大撤掉 */
 window.__xqOptStats={frames:0,chatHidden:0,animTouched:0,cc:false,scheduler:false,appliedQ:100};
 window.__xqWsInfo={everOpen:false,open:false,closedAt:0,code:0,opens:0,closes:0};
 /* 帧率门：fps<120 时按 fps 放行 RAF；关渲染时按 stopFps 慢跑保在线。
@@ -166,298 +157,7 @@ function xqHideChat(on){
     log('opt hideChat n='+targets.length+' names='+names.join(',')+' chain='+chainLog);}
   return targets.length;
 }
-/* 游戏内数字/小字放大：不动 pixelRatio/设计分辨率/画布尺寸（v1.5.40 改
-   pixelRatio=2 导致画面缩中间黑边，已回滚），只放大游戏内小字/数字。
-   v1.5.44 没生效的根因：旧版靠 constructor.name 匹配 Label/RichText，
-   游戏打包混淆后类名对不上，一个都没命中（fontScaled=0）；且本游戏
-   UI 是 FairyGUI（聊天黑条实测 GlobalChatTip>GRichTextField），文本
-   字号由 GTextField/GRichTextField 的 textFormat.size 控制，游戏每次
-   改文本都会 applyTextFormat 把底层 cc.Label 的 fontSize 刷回去，
-   只改 Label 也会被覆盖。改双路鸭子类型（不看类名）：
-   1) FairyGUI 路：场景里 UIPanel 组件的 _ui GComponent 树，找带
-      textFormat.size + text 的文本对象，改 textFormat.size 并
-      applyTextFormat；其底层 Label/RichText 打标记，2 路跳过防叠加。
-   2) Cocos 路：带 fontSize+string+lineHeight/overflow 的组件直接改。
-   大标题(原字号>34)不动防溢出；SHRINK/CLAMP 溢出模式改 NONE 防缩回；
-   调回 100% 按原值完整恢复；游戏重设字号（池复用/重设 format）时
-   以新值为原值重新放大，周期补应用覆盖新建文本。 */
-function xqFontWant(orig,f){
-return f===1?orig:Math.round(Math.min(orig*f,orig+4));
-}
-/* v1.5.50 彻底解决字小：所有小字适度放大（默认120%、封顶+4号），
-顶部资源/背包数量/弹窗小字都变大；战斗大字（原字号>24）不动，
-世界聊天不动。v1.5.46 全屏135%重叠的真因是放大了战斗大字/聊天/
-计时且封顶+6；顶部资源没变大的真因是 FairyGUI autoSize=Shrink /
-cc.Label overflow=SHRINK 把放大字号按固定框宽缩回——本版解除
-shrink-to-fit（autoSize Shrink->None、overflow->NONE、RichText
-maxWidth 同步放大），字号放大才真正落到画面上。 */
-function xqFontChainNames(g,isFgui){
-var names=[],n=g,guard=0;
-while(n&&guard<16){guard++;
-if(n.name)names.push(String(n.name));
-n=isFgui?n.parent:n.parent;
-}
-return names.join('/');
-}
-function xqFontExcluded(text,chain){
-var t=String(text||'');
-if(t.indexOf('\u3010\u4e16\u754c\u3011')>=0)return true;
-return /GlobalChatTip|NewChatPanel|ChatPanel|damage|Damage|hurt|Hurt|floatText|FloatText|battleNum|BattleNum/i.test(chain||'');
-}
-function xqFontEligible2(orig,text,chain){
-if(!(orig>=8&&orig<=24))return false;
-var t=String(text||'').replace(/<[^>]*>/g,'').trim();
-if(!t)return false;
-if(xqFontExcluded(t,chain))return false;
-return true;
-}
-/* 解除 shrink-to-fit / 恢复：underlying 为 cc.Label/RichText 组件 */
-function xqFontFixUnder(u,want,orig,ef,diag){
-if(!u||typeof u!=='object')return;
-try{
-if(u.__xqOrigOverflow===undefined&&'overflow' in u)u.__xqOrigOverflow=u.overflow;
-if(u.__xqOrigMaxW===undefined&&typeof u.maxWidth==='number')u.__xqOrigMaxW=u.maxWidth;
-if(u.__xqOrigLineH===undefined&&typeof u.lineHeight==='number'&&u.lineHeight>0)u.__xqOrigLineH=u.lineHeight;
-if(typeof u.fontSize==='number'&&u.fontSize!==want)u.fontSize=want;
-if('overflow' in u){
-var wantOv=ef===1?u.__xqOrigOverflow:0; /* 0=NONE 防 SHRINK/CLAMP 缩回 */
-if(wantOv!==undefined&&u.overflow!==wantOv){u.overflow=wantOv;if(diag&&ef!==1)diag.shrinkFixed++;}
-}
-if(typeof u.maxWidth==='number'&&u.__xqOrigMaxW>0){
-var wantMw=ef===1?u.__xqOrigMaxW:Math.round(u.__xqOrigMaxW*(want/orig));
-if(u.maxWidth!==wantMw)u.maxWidth=wantMw;
-}
-if(typeof u.lineHeight==='number'&&u.__xqOrigLineH>0){
-var wantLh=ef===1?u.__xqOrigLineH:Math.round(u.__xqOrigLineH*(want/orig));
-if(u.lineHeight!==wantLh)u.lineHeight=wantLh;
-}
-}catch(_){}
-}
-/* v1.5.47 只放大顶部小数字：135%全屏放大导致战斗伤害大字/计时/聊天
-   重叠。合格条件全满足才放大：原字号8-26、纯数字文本（可带战力/HP）、
-   位置在画面顶部18%内；其余一律恢复原字号（含旧版已放大的）。 */
-function xqFontNumeric(t){
-  t=String(t||'').replace(/<[^>]*>/g,'').trim()
-    .replace(/^战力\s*[:：]?/,'').replace(/HP$/i,'').trim();
-  return !!t&&t.length<=18&&/\d/.test(t)&&/^[0-9.,万亿%+\-\/:： ]+$/.test(t);
-}
-function xqDesignH(){
-  try{var v=window.cc&&window.cc.view;
-    var vs=v&&v.getVisibleSize&&v.getVisibleSize();
-    if(vs&&vs.height>200)return vs.height;
-    var dr=v&&v.getDesignResolutionSize&&v.getDesignResolutionSize();
-    if(dr&&dr.height>200)return dr.height;
-  }catch(_){}
-  return 1334;
-}
-function xqFguiTopRatio(g){
-  /* FairyGUI y 向下：沿 parent 链累加 y，与设计高比；顶部条面板
-     自身高度小、累加值小，同样判顶部。位置不明返回 null 不放大。 */
-  try{
-    var y=0,n=g,guard=0,seen=false;
-    while(n&&guard<24){guard++;
-      if(typeof n.y==='number'){y+=n.y;seen=true;}
-      n=n.parent;
-    }
-    if(!seen)return null;
-    return y/xqDesignH();
-  }catch(_){return null;}
-}
-function xqCcTopRatio(node){
-  /* Cocos 世界坐标 y 向上：距顶比例=1-worldY/可见高 */
-  try{
-    var H=xqDesignH(),wy=null;
-    if(node.convertToWorldSpaceAR&&window.cc&&cc.v2){
-      var p=node.convertToWorldSpaceAR(cc.v2(0,0));
-      if(p&&typeof p.y==='number')wy=p.y;
-    }
-    if(wy===null){
-      var y=0,n=node,guard=0,seen=false;
-      while(n&&guard<24){guard++;
-        var pos=n.position||n._position;
-        if(pos&&typeof pos.y==='number'){y+=pos.y;seen=true;}
-        else if(typeof n.y==='number'){y+=n.y;seen=true;}
-        n=n.parent;
-      }
-      if(!seen)return null;
-      wy=y;
-    }
-    return 1-wy/H;
-  }catch(_){return null;}
-}
-function xqFontEligible(orig,text,ratio){
-  return orig>=8&&orig<=26&&ratio!==null&&ratio>=-0.05&&ratio<=0.18&&
-    xqFontNumeric(text);
-}
-function xqFontTrack(holder,cur,f){
-  /* 返回原字号；holder 上记 __xqOrigFont/__xqFontF。
-     cur 与上次期望不符=游戏自己改了字号，以新值为原值。 */
-  if(holder.__xqOrigFont===undefined){
-    if(f===1)return null;
-    holder.__xqOrigFont=cur;
-  }else{
-    var expect=xqFontWant(holder.__xqOrigFont,holder.__xqFontF||1);
-    /* 旧版上限+14放大过的值（如22->30）超过新上限+6的expect，
-       仍认作放大值保留原字号，否则恢复不了、战斗大字一直大。 */
-    var wasScaled=(holder.__xqFontF||1)>1&&cur>holder.__xqOrigFont&&
-      cur<=Math.ceil(holder.__xqOrigFont*holder.__xqFontF)+1;
-    if(cur!==holder.__xqOrigFont&&cur!==expect&&!wasScaled)
-      holder.__xqOrigFont=cur;
-  }
-  return holder.__xqOrigFont;
-}
-function xqFontScale(pct){
-  var f=Math.max(100,Math.min(140,Number(pct)||100))/100;
-  var samples=[],n=0,diag={comps:0,fontComps:0,panels:0,fguiTexts:0,ccTexts:0,shrinkFixed:0,roots:0};
-  var uiRoots=[];
-  /* 第一遍：收集 UIPanel 的 _ui 根 + 诊断计数 */
-  xqOptSceneWalk(function(node){
-    var comps=node._components||node.components||[];
-    for(var i=0;i<comps.length;i++){
-      var c=comps[i];if(!c)continue;diag.comps++;
-      if(typeof c.fontSize==='number')diag.fontComps++;
-      var ui=c._ui||c.ui;
-      if(ui&&(ui._children||ui.numChildren!==undefined)&&
-         uiRoots.indexOf(ui)<0){uiRoots.push(ui);diag.panels++;}
-    }
-    return false;
-  });
-  /* GRoot 全局根兜底：顶部资源条等可能挂在 GRoot 而非某个 UIPanel._ui 下 */
-try{
-var fg=window.fgui||window.fairygui;
-var groot=fg&&fg.GRoot&&(fg.GRoot.inst||fg.GRoot._inst);
-if(groot&&uiRoots.indexOf(groot)<0){uiRoots.push(groot);diag.roots++;}
-}catch(_){}
-diag.roots+=diag.panels;
-/* 1) FairyGUI 路 */
-var seen=[];
-  uiRoots.forEach(function(root){
-    var stack=[root],guard=0;
-    while(stack.length&&guard<12000){
-      var g=stack.pop();guard++;
-      if(!g||seen.indexOf(g)>=0)continue;seen.push(g);
-      try{
-        var tf=g.textFormat||g._textFormat;
-        if(tf&&typeof tf.size==='number'&&
-           ('text' in g||'_text' in g)&&!('promptText' in g)){
-          diag.fguiTexts++;
-          var orig=xqFontTrack(g,tf.size,f);
-          if(orig!==null&&orig>=8){
-            var gtext=g.text!==undefined?g.text:(g._text||'');
-var elig=xqFontEligible2(orig,gtext,xqFontChainNames(g,true));
-var ef=elig?f:1; /* 不合格恢复原字号，含旧版已放大的战斗大字/聊天 */
-            if(g.__xqOrigLeading===undefined)
-              g.__xqOrigLeading=(typeof tf.leading==='number')?tf.leading:0;
-            var want=xqFontWant(orig,ef);
-            var changed=false;
-            if(tf.size!==want){tf.size=want;changed=true;}
-            if(g.__xqOrigLeading>0&&typeof tf.leading==='number'){
-              var wantLead=ef===1?g.__xqOrigLeading:
-                Math.round(g.__xqOrigLeading*(want/orig));
-              if(tf.leading!==wantLead){tf.leading=wantLead;changed=true;}
-            }
-            /* autoSize=Shrink(3) 会按框宽把字缩回（顶部资源/背包数量
-没变大的真因）：放大时改 None(0)，恢复时还原 */
-if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
-g.__xqOrigAutoSize=g.autoSize;
-if(typeof g.autoSize==='number'){
-var wantAS=ef===1?g.__xqOrigAutoSize:(g.__xqOrigAutoSize===3?0:g.autoSize);
-if(wantAS!==undefined&&g.autoSize!==wantAS){
-g.autoSize=wantAS;changed=true;
-if(ef!==1)diag.shrinkFixed++;
-}
-}
-if(changed&&g.applyTextFormat){
-try{g.applyTextFormat();}catch(_){}
-}
-/* 底层 Label/RichText 同步+解除overflow缩回，打标记防双倍；
-必须在 applyTextFormat 之后，防被刷回 */
-[g._textField,g._richText,g._label].forEach(function(u){
-if(u&&typeof u==='object'){
-u.__xqFguiManaged=true;
-xqFontFixUnder(u,want,orig,ef,diag);
-}
-});
-var gnode=g.node||g.displayObject;
-if(gnode){
-var gc=gnode._components||gnode.components||[];
-for(var gi=0;gi<gc.length;gi++)
-if(gc[gi]&&typeof gc[gi].fontSize==='number'){
-gc[gi].__xqFguiManaged=true;
-xqFontFixUnder(gc[gi],want,orig,ef,diag);
-}
-}
-            g.__xqFontF=ef;
-            if(ef!==1){n++;
-if(samples.length<8){
-var t=String(g.text!==undefined?g.text:(g._text||''));
-t=t.replace(/<[^>]*>/g,'').trim();
-if(t)samples.push('fgui'+orig+'->'+want+':'+t.slice(0,12));
-}
-}
-          }
-        }
-      }catch(_){}
-      var ch=g._children;
-      if(ch&&ch.length){for(var i=0;i<ch.length;i++)stack.push(ch[i]);}
-      else if(typeof g.numChildren==='number'&&g.getChildAt){
-        for(var j=0;j<g.numChildren;j++){
-          try{stack.push(g.getChildAt(j));}catch(_){}
-        }
-      }
-      /* GList/GLoader/GLabel/GButton 等的内部组件与标题文本 */
-if(g._list&&g._list!==g)stack.push(g._list);
-if(g._content&&g._content!==g)stack.push(g._content);
-if(g._title&&g._title!==g)stack.push(g._title);
-if(g._textField&&typeof g._textField==='object'&&g._textField.textFormat&&g._textField!==g)stack.push(g._textField);
-    }
-  });
-  /* 2) Cocos 路：鸭子类型，不看 constructor.name（混淆后对不上） */
-  xqOptSceneWalk(function(node){
-    var comps=node._components||node.components||[];var hit=false;
-    for(var i=0;i<comps.length;i++){
-      var c=comps[i];if(!c||c.__xqFguiManaged)continue;
-      if(typeof c.fontSize!=='number')continue;
-      if(!('string' in c||'_string' in c))continue;
-      if(!('lineHeight' in c||'overflow' in c))continue;
-      diag.ccTexts++;
-      try{
-        var orig=xqFontTrack(c,c.fontSize,f);
-        if(orig===null)continue;
-        if(c.__xqOrigLine===undefined){
-          c.__xqOrigLine=(typeof c.lineHeight==='number'&&c.lineHeight>0)?c.lineHeight:0;
-          c.__xqOrigOverflow=('overflow' in c)?c.overflow:undefined;
-        }
-        if(orig<8)continue;
-        var ctext=c.string!==undefined?c.string:(c._string||'');
-var elig=xqFontEligible2(orig,ctext,xqFontChainNames(node,false));
-        var ef=elig?f:1;
-        var want=xqFontWant(orig,ef);
-        if(c.fontSize!==want)c.fontSize=want;
-        c.__xqFontF=ef;
-        if(c.__xqOrigLine>0&&typeof c.lineHeight==='number'){
-          var wantLine=ef===1?c.__xqOrigLine:Math.round(c.__xqOrigLine*(want/orig));
-          if(c.lineHeight!==wantLine)c.lineHeight=wantLine;
-        }
-        if('overflow' in c){
-          var wantOv=ef===1?c.__xqOrigOverflow:0; /* 0=NONE，防 SHRINK 缩回 */
-          if(wantOv!==undefined&&c.overflow!==wantOv)c.overflow=wantOv;
-        }
-        if(ef!==1){hit=true;
-if(samples.length<8){
-var s=String(c.string!==undefined?c.string:(c._string||''));
-s=s.replace(/<[^>]*>/g,'').trim();
-if(s)samples.push('cc'+orig+'->'+want+':'+s.slice(0,12));
-}
-}
-      }catch(_){}
-    }
-    if(hit)n++;
-    return hit;
-  });
-  return{n:n,samples:samples,diag:diag};
-}
-
+/* v1.5.54 字号放大已撤掉:照原版窗口宽高驱动等比缩放,字随画面一起变,不单独改游戏内字号。 */
 /* ---- 减少动画（按参考说明对齐）----
    语义：削减循环动画——循环动效只播一遍后静止，一次性过场保持正常
    以确保逻辑运行；只降动画计算开销，不降帧率（渲染主循环照常刷新）。
@@ -847,9 +547,6 @@ window.__xqApplyOpt=function(cfg,why){
      名字匹配作兜底。藏法 active=false+scale=0，游戏每来新消息
      重新 active=true 也看不见；关掉时恢复。 */
   st.chatHidden=xqHideChat(!!o.hideChat);
-  /* 数字/小字放大（Label fontSize 法，满屏不变） */
-  try{var fs=xqFontScale(o.fontScale);st.fontScaled=fs.n;st.fontSamples=fs.samples;st.fontDiag=fs.diag;}
-  catch(e){log('opt font err '+e);st.fontScaled=0;st.fontSamples=[];}
   /* 减少动画：循环动效只播一遍后静止，一次性过场不动（见 xqLessAnim） */
   st.animTouched=xqLessAnim(!!o.lessAnim);
   /* 快速加载：加载画面延迟显示+入场/出场动画加速跳过（见 xqFastLoadScan） */
@@ -879,9 +576,6 @@ window.__xqApplyOpt=function(cfg,why){
     ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
     ' chatHidden='+st.chatHidden+' animLoopOnce='+st.animTouched+
     ' loadNodes='+(st.loadNodes||0)+' loadHidden='+(st.loadHidden||0)+
-    ' fontScale='+(o.fontScale||100)+' fontScaled='+(st.fontScaled||0)+
-    ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
-    ' fontDiag='+(st.fontDiag?('comps'+st.fontDiag.comps+'/fontComps'+st.fontDiag.fontComps+'/panels'+st.fontDiag.panels+'/roots'+(st.fontDiag.roots||0)+'/fguiTexts'+st.fontDiag.fguiTexts+'/ccTexts'+st.fontDiag.ccTexts+'/shrinkFixed'+(st.fontDiag.shrinkFixed||0)):'-')+
     ' frames='+st.frames+viewInfo);
   return st;
 };
@@ -920,16 +614,6 @@ setInterval(function(){
     },150);
   });
 })();
-/* 新建/池复用的 Label 会带原始小字号，字号放大开启时周期补放大 */
-setInterval(function(){
-  var o=window.__xqOpt;
-  if(o&&Number(o.fontScale)>100)try{
-    var fs=xqFontScale(o.fontScale);
-    window.__xqOptStats.fontScaled=fs.n;window.__xqOptStats.fontSamples=fs.samples;
-  }catch(_){}
-},1000);
-
-
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
    拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */

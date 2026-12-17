@@ -234,7 +234,6 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">停渲染帧率</span><input type="range" min="1" max="120" data-set="stopFps"><input type="number" data-setnum="stopFps"> FPS</div>
       <div class="ctl"><span class="lb">引擎速度</span><input type="range" min="0.1" max="3" step="0.1" data-set="engineSpeed"><input type="number" step="0.1" data-setnum="engineSpeed"> x</div>
       <div class="ctl"><span class="lb">贴图质量</span><input type="range" min="10" max="100" data-set="textureQ"><input type="number" data-setnum="textureQ"> %</div>
-      <div class="ctl"><span class="lb">游戏内小字放大</span><input type="range" min="100" max="140" step="5" data-set="fontScale"><input type="number" step="5" data-setnum="fontScale"> %</div>
       <label class="sw"><input type="checkbox" data-set="mute"> 游戏静音</label>
       <label class="sw"><input type="checkbox" data-set="memOpt"> 内存优化</label>
       <label class="sw"><input type="checkbox" data-set="render"> 游戏渲染</label>
@@ -247,7 +246,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><label><input type="checkbox" data-set="autoRefreshOn"> 每</label><input type="number" data-setnum="autoRefreshH" style="width:56px"> 小时定时刷新</div>
       <div class="ctl"><label><input type="checkbox" data-set="reconnectOn"> 掉线</label><input type="number" data-setnum="reconnectS" style="width:56px"> 秒重连</div>
       <div class="ctl"><label><input type="checkbox" data-set="rightClickOn"> 右键连点（按住右键）</label><input type="number" data-setnum="rightClickMs" style="width:56px"> ms</div>
-      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；游戏内小字放大默认120%：顶部资源/背包数量/弹窗等小字适度变大不重叠，战斗大字/世界聊天不动，100%=原始大小，画面仍满屏；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮；快速加载=不需要等待不显示加载画面、需要加载跳过入场/出场动画（另含下载并发+资源缓存）；减少动画=循环动效只播一遍后静止、一次性过场正常、不降帧率，默认关闭。</small>
+      <small class="mut">说明：引擎速度 1x 为正常（旧版 22.3 为照抄界面值，已修正）；关「游戏渲染」后画布隐藏并降到停渲染帧率保在线；贴图质量调画布分辨率（100%=满屏原始清晰度，拉低省内存但变糊）；字号不单独放大：照原版在「游戏→窗口」拉窗口宽度/高度，画面连字一起等比缩放，拉完立马能操作；登录弹窗关=系统弹窗自动确认、开=弹出来自己点；插件UI/收纳管游戏窗标题栏按钮；快速加载=不需要等待不显示加载画面、需要加载跳过入场/出场动画（另含下载并发+资源缓存）；减少动画=循环动效只播一遍后静止、一次性过场正常、不降帧率，默认关闭。</small>
       <button class="btn sm danger" id="gfuncReset">重置设置</button>
     </div>
   </div>
@@ -264,7 +263,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">窗口宽度(px)</span><input type="range" min="240" max="720" data-set="winW"><input type="number" data-setnum="winW"></div>
       <div class="ctl"><span class="lb">窗口高度(px)</span><input type="range" min="420" max="1280" data-set="winH"><input type="number" data-setnum="winH"></div>
       <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label>
-      <small class="mut">每行数量/主窗口倍率/宽高改完立即调整已开游戏窗；保持比例开时宽高联动；排序选自定义后拖游戏窗标题栏换顺序；内部/外部窗口与外部窗口启动决定下次打开方式，启动间隔决定「打开」全部时逐个打开的间隔。</small> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（游戏内 / 标题栏直接滚轮，Shift+滚轮滚动游戏列表）</label>
+      <small class="mut">窗口宽度/高度就是游戏画面尺寸（标题栏不占游戏高），拉完画面连字等比缩放、立马能操作；每行数量/主窗口倍率改完立即调整已开游戏窗；保持比例开时宽高联动；排序选自定义后拖游戏窗标题栏换顺序；内部/外部窗口与外部窗口启动决定下次打开方式，启动间隔决定「打开」全部时逐个打开的间隔。</small> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（游戏内 / 标题栏直接滚轮，Shift+滚轮滚动游戏列表）</label>
     </div>
     <div class="card"><h4>启动设置</h4>
       <div class="ctl"><span class="lb">启动间隔（毫秒）</span><input type="range" min="0" max="2000" step="10" data-set="launchGap"><input type="number" data-setnum="launchGap"></div>
@@ -529,10 +528,10 @@ function srvDisp(id){let n=Number(id);if(!isFinite(n))return id;if(n>=2000000)n-
 function acctName(a){if(!a)return"账号";const n=(typeof alias!=="undefined"&&alias[a.key])||a.name||a.displayName||"";if(String(n).trim())return String(n).trim();if(a.serverId)return srvDisp(a.serverId)+"服账号";const rid=a.roleId||a.id||"";if(rid)return"角色"+rid;return"账号"+(a.key?" "+String(a.key).slice(-6):"");}
 
 /* ===== 设置本机保存 ===== */
-const DEF={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:120,mute:true,memOpt:true,render:true,
+const DEF={fps:120,stopFps:30,engineSpeed:1,textureQ:100,mute:true,memOpt:true,render:true,
 loginPopup:false,hidePluginUI:false,pluginDock:false,hideChat:false,fastLoad:true,lessAnim:false,
 autoRefreshOn:false,autoRefreshH:6,reconnectOn:true,reconnectS:0,rightClickOn:true,rightClickMs:10,
-syncOn:false,winMode:"inner",winSort:"auto",winPerRow:8,winScale:1,winW:480,winH:843,keepRatio:true,wheelZoom:true,
+syncOn:false,winMode:"inner",winSort:"auto",winPerRow:8,winScale:1,winW:442,winH:779,keepRatio:true,wheelZoom:true,
 launchGap:240,outerLaunch:false,outerSort:true,topBtns:{},
 localResOn:false,localResDir:"",texMode:"DDS",resPack:"分包",resDds:true,resKtx2:true,gameVersion:"0.1.0-androidh5",
 proxyOn:false,proxyPerIp:3,scriptDir:"",localScriptOn:true,execConc:5,
@@ -540,10 +539,9 @@ sdSpeed:true,sdFastJoin:false,sdNoSyncLineup:true,sdCloseNonLeader:false,sdDisba
 noSleep:true,autostart:false,trayClose:true,bossKey:"Alt+`",vmDisk:"C:",vmSize:16179,cacheDir:"",cleanStatic:true,cleanStorage:false,
 loadAnim:true,dragMode:"无损拖拽",renderScheme:"自定义",force1x:false,softRender:true,bgLowRender:false,gpuRecover:true,unfocusDrop:false,unfocusFps:10,memGuardOn:false,memGuardMb:400};
 let S=Object.assign({},DEF,JSON.parse(localStorage.getItem("xq-ui-settings")||"{}"));
-if(Number(S.winW)===380&&Number(S.winH)===667){S.winW=480;S.winH=843;localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
+delete S.fontScale; /* v1.5.54 字号放大撤掉:字随窗口等比缩放,不单独改字号 */
+if((Number(S.winW)===380&&Number(S.winH)===667)||(Number(S.winW)===480&&Number(S.winH)===843)){S.winW=442;S.winH=779;localStorage.setItem("xq-ui-settings",JSON.stringify(S));} /* 照原版默认442x779 */
 if(!localStorage.getItem("xq-perrow8")){S.winPerRow=8;localStorage.setItem("xq-perrow8","1");localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
-if(!localStorage.getItem("xq-font100")){if(Number(S.fontScale)===135||Number(S.fontScale)===110)S.fontScale=100;localStorage.setItem("xq-font100","1");localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
-if(!localStorage.getItem("xq-font120-v50")){const __fs=Number(S.fontScale);if(!__fs||__fs===100||__fs===110||__fs===135)S.fontScale=120;localStorage.setItem("xq-font120-v50","1");localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 if(!localStorage.getItem("xq-engine-speed-fix")){if(Number(S.engineSpeed)>3)S.engineSpeed=1;localStorage.setItem("xq-engine-speed-fix","1");localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function saveS(){localStorage.setItem("xq-ui-settings",JSON.stringify(S));}
 function bindSettings(){
@@ -597,7 +595,7 @@ function renderTopBtns(){
 document.querySelectorAll("[data-desk]").forEach(b=>b.onclick=()=>toast("这个在桌面版生效，预览版先看界面"));
 $("syncOn").onclick=()=>{S.syncOn=true;saveS();bindSettings();toast(mainWinKey()?"窗口同步已开，主窗口操作同步到其他窗":"窗口同步已开，再点游戏窗标题栏 👑 设主窗口");};
 $("syncOff").onclick=()=>{S.syncOn=false;saveS();bindSettings();toast("窗口同步已暂停");};
-$("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","fontScale","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqPushOpt)window.__xqPushOpt();if(window.__xqPushRC)window.__xqPushRC();toast("游戏功能设置已重置");};
+$("gfuncReset").onclick=()=>{["fps","stopFps","engineSpeed","textureQ","mute","memOpt","render","loginPopup","hidePluginUI","pluginDock","hideChat","fastLoad","lessAnim","autoRefreshOn","autoRefreshH","reconnectOn","reconnectS","rightClickOn","rightClickMs"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqPushOpt)window.__xqPushOpt();if(window.__xqPushRC)window.__xqPushRC();toast("游戏功能设置已重置");};
 $("gwinReset").onclick=()=>{["winMode","winSort","winPerRow","winScale","winW","winH","keepRatio","wheelZoom","launchGap","outerLaunch","outerSort"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();if(window.__xqApplyWinSettings)window.__xqApplyWinSettings("reset");toast("窗口设置已恢复默认");};
 $("renderReset").onclick=()=>{["renderScheme","force1x","softRender","bgLowRender","gpuRecover","unfocusDrop","unfocusFps","memGuardOn","memGuardMb"].forEach(k=>S[k]=DEF[k]);saveS();bindSettings();toast("渲染设置已恢复默认");};
 $("vmReset").onclick=()=>{S.vmSize=DEF.vmSize;saveS();bindSettings();};
@@ -1144,7 +1142,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
 
   // 右边游戏区：小窗口平铺、可拖大小、独立 session、bin 登录注入
   const style=document.createElement('style');
-  style.textContent='.gameCard{resize:both;overflow:hidden;min-width:240px;min-height:360px;width:480px;height:843px;display:flex;flex-direction:column;background:#000;border-radius:10px}'+
+  style.textContent='.gameCard{resize:both;overflow:hidden;min-width:240px;min-height:394px;width:442px;height:813px;display:flex;flex-direction:column;background:#000;border-radius:10px}'+'.gameCard .gh{height:34px;box-sizing:border-box;padding:0 12px;flex:none}'+
     '.gameCard webview{flex:1;width:100%;border:0}'+
     '#stageGrid{display:grid;gap:10px;align-content:flex-start;justify-content:start;overflow:auto;padding:10px}';
   document.head.appendChild(style);
@@ -1162,7 +1160,6 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       stopFps:Math.max(1,Math.min(120,Number(s.stopFps)||30)),
       engineSpeed:Math.max(0.1,Math.min(3,Number(s.engineSpeed)||1)),
       textureQ:Math.max(10,Math.min(100,Number(s.textureQ)||100)),
-      fontScale:Math.max(100,Math.min(140,s.fontScale===undefined?120:Number(s.fontScale)||120)),
       mute:s.mute!==false,memOpt:s.memOpt!==false,render:s.render!==false,
       loginPopup:!!s.loginPopup,hideChat:!!s.hideChat,fastLoad:s.fastLoad!==false,
       lessAnim:!!s.lessAnim,reconnectOn:s.reconnectOn!==false,
@@ -1230,8 +1227,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     const steps=Math.max(-3,Math.min(3,-Math.sign(deltaY)*Math.max(1,Math.round(Math.abs(deltaY)/100))));
     const f=Math.pow(1.08,steps);
     let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
-    card.style.width=w+'px';card.style.height=Math.round(w*843/480)+'px'; /* v1.5.51 等比:旧式+34使宽高比漂移,画面黑边/点击偏移 */
-    const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(w/480*100)+'%';
+    card.style.width=w+'px';card.style.height=(Math.round(w*779/442)+34)+'px'; /* 游戏区等比,标题栏34另加不占游戏高 */
+    const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(w/442*100)+'%';
   };
   const WHEEL_GUEST=function(on){
     if(!window.__xqWheel){
@@ -1422,10 +1419,10 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       let card=views.get(a.key);
       if(!card){
         card=document.createElement('div');card.className='gameCard';
-        const __sz=window.__xqWinSize?window.__xqWinSize(a.key):{w:480,h:843};
-        card.style.width=__sz.w+'px';card.style.height=__sz.h+'px';
-        {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
-        if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
+        const __sz=window.__xqWinSize?window.__xqWinSize(a.key):{w:442,h:779};
+        /* 照原版:窗口宽高=游戏画面尺寸,标题栏34另加;不再按游戏区高度偷偷缩小,
+           否则游戏按小尺寸初始化、再拉大只是拉伸变糊。放不下就滚动。 */
+        card.style.width=__sz.w+'px';card.style.height=(__sz.h+34)+'px';
         card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="游戏内滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="grestart" title="重启这个游戏窗（重新加载，自动重新登录）">🔄</button><button class="gclose">关闭</button></div>';
         card.querySelector('.crown').onclick=(e)=>{e.stopPropagation();window.__xqSetMain(a.key);};
         card.querySelector('.grestart').onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,a.key);};
@@ -1438,7 +1435,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.addEventListener('dragover',e=>{if(uiSettings().winSort==='custom')e.preventDefault();});
         card.addEventListener('drop',e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');
           if(from&&from!==a.key&&window.__xqReorderWin)window.__xqReorderWin(from,a.key);});
-        const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/480*100)+'%';};
+        const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/442*100)+'%';};
         const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false||e.shiftKey)return;
           e.preventDefault();window.__xqZoomCard(card,e.deltaY);};
         card.addEventListener('wheel',wheelZoom,{passive:false});
@@ -1447,8 +1444,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           if(e.target.tagName==='BUTTON')return;
           if(card.dataset.big){
             delete card.dataset.big;
-            card.style.width=card.dataset.prevW||'480px';
-            card.style.height=card.dataset.prevH||'843px';
+            card.style.width=card.dataset.prevW||'442px';
+            card.style.height=card.dataset.prevH||'813px';
           }else{
             card.dataset.big='1';
             card.dataset.prevW=card.offsetWidth+'px';
@@ -1457,12 +1454,12 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
                游戏画面左右黑边且触摸坐标按全宽换算偏移,点不了东西。
                改按原卡片宽高比等比放大到贴合游戏区,无黑边、坐标1:1。 */
             const gw=grid.clientWidth-20, gh=grid.clientHeight-20;
-            const pw=card.offsetWidth||480, ph=card.offsetHeight||843;
-            const sc=Math.max(1,Math.min(gw/pw,gh/ph));
+            const pw=card.offsetWidth||442, ph=Math.max(200,(card.offsetHeight||813)-34);
+            const sc=Math.max(1,Math.min(gw/pw,(gh-34)/ph));
             card.style.width=Math.round(pw*sc)+'px';
-            card.style.height=Math.round(ph*sc)+'px';
+            card.style.height=(Math.round(ph*sc)+34)+'px';
           }
-          card.scrollIntoView({block:'nearest'});const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(card.offsetWidth/480*100)+'%';
+          card.scrollIntoView({block:'nearest'});const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(card.offsetWidth/442*100)+'%';
         };
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
@@ -1490,13 +1487,13 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.appendChild(wv);
         new ResizeObserver(()=>{if(card.dataset.big)return;
           /* v1.5.51 保持宽高比例真生效:拖拽/旧存档把卡片拉宽会黑边+点击偏移,
-             keepRatio 开时把高度纠回 480:843(差>6px才动,防观察器循环) */
+             keepRatio 开时把高度纠回 442:779(差>6px才动,防观察器循环) */
           try{const st2=uiSettings();if(st2.keepRatio!==false&&card.offsetWidth>0){
-            const wantH=Math.round(card.offsetWidth*843/480);
+            const wantH=Math.round(card.offsetWidth*779/442)+34; /* 游戏区比例+标题栏 */
             if(Math.abs(card.offsetHeight-wantH)>6){card.style.height=wantH+'px';return;}
           }}catch(_){}
           const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
-          all[a.key]={w:card.offsetWidth,h:card.offsetHeight};
+          all[a.key]={w:card.offsetWidth,h:Math.max(200,card.offsetHeight-34)};
           localStorage.setItem('xq-winsize',JSON.stringify(all));}).observe(card);
         views.set(a.key,card);
       }
@@ -1512,8 +1509,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     return {mode:s.winMode==='outer'?'outer':'inner',sort:s.winSort==='custom'?'custom':'auto',
       perRow:Math.max(1,Math.min(8,Math.round(Number(s.winPerRow)||8))),
       scale:Math.max(0.5,Math.min(3,Number(s.winScale)||1)),
-      w:Math.max(240,Math.min(720,Math.round(Number(s.winW)||480))),
-      h:Math.max(420,Math.min(1280,Math.round(Number(s.winH)||843))),
+      w:Math.max(240,Math.min(720,Math.round(Number(s.winW)||442))),
+      h:Math.max(420,Math.min(1280,Math.round(Number(s.winH)||779))),
       keepRatio:s.keepRatio!==false,gap:Math.max(0,Math.min(5000,Number(s.launchGap)||0)),
       outerLaunch:!!s.outerLaunch,outerSort:s.outerSort!==false};
   }
@@ -1550,10 +1547,10 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   }
   window.__xqApplyWinSettings=function(changed){
     try{
-      // 保持比例：宽高联动（按 480:843）
+      // 保持比例：宽高联动（按 442:779）
       if(typeof S!=='undefined'&&S.keepRatio!==false&&(changed==='winW'||changed==='winH')){
-        if(changed==='winW')S.winH=Math.max(420,Math.min(1280,Math.round(Number(S.winW)*843/480)));
-        else S.winW=Math.max(240,Math.min(720,Math.round(Number(S.winH)*480/843)));
+        if(changed==='winW')S.winH=Math.max(420,Math.min(1280,Math.round(Number(S.winW)*779/442)));
+        else S.winW=Math.max(240,Math.min(720,Math.round(Number(S.winH)*442/779)));
         saveS();
         document.querySelectorAll('[data-set="winW"],[data-setnum="winW"]').forEach(e=>e.value=S.winW);
         document.querySelectorAll('[data-set="winH"],[data-setnum="winH"]').forEach(e=>e.value=S.winH);
@@ -1563,8 +1560,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       views.forEach((card,key)=>{
         if(card.dataset.big)return;
         const sz=window.__xqWinSize(key);
-        card.style.width=sz.w+'px';card.style.height=sz.h+'px';
-        const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(sz.w/480*100)+'%';
+        card.style.width=sz.w+'px';card.style.height=(sz.h+34)+'px'; /* 宽高=游戏画面,标题栏另加 */
+        const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(sz.w/442*100)+'%';
       });
       if(window.renderStage)window.renderStage();
       pushExternalArrange();

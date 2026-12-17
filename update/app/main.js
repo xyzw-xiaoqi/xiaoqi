@@ -413,8 +413,8 @@ function arrangeExternal(cfg) {
   keys.forEach(k => applyOptToExternal(externalWins.get(k)));
   if (cfg.outerSort === false || !keys.length) return { ok: true, arranged: 0 };
   const perRow = Math.max(1, Math.min(8, Math.round(Number(cfg.perRow) || 8)));
-  const baseW = Math.max(240, Math.min(720, Math.round(Number(cfg.w) || 480)));
-  const baseH = Math.max(420, Math.min(1280, Math.round(Number(cfg.h) || 843)));
+  const baseW = Math.max(240, Math.min(720, Math.round(Number(cfg.w) || 442)));
+  const baseH = Math.max(420, Math.min(1280, Math.round(Number(cfg.h) || 779)));
   const scale = Math.max(0.5, Math.min(3, Number(cfg.scale) || 1));
   const area = screen.getPrimaryDisplay().workArea;
   let x = area.x, y = area.y, rowH = 0, col = 0;
@@ -423,8 +423,8 @@ function arrangeExternal(cfg) {
     const f = k === cfg.mainKey ? scale : 1;
     const ww = Math.round(baseW * f), hh = Math.round(baseH * f);
     if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
-    try { w.setAspectRatio(cfg.keepRatio === false ? 0 : ww / hh); } catch (_) {}
-    w.setBounds({ x, y, width: ww, height: hh });
+    try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(cfg.keepRatio===false?0:ww/(hh+Math.max(0,_b.height-_c.height)));}catch(_){}
+    w.setContentBounds({ x, y, width: ww, height: hh }); /* 宽高=游戏画面,不含系统标题栏 */
     x += ww + 8; rowH = Math.max(rowH, hh); col++;
   }
   xqLog('external arrange n=' + keys.length + ' perRow=' + perRow + ' size=' + baseW + 'x' + baseH + ' scale=' + scale);
@@ -440,12 +440,12 @@ ipcMain.handle('open-external', (_e, cfg) => {
   if (cfg.opt) lastExternalOpt = cfg.opt;
   const exist = externalWins.get(key);
   if (exist && !exist.isDestroyed()) { exist.show(); exist.focus(); applyOptToExternal(exist); return { ok: true, existed: true }; }
-  const w = Math.max(240, Math.min(1440, Math.round(Number(cfg.w) || 480)));
-  const h = Math.max(360, Math.min(1600, Math.round(Number(cfg.h) || 843)));
+  const w = Math.max(240, Math.min(1440, Math.round(Number(cfg.w) || 442)));
+  const h = Math.max(360, Math.min(1600, Math.round(Number(cfg.h) || 779)));
   const preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
     .find(p => fs.existsSync(p));
   const ext = new BrowserWindow({
-    width: w, height: h, title: String(cfg.title || '小柒之王'), autoHideMenuBar: true,
+    width: w, height: h, useContentSize: true, title: String(cfg.title || '小柒之王'), autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath, partition: 'persist:acct-' + key.replace(/[^a-zA-Z0-9_-]/g, '_'),
       nodeIntegration: false, contextIsolation: false, sandbox: false,
