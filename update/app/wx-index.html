@@ -19,9 +19,12 @@ try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){re
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* ---- 游戏优化设置（管理器下发，fragment 首传 + __xqApplyOpt 实时改） ---- */
-window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:135,mute:true,memOpt:true,render:true,
+window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:110,mute:true,memOpt:true,render:true,
   loginPopup:false,hideChat:false,fastLoad:true,lessAnim:false,reconnectOn:true,reconnectS:0};
-try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);}catch(_){}
+try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);
+  /* v1.5.47: 旧默认135%放大过头重叠，一次性迁到110%（之后手动改不再迁） */
+  if(!localStorage.getItem('xq-font110')){if(Number(window.__xqOpt.fontScale)===135)window.__xqOpt.fontScale=110;
+    localStorage.setItem('xq-font110','1');}}catch(_){}
 window.__xqOptStats={frames:0,chatHidden:0,animTouched:0,cc:false,scheduler:false,appliedQ:100};
 window.__xqWsInfo={everOpen:false,open:false,closedAt:0,code:0,opens:0,closes:0};
 /* 帧率门：fps<120 时按 fps 放行 RAF；关渲染时按 stopFps 慢跑保在线。
@@ -159,7 +162,63 @@ function xqHideChat(on){
    调回 100% 按原值完整恢复；游戏重设字号（池复用/重设 format）时
    以新值为原值重新放大，周期补应用覆盖新建文本。 */
 function xqFontWant(orig,f){
-  return f===1?orig:Math.round(Math.min(orig*f,orig+14));
+  return f===1?orig:Math.round(Math.min(orig*f,orig+6));
+}
+/* v1.5.47 只放大顶部小数字：135%全屏放大导致战斗伤害大字/计时/聊天
+   重叠。合格条件全满足才放大：原字号8-26、纯数字文本（可带战力/HP）、
+   位置在画面顶部18%内；其余一律恢复原字号（含旧版已放大的）。 */
+function xqFontNumeric(t){
+  t=String(t||'').replace(/<[^>]*>/g,'').trim()
+    .replace(/^战力\s*[:：]?/,'').replace(/HP$/i,'').trim();
+  return !!t&&t.length<=18&&/\d/.test(t)&&/^[0-9.,万亿%+\-\/:： ]+$/.test(t);
+}
+function xqDesignH(){
+  try{var v=window.cc&&window.cc.view;
+    var vs=v&&v.getVisibleSize&&v.getVisibleSize();
+    if(vs&&vs.height>200)return vs.height;
+    var dr=v&&v.getDesignResolutionSize&&v.getDesignResolutionSize();
+    if(dr&&dr.height>200)return dr.height;
+  }catch(_){}
+  return 1334;
+}
+function xqFguiTopRatio(g){
+  /* FairyGUI y 向下：沿 parent 链累加 y，与设计高比；顶部条面板
+     自身高度小、累加值小，同样判顶部。位置不明返回 null 不放大。 */
+  try{
+    var y=0,n=g,guard=0,seen=false;
+    while(n&&guard<24){guard++;
+      if(typeof n.y==='number'){y+=n.y;seen=true;}
+      n=n.parent;
+    }
+    if(!seen)return null;
+    return y/xqDesignH();
+  }catch(_){return null;}
+}
+function xqCcTopRatio(node){
+  /* Cocos 世界坐标 y 向上：距顶比例=1-worldY/可见高 */
+  try{
+    var H=xqDesignH(),wy=null;
+    if(node.convertToWorldSpaceAR&&window.cc&&cc.v2){
+      var p=node.convertToWorldSpaceAR(cc.v2(0,0));
+      if(p&&typeof p.y==='number')wy=p.y;
+    }
+    if(wy===null){
+      var y=0,n=node,guard=0,seen=false;
+      while(n&&guard<24){guard++;
+        var pos=n.position||n._position;
+        if(pos&&typeof pos.y==='number'){y+=pos.y;seen=true;}
+        else if(typeof n.y==='number'){y+=n.y;seen=true;}
+        n=n.parent;
+      }
+      if(!seen)return null;
+      wy=y;
+    }
+    return 1-wy/H;
+  }catch(_){return null;}
+}
+function xqFontEligible(orig,text,ratio){
+  return orig>=8&&orig<=26&&ratio!==null&&ratio>=-0.05&&ratio<=0.18&&
+    xqFontNumeric(text);
 }
 function xqFontTrack(holder,cur,f){
   /* 返回原字号；holder 上记 __xqOrigFont/__xqFontF。
@@ -169,12 +228,17 @@ function xqFontTrack(holder,cur,f){
     holder.__xqOrigFont=cur;
   }else{
     var expect=xqFontWant(holder.__xqOrigFont,holder.__xqFontF||1);
-    if(cur!==holder.__xqOrigFont&&cur!==expect)holder.__xqOrigFont=cur;
+    /* 旧版上限+14放大过的值（如22->30）超过新上限+6的expect，
+       仍认作放大值保留原字号，否则恢复不了、战斗大字一直大。 */
+    var wasScaled=(holder.__xqFontF||1)>1&&cur>holder.__xqOrigFont&&
+      cur<=Math.ceil(holder.__xqOrigFont*holder.__xqFontF)+1;
+    if(cur!==holder.__xqOrigFont&&cur!==expect&&!wasScaled)
+      holder.__xqOrigFont=cur;
   }
   return holder.__xqOrigFont;
 }
 function xqFontScale(pct){
-  var f=Math.max(100,Math.min(160,Number(pct)||135))/100;
+  var f=Math.max(100,Math.min(160,Number(pct)||110))/100;
   var samples=[],n=0,diag={comps:0,fontComps:0,panels:0,fguiTexts:0,ccTexts:0};
   var uiRoots=[];
   /* 第一遍：收集 UIPanel 的 _ui 根 + 诊断计数 */
@@ -202,14 +266,17 @@ function xqFontScale(pct){
            ('text' in g||'_text' in g)&&!('promptText' in g)){
           diag.fguiTexts++;
           var orig=xqFontTrack(g,tf.size,f);
-          if(orig!==null&&orig>=8&&orig<=34){
+          if(orig!==null&&orig>=8){
+            var gtext=g.text!==undefined?g.text:(g._text||'');
+            var elig=xqFontEligible(orig,gtext,xqFguiTopRatio(g));
+            var ef=elig?f:1; /* 不合格恢复原字号，含旧版已放大的战斗大字 */
             if(g.__xqOrigLeading===undefined)
               g.__xqOrigLeading=(typeof tf.leading==='number')?tf.leading:0;
-            var want=xqFontWant(orig,f);
+            var want=xqFontWant(orig,ef);
             var changed=false;
             if(tf.size!==want){tf.size=want;changed=true;}
             if(g.__xqOrigLeading>0&&typeof tf.leading==='number'){
-              var wantLead=f===1?g.__xqOrigLeading:
+              var wantLead=ef===1?g.__xqOrigLeading:
                 Math.round(g.__xqOrigLeading*(want/orig));
               if(tf.leading!==wantLead){tf.leading=wantLead;changed=true;}
             }
@@ -231,8 +298,8 @@ function xqFontScale(pct){
             if(changed&&g.applyTextFormat){
               try{g.applyTextFormat();}catch(_){}
             }
-            g.__xqFontF=f;
-            if(f!==1){n++;
+            g.__xqFontF=ef;
+            if(ef!==1){n++;
               if(samples.length<5){
                 var t=String(g.text!==undefined?g.text:(g._text||''));
                 t=t.replace(/<[^>]*>/g,'');
@@ -271,19 +338,22 @@ function xqFontScale(pct){
           c.__xqOrigLine=(typeof c.lineHeight==='number'&&c.lineHeight>0)?c.lineHeight:0;
           c.__xqOrigOverflow=('overflow' in c)?c.overflow:undefined;
         }
-        if(orig<8||orig>34)continue;
-        var want=xqFontWant(orig,f);
+        if(orig<8)continue;
+        var ctext=c.string!==undefined?c.string:(c._string||'');
+        var elig=xqFontEligible(orig,ctext,xqCcTopRatio(node));
+        var ef=elig?f:1;
+        var want=xqFontWant(orig,ef);
         if(c.fontSize!==want)c.fontSize=want;
-        c.__xqFontF=f;
+        c.__xqFontF=ef;
         if(c.__xqOrigLine>0&&typeof c.lineHeight==='number'){
-          var wantLine=f===1?c.__xqOrigLine:Math.round(c.__xqOrigLine*(want/orig));
+          var wantLine=ef===1?c.__xqOrigLine:Math.round(c.__xqOrigLine*(want/orig));
           if(c.lineHeight!==wantLine)c.lineHeight=wantLine;
         }
         if('overflow' in c){
-          var wantOv=f===1?c.__xqOrigOverflow:0; /* 0=NONE，防 SHRINK 缩回 */
+          var wantOv=ef===1?c.__xqOrigOverflow:0; /* 0=NONE，防 SHRINK 缩回 */
           if(wantOv!==undefined&&c.overflow!==wantOv)c.overflow=wantOv;
         }
-        if(f!==1){hit=true;
+        if(ef!==1){hit=true;
           if(samples.length<5){
             var s=String(c.string!==undefined?c.string:(c._string||''));
             s=s.replace(/<[^>]*>/g,'');
@@ -719,7 +789,7 @@ window.__xqApplyOpt=function(cfg,why){
     ' dtScaledMs='+Math.round(((window.__xqSpeedStats||{}).scaled||0)*1000)+
     ' chatHidden='+st.chatHidden+' animLoopOnce='+st.animTouched+
     ' loadNodes='+(st.loadNodes||0)+' loadHidden='+(st.loadHidden||0)+
-    ' fontScale='+(o.fontScale||135)+' fontScaled='+(st.fontScaled||0)+
+    ' fontScale='+(o.fontScale||110)+' fontScaled='+(st.fontScaled||0)+
     ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
     ' fontDiag='+(st.fontDiag?('comps'+st.fontDiag.comps+'/fontComps'+st.fontDiag.fontComps+'/panels'+st.fontDiag.panels+'/fguiTexts'+st.fontDiag.fguiTexts+'/ccTexts'+st.fontDiag.ccTexts):'-')+
     ' frames='+st.frames+viewInfo);
