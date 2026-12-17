@@ -19,12 +19,18 @@ try{Object.defineProperty(document,'hidden',{configurable:true,get:function(){re
 log('visibility hidden='+document.hidden+' state='+document.visibilityState+' focus='+(document.hasFocus&&document.hasFocus()));
 
 /* ---- 游戏优化设置（管理器下发，fragment 首传 + __xqApplyOpt 实时改） ---- */
-window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:100,mute:true,memOpt:true,render:true,
+window.__xqOpt={fps:120,stopFps:30,engineSpeed:1,textureQ:100,fontScale:120,mute:true,memOpt:true,render:true,
   loginPopup:false,hideChat:false,fastLoad:true,lessAnim:false,reconnectOn:true,reconnectS:0};
 try{var __optSaved=JSON.parse(localStorage.getItem('xq-game-opt')||'null');if(__optSaved)Object.assign(window.__xqOpt,__optSaved);
   /* v1.5.48: 放回原来，旧默认135%/110%一次性迁到100%原始大小（之后手动拉滑杆不再迁） */
   if(!localStorage.getItem('xq-font100')){if(Number(window.__xqOpt.fontScale)===135||Number(window.__xqOpt.fontScale)===110)window.__xqOpt.fontScale=100;
-    localStorage.setItem('xq-font100','1');}}catch(_){}
+localStorage.setItem('xq-font100','1');}
+/* v1.5.50: 小字放大默认120%（只放大8-24号小字、封顶+4、解除shrink-to-fit，
+战斗大字/聊天不动）；存量100/110/135一次性迁到120，之后手动改不再迁 */
+if(!localStorage.getItem('xq-font120-v50')){var __fs=Number(window.__xqOpt.fontScale);
+if(!__fs||__fs===100||__fs===110||__fs===135)window.__xqOpt.fontScale=120;
+localStorage.setItem('xq-font120-v50','1');
+try{localStorage.setItem('xq-game-opt',JSON.stringify(window.__xqOpt));}catch(_){}}}catch(_){}
 window.__xqOptStats={frames:0,chatHidden:0,animTouched:0,cc:false,scheduler:false,appliedQ:100};
 window.__xqWsInfo={everOpen:false,open:false,closedAt:0,code:0,opens:0,closes:0};
 /* 帧率门：fps<120 时按 fps 放行 RAF；关渲染时按 stopFps 慢跑保在线。
@@ -162,7 +168,56 @@ function xqHideChat(on){
    调回 100% 按原值完整恢复；游戏重设字号（池复用/重设 format）时
    以新值为原值重新放大，周期补应用覆盖新建文本。 */
 function xqFontWant(orig,f){
-  return f===1?orig:Math.round(Math.min(orig*f,orig+6));
+return f===1?orig:Math.round(Math.min(orig*f,orig+4));
+}
+/* v1.5.50 彻底解决字小：所有小字适度放大（默认120%、封顶+4号），
+顶部资源/背包数量/弹窗小字都变大；战斗大字（原字号>24）不动，
+世界聊天不动。v1.5.46 全屏135%重叠的真因是放大了战斗大字/聊天/
+计时且封顶+6；顶部资源没变大的真因是 FairyGUI autoSize=Shrink /
+cc.Label overflow=SHRINK 把放大字号按固定框宽缩回——本版解除
+shrink-to-fit（autoSize Shrink->None、overflow->NONE、RichText
+maxWidth 同步放大），字号放大才真正落到画面上。 */
+function xqFontChainNames(g,isFgui){
+var names=[],n=g,guard=0;
+while(n&&guard<16){guard++;
+if(n.name)names.push(String(n.name));
+n=isFgui?n.parent:n.parent;
+}
+return names.join('/');
+}
+function xqFontExcluded(text,chain){
+var t=String(text||'');
+if(t.indexOf('\u3010\u4e16\u754c\u3011')>=0)return true;
+return /GlobalChatTip|NewChatPanel|ChatPanel|damage|Damage|hurt|Hurt|floatText|FloatText|battleNum|BattleNum/i.test(chain||'');
+}
+function xqFontEligible2(orig,text,chain){
+if(!(orig>=8&&orig<=24))return false;
+var t=String(text||'').replace(/<[^>]*>/g,'').trim();
+if(!t)return false;
+if(xqFontExcluded(t,chain))return false;
+return true;
+}
+/* 解除 shrink-to-fit / 恢复：underlying 为 cc.Label/RichText 组件 */
+function xqFontFixUnder(u,want,orig,ef,diag){
+if(!u||typeof u!=='object')return;
+try{
+if(u.__xqOrigOverflow===undefined&&'overflow' in u)u.__xqOrigOverflow=u.overflow;
+if(u.__xqOrigMaxW===undefined&&typeof u.maxWidth==='number')u.__xqOrigMaxW=u.maxWidth;
+if(u.__xqOrigLineH===undefined&&typeof u.lineHeight==='number'&&u.lineHeight>0)u.__xqOrigLineH=u.lineHeight;
+if(typeof u.fontSize==='number'&&u.fontSize!==want)u.fontSize=want;
+if('overflow' in u){
+var wantOv=ef===1?u.__xqOrigOverflow:0; /* 0=NONE 防 SHRINK/CLAMP 缩回 */
+if(wantOv!==undefined&&u.overflow!==wantOv){u.overflow=wantOv;if(diag&&ef!==1)diag.shrinkFixed++;}
+}
+if(typeof u.maxWidth==='number'&&u.__xqOrigMaxW>0){
+var wantMw=ef===1?u.__xqOrigMaxW:Math.round(u.__xqOrigMaxW*(want/orig));
+if(u.maxWidth!==wantMw)u.maxWidth=wantMw;
+}
+if(typeof u.lineHeight==='number'&&u.__xqOrigLineH>0){
+var wantLh=ef===1?u.__xqOrigLineH:Math.round(u.__xqOrigLineH*(want/orig));
+if(u.lineHeight!==wantLh)u.lineHeight=wantLh;
+}
+}catch(_){}
 }
 /* v1.5.47 只放大顶部小数字：135%全屏放大导致战斗伤害大字/计时/聊天
    重叠。合格条件全满足才放大：原字号8-26、纯数字文本（可带战力/HP）、
@@ -238,8 +293,8 @@ function xqFontTrack(holder,cur,f){
   return holder.__xqOrigFont;
 }
 function xqFontScale(pct){
-  var f=Math.max(100,Math.min(160,Number(pct)||100))/100;
-  var samples=[],n=0,diag={comps:0,fontComps:0,panels:0,fguiTexts:0,ccTexts:0};
+  var f=Math.max(100,Math.min(140,Number(pct)||100))/100;
+  var samples=[],n=0,diag={comps:0,fontComps:0,panels:0,fguiTexts:0,ccTexts:0,shrinkFixed:0,roots:0};
   var uiRoots=[];
   /* 第一遍：收集 UIPanel 的 _ui 根 + 诊断计数 */
   xqOptSceneWalk(function(node){
@@ -253,8 +308,15 @@ function xqFontScale(pct){
     }
     return false;
   });
-  /* 1) FairyGUI 路 */
-  var seen=[];
+  /* GRoot 全局根兜底：顶部资源条等可能挂在 GRoot 而非某个 UIPanel._ui 下 */
+try{
+var fg=window.fgui||window.fairygui;
+var groot=fg&&fg.GRoot&&(fg.GRoot.inst||fg.GRoot._inst);
+if(groot&&uiRoots.indexOf(groot)<0){uiRoots.push(groot);diag.roots++;}
+}catch(_){}
+diag.roots+=diag.panels;
+/* 1) FairyGUI 路 */
+var seen=[];
   uiRoots.forEach(function(root){
     var stack=[root],guard=0;
     while(stack.length&&guard<12000){
@@ -268,8 +330,8 @@ function xqFontScale(pct){
           var orig=xqFontTrack(g,tf.size,f);
           if(orig!==null&&orig>=8){
             var gtext=g.text!==undefined?g.text:(g._text||'');
-            var elig=xqFontEligible(orig,gtext,xqFguiTopRatio(g));
-            var ef=elig?f:1; /* 不合格恢复原字号，含旧版已放大的战斗大字 */
+var elig=xqFontEligible2(orig,gtext,xqFontChainNames(g,true));
+var ef=elig?f:1; /* 不合格恢复原字号，含旧版已放大的战斗大字/聊天 */
             if(g.__xqOrigLeading===undefined)
               g.__xqOrigLeading=(typeof tf.leading==='number')?tf.leading:0;
             var want=xqFontWant(orig,ef);
@@ -280,33 +342,45 @@ function xqFontScale(pct){
                 Math.round(g.__xqOrigLeading*(want/orig));
               if(tf.leading!==wantLead){tf.leading=wantLead;changed=true;}
             }
-            /* 底层 Label/RichText 同步并打标记，Cocos 路跳过防双倍 */
-            [g._textField,g._richText,g._label].forEach(function(u){
-              if(u&&typeof u==='object'){
-                u.__xqFguiManaged=true;
-                if(typeof u.fontSize==='number'&&u.fontSize!==want)
-                  u.fontSize=want;
-              }
-            });
-            var gnode=g.node||g.displayObject;
-            if(gnode){
-              var gc=gnode._components||gnode.components||[];
-              for(var gi=0;gi<gc.length;gi++)
-                if(gc[gi]&&typeof gc[gi].fontSize==='number')
-                  gc[gi].__xqFguiManaged=true;
-            }
-            if(changed&&g.applyTextFormat){
-              try{g.applyTextFormat();}catch(_){}
-            }
+            /* autoSize=Shrink(3) 会按框宽把字缩回（顶部资源/背包数量
+没变大的真因）：放大时改 None(0)，恢复时还原 */
+if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
+g.__xqOrigAutoSize=g.autoSize;
+if(typeof g.autoSize==='number'){
+var wantAS=ef===1?g.__xqOrigAutoSize:(g.__xqOrigAutoSize===3?0:g.autoSize);
+if(wantAS!==undefined&&g.autoSize!==wantAS){
+g.autoSize=wantAS;changed=true;
+if(ef!==1)diag.shrinkFixed++;
+}
+}
+if(changed&&g.applyTextFormat){
+try{g.applyTextFormat();}catch(_){}
+}
+/* 底层 Label/RichText 同步+解除overflow缩回，打标记防双倍；
+必须在 applyTextFormat 之后，防被刷回 */
+[g._textField,g._richText,g._label].forEach(function(u){
+if(u&&typeof u==='object'){
+u.__xqFguiManaged=true;
+xqFontFixUnder(u,want,orig,ef,diag);
+}
+});
+var gnode=g.node||g.displayObject;
+if(gnode){
+var gc=gnode._components||gnode.components||[];
+for(var gi=0;gi<gc.length;gi++)
+if(gc[gi]&&typeof gc[gi].fontSize==='number'){
+gc[gi].__xqFguiManaged=true;
+xqFontFixUnder(gc[gi],want,orig,ef,diag);
+}
+}
             g.__xqFontF=ef;
             if(ef!==1){n++;
-              if(samples.length<5){
-                var t=String(g.text!==undefined?g.text:(g._text||''));
-                t=t.replace(/<[^>]*>/g,'');
-                if(/^[0-9.,万亿%+\-/ ]+$/.test(t)&&t.trim())
-                  samples.push('fgui'+orig+'->'+want+':'+t.slice(0,12));
-              }
-            }
+if(samples.length<8){
+var t=String(g.text!==undefined?g.text:(g._text||''));
+t=t.replace(/<[^>]*>/g,'').trim();
+if(t)samples.push('fgui'+orig+'->'+want+':'+t.slice(0,12));
+}
+}
           }
         }
       }catch(_){}
@@ -317,9 +391,11 @@ function xqFontScale(pct){
           try{stack.push(g.getChildAt(j));}catch(_){}
         }
       }
-      /* GList/GLoader 等的内部组件 */
-      if(g._list&&g._list!==g)stack.push(g._list);
-      if(g._content&&g._content!==g)stack.push(g._content);
+      /* GList/GLoader/GLabel/GButton 等的内部组件与标题文本 */
+if(g._list&&g._list!==g)stack.push(g._list);
+if(g._content&&g._content!==g)stack.push(g._content);
+if(g._title&&g._title!==g)stack.push(g._title);
+if(g._textField&&typeof g._textField==='object'&&g._textField.textFormat&&g._textField!==g)stack.push(g._textField);
     }
   });
   /* 2) Cocos 路：鸭子类型，不看 constructor.name（混淆后对不上） */
@@ -340,7 +416,7 @@ function xqFontScale(pct){
         }
         if(orig<8)continue;
         var ctext=c.string!==undefined?c.string:(c._string||'');
-        var elig=xqFontEligible(orig,ctext,xqCcTopRatio(node));
+var elig=xqFontEligible2(orig,ctext,xqFontChainNames(node,false));
         var ef=elig?f:1;
         var want=xqFontWant(orig,ef);
         if(c.fontSize!==want)c.fontSize=want;
@@ -354,13 +430,12 @@ function xqFontScale(pct){
           if(wantOv!==undefined&&c.overflow!==wantOv)c.overflow=wantOv;
         }
         if(ef!==1){hit=true;
-          if(samples.length<5){
-            var s=String(c.string!==undefined?c.string:(c._string||''));
-            s=s.replace(/<[^>]*>/g,'');
-            if(/^[0-9.,万亿%+\-/ ]+$/.test(s)&&s.trim())
-              samples.push('cc'+orig+'->'+want+':'+s.slice(0,12));
-          }
-        }
+if(samples.length<8){
+var s=String(c.string!==undefined?c.string:(c._string||''));
+s=s.replace(/<[^>]*>/g,'').trim();
+if(s)samples.push('cc'+orig+'->'+want+':'+s.slice(0,12));
+}
+}
       }catch(_){}
     }
     if(hit)n++;
@@ -791,7 +866,7 @@ window.__xqApplyOpt=function(cfg,why){
     ' loadNodes='+(st.loadNodes||0)+' loadHidden='+(st.loadHidden||0)+
     ' fontScale='+(o.fontScale||100)+' fontScaled='+(st.fontScaled||0)+
     ' fontSamples='+((st.fontSamples||[]).join('|')||'-')+
-    ' fontDiag='+(st.fontDiag?('comps'+st.fontDiag.comps+'/fontComps'+st.fontDiag.fontComps+'/panels'+st.fontDiag.panels+'/fguiTexts'+st.fontDiag.fguiTexts+'/ccTexts'+st.fontDiag.ccTexts):'-')+
+    ' fontDiag='+(st.fontDiag?('comps'+st.fontDiag.comps+'/fontComps'+st.fontDiag.fontComps+'/panels'+st.fontDiag.panels+'/roots'+(st.fontDiag.roots||0)+'/fguiTexts'+st.fontDiag.fguiTexts+'/ccTexts'+st.fontDiag.ccTexts+'/shrinkFixed'+(st.fontDiag.shrinkFixed||0)):'-')+
     ' frames='+st.frames+viewInfo);
   return st;
 };

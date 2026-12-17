@@ -395,7 +395,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 // 版本号单一来源 package.json，避免 main.js 写死旧版本导致"更新成功仍显示旧版"死循环（v1.5.45/46 实测）
 const { dialog } = require('electron');
-const APP_VERSION = (() => { try { return require('./package.json').version || '1.5.49'; } catch (_) { return '1.5.49'; } })();
+const APP_VERSION = (() => { try { return require('./package.json').version || '1.5.50'; } catch (_) { return '1.5.50'; } })();
 const UPDATE_BASES = [
   'https://xyzw-xiaoqi.github.io/xiaoqi/update/',
   'https://cdn.jsdelivr.net/gh/xyzw-xiaoqi/xiaoqi@main/update/',
