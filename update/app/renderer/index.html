@@ -262,7 +262,7 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <div class="ctl"><span class="lb">主窗口倍率</span><input type="range" min="0.5" max="3" step="0.1" data-set="winScale"><input type="number" step="0.1" data-setnum="winScale"></div>
       <div class="ctl"><span class="lb">窗口宽度(px)</span><input type="range" min="240" max="720" data-set="winW"><input type="number" data-setnum="winW"></div>
       <div class="ctl"><span class="lb">窗口高度(px)</span><input type="range" min="420" max="1280" data-set="winH"><input type="number" data-setnum="winH"></div>
-      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（Ctrl+滚轮 / 标题栏滚轮）</label>
+      <label class="sw"><input type="checkbox" data-set="keepRatio"> 保持宽高比例</label> <label class="sw"><input type="checkbox" data-set="wheelZoom"> 滚轮缩放游戏窗（游戏内 / 标题栏直接滚轮，Shift+滚轮滚动游戏列表）</label>
     </div>
     <div class="card"><h4>启动设置</h4>
       <div class="ctl"><span class="lb">启动间隔(ms)</span><input type="range" min="0" max="2000" step="10" data-set="launchGap"><input type="number" data-setnum="launchGap"></div>
@@ -1180,6 +1180,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     targets.forEach(w=>{try{w.setAudioMuted(cfg.mute);}catch(_){}
       try{w.executeJavaScript(js);}catch(_){}});
     try{syncSettings();}catch(_){}
+    try{if(window.__xqPushWheel)window.__xqPushWheel();}catch(_){}
   };
   setTimeout(()=>window.__xqPushOpt(),1200);
   // ===== 定时刷新：每 N 小时重载所有已开游戏窗 =====
@@ -1215,6 +1216,59 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       }catch(_){}
     }
   },5000);
+
+  // ===== 游戏内滚轮缩放：游戏区内直接滚轮放大/缩小游戏窗（Shift+滚轮留给游戏列表滚动） =====
+  window.__xqZoomCard=function(card,deltaY){
+    if(!card||!deltaY)return;
+    const st=uiSettings();if(st.wheelZoom===false)return;
+    delete card.dataset.big;
+    const steps=Math.max(-3,Math.min(3,-Math.sign(deltaY)*Math.max(1,Math.round(Math.abs(deltaY)/100))));
+    const f=Math.pow(1.08,steps);
+    let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
+    card.style.width=w+'px';card.style.height=Math.round(w*843/480+34)+'px';
+    const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(w/480*100)+'%';
+  };
+  const WHEEL_GUEST=function(on){
+    if(!window.__xqWheel){
+      var st={on:true,queue:[]};window.__xqWheel=st;
+      window.addEventListener('wheel',function(e){
+        if(!st.on||e.shiftKey)return; /* Shift+滚轮不拦截，滚动游戏内列表 */
+        e.preventDefault();e.stopPropagation();
+        st.queue.push(e.deltaY||0);
+        if(st.queue.length>60)st.queue.splice(0,st.queue.length-60);
+      },{capture:true,passive:false});
+      try{console.log('[xq] wheel zoom guest ready');}catch(_){}
+    }
+    window.__xqWheel.on=on!==false;
+    return window.__xqWheel.on;
+  };
+  function wheelInject(wv){
+    try{return wv.executeJavaScript('('+WHEEL_GUEST.toString()+')('+(uiSettings().wheelZoom!==false)+')');}
+    catch(_){return Promise.resolve();}
+  }
+  window.__xqPushWheel=function(){
+    document.querySelectorAll('.gameCard webview').forEach(w=>wheelInject(w));
+  };
+  let wheelPolling=false;
+  setInterval(async()=>{
+    if(wheelPolling||!views.size)return;
+    if(uiSettings().wheelZoom===false)return;
+    wheelPolling=true;
+    try{
+      for(const [,card] of [...views.entries()]){
+        const w=card.querySelector('webview');if(!w)continue;
+        try{
+          let q=await w.executeJavaScript('window.__xqWheel?window.__xqWheel.queue.splice(0):null');
+          if(q===null){await wheelInject(w);continue;}
+          if(q&&q.length){
+            const dy=q.reduce((a,b)=>a+b,0);
+            console.log('[xq] wheel zoom in-game dy='+dy+' n='+q.length);
+            window.__xqZoomCard(card,dy);
+          }
+        }catch(_){}
+      }
+    }finally{wheelPolling=false;}
+  },60);
 
   // ===== 主窗口同步：标题栏 👑 设主窗口，主窗点击/拖动/滚轮同步到其他游戏窗 =====
   const SYNC_GUEST=function(isMain){
@@ -1367,17 +1421,15 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         else if(s.winW&&s.winH){card.style.width=Math.max(240,Math.min(Number(s.winW),720))+'px';card.style.height=Math.max(420,Math.min(Number(s.winH),1280))+'px';}
         {const gh=grid.clientHeight-20;let cw=parseInt(card.style.width)||480,ch=parseInt(card.style.height)||843;
         if(gh>520&&ch>gh){cw=Math.max(380,Math.round(cw*gh/ch));ch=gh;card.style.width=cw+'px';card.style.height=ch+'px';}}
-        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="Ctrl+滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="grestart" title="重启这个游戏窗（重新加载，自动重新登录）">🔄</button><button class="gclose">关闭</button></div>';
+        card.innerHTML='<div class="gh"><span class="nm"></span><span class="zoomPct" title="游戏内滚轮缩放"></span><button class="crown" title="设为主窗口，操作同步到其他窗">♔</button><button class="grestart" title="重启这个游戏窗（重新加载，自动重新登录）">🔄</button><button class="gclose">关闭</button></div>';
         card.querySelector('.crown').onclick=(e)=>{e.stopPropagation();window.__xqSetMain(a.key);};
         card.querySelector('.grestart').onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,a.key);};
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('.gclose').onclick=(e)=>{e.stopPropagation();if(mainKey()===a.key){try{localStorage.removeItem('xq-main-window');}catch(_){}}closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
         card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放';
         const zoomPct=()=>{const el=card.querySelector('.zoomPct');if(el)el.textContent=Math.round(card.offsetWidth/480*100)+'%';};
-        const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false)return;if(!e.ctrlKey&&!card.querySelector('.gh').contains(e.target))return;
-          e.preventDefault();delete card.dataset.big;
-          const f=e.deltaY<0?1.08:1/1.08;let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
-          card.style.width=w+'px';card.style.height=Math.round(w*843/480+34)+'px';zoomPct();};
+        const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false||e.shiftKey)return;
+          e.preventDefault();window.__xqZoomCard(card,e.deltaY);};
         card.addEventListener('wheel',wheelZoom,{passive:false});
         requestAnimationFrame(zoomPct);
         card.querySelector('.gh').ondblclick=(e)=>{
@@ -1406,7 +1458,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
-        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(uiSettings().mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);if(window.__xqPushOpt)window.__xqPushOpt(wv);syncInject(wv,mainKey()===a.key);paintCrowns();});
+        wv.addEventListener('dom-ready',()=>{try{wv.setAudioMuted(uiSettings().mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);if(window.__xqPushOpt)window.__xqPushOpt(wv);syncInject(wv,mainKey()===a.key);wheelInject(wv);paintCrowns();});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
         (async()=>{
           let src=GAME_URL;
