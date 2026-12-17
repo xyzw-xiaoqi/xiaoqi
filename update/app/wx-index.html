@@ -157,16 +157,21 @@ window.__xqApplyOpt=function(cfg,why){
   }catch(e){log('opt mem err '+e);}
   /* 渲染开关：隐藏画布 + RAF 降到 stopFps（逻辑慢跑，WS 不断） */
   try{var cvs=document.getElementById('GameCanvas');if(cvs)cvs.style.visibility=o.render===false?'hidden':'visible';}catch(_){}
-  /* 贴图质量：画布后备分辨率按比例（CSS 仍铺满，坐标按 rect 映射不受影响） */
+  /* 贴图质量：100%=手机式 2 倍像素比高清渲染（旧版 100% 只给 1 倍，
+     420x691 画布后备只有 420x691，游戏内小字/数字糊成一团看不见）；
+     50%=1 倍，往下更省。CSS 仍铺满，坐标按 rect 映射不受影响。 */
   try{
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
+    var dprScale=2*q/100;
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var wantW=Math.max(120,Math.round(cv.clientWidth*q/100));
-      var wantH=Math.max(200,Math.round(cv.clientHeight*q/100));
+      var wantW=Math.max(120,Math.round(cv.clientWidth*dprScale));
+      var wantH=Math.max(200,Math.round(cv.clientHeight*dprScale));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
-        log('opt texture canvas='+wantW+'x'+wantH+' q='+q);
+        /* 通知 Cocos 适配层按新后备分辨率重算 viewport，防改画布后画面错位 */
+        try{window.dispatchEvent(new Event('resize'));}catch(_){}
+        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+dprScale+' q='+q);
       }else st.appliedQ=q;
     }
   }catch(e){log('opt texture err '+e);}
@@ -177,6 +182,7 @@ window.__xqApplyOpt=function(cfg,why){
     if(cc){
       ccOk=true;
       try{if(cc.game&&cc.game.setFrameRate)cc.game.setFrameRate(Math.max(1,Number(o.fps)||120));}catch(_){}
+      try{if(cc.view&&cc.view.enableRetina)cc.view.enableRetina((Number(o.textureQ)||100)>50);}catch(_){}
       try{
         var sch=cc.director&&cc.director.getScheduler&&cc.director.getScheduler();
         if(sch&&sch.setTimeScale){sch.setTimeScale(Math.max(0.1,Math.min(3,Number(o.engineSpeed)||1)));schedOk=true;}
@@ -211,11 +217,27 @@ window.__xqApplyOpt=function(cfg,why){
     }
     return hit;
   });
+  var viewInfo='';
+  try{
+    var v=window.cc&&window.cc.view,cv2=document.getElementById('GameCanvas');
+    viewInfo=' inner='+window.innerWidth+'x'+window.innerHeight+' winDpr='+(window.devicePixelRatio||1)+
+      ' canvas='+(cv2?cv2.width+'x'+cv2.height:'?')+' css='+(cv2?cv2.clientWidth+'x'+cv2.clientHeight:'?');
+    if(v){
+      var dr=v.getDesignResolutionSize&&v.getDesignResolutionSize();
+      var fs=v.getFrameSize&&v.getFrameSize();
+      var vs=v.getVisibleSize&&v.getVisibleSize();
+      viewInfo+=' design='+(dr?Math.round(dr.width)+'x'+Math.round(dr.height):'?')+
+        ' frame='+(fs?Math.round(fs.width)+'x'+Math.round(fs.height):'?')+
+        ' visible='+(vs?Math.round(vs.width)+'x'+Math.round(vs.height):'?')+
+        ' scaleX='+(v.getScaleX?Number(v.getScaleX()).toFixed(3):'?')+
+        ' scaleY='+(v.getScaleY?Number(v.getScaleY()).toFixed(3):'?');
+    }
+  }catch(e){viewInfo=' viewErr='+e;}
   log('opt apply '+(why||'')+' fps='+o.fps+' stopFps='+o.stopFps+' speed='+o.engineSpeed+
     ' texQ='+o.textureQ+' mute='+o.mute+' memOpt='+o.memOpt+' render='+o.render+
     ' loginPopup='+o.loginPopup+' hideChat='+o.hideChat+' fastLoad='+o.fastLoad+
     ' lessAnim='+o.lessAnim+' cc='+ccOk+' scheduler='+schedOk+
-    ' chatHidden='+st.chatHidden+' anim='+st.animTouched+' frames='+st.frames);
+    ' chatHidden='+st.chatHidden+' anim='+st.animTouched+' frames='+st.frames+viewInfo);
   return st;
 };
 /* cc/场景晚到：加载后多次补应用引擎/聊天/动画/贴图项 */
@@ -583,7 +605,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
+  getSystemInfoSync:function(){var W=window.innerWidth||380,H=window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:2*__q/100,
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
