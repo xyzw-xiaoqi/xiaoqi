@@ -1229,7 +1229,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     const steps=Math.max(-3,Math.min(3,-Math.sign(deltaY)*Math.max(1,Math.round(Math.abs(deltaY)/100))));
     const f=Math.pow(1.08,steps);
     let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
-    card.style.width=w+'px';card.style.height=Math.round(w*843/480+34)+'px';
+    card.style.width=w+'px';card.style.height=Math.round(w*843/480)+'px'; /* v1.5.51 等比:旧式+34使宽高比漂移,画面黑边/点击偏移 */
     const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(w/480*100)+'%';
   };
   const WHEEL_GUEST=function(on){
@@ -1446,9 +1446,14 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
             card.dataset.big='1';
             card.dataset.prevW=card.offsetWidth+'px';
             card.dataset.prevH=card.offsetHeight+'px';
+            /* v1.5.51 双击等比放大:旧式宽=gh*0.62、高=gh 把卡片拉宽,
+               游戏画面左右黑边且触摸坐标按全宽换算偏移,点不了东西。
+               改按原卡片宽高比等比放大到贴合游戏区,无黑边、坐标1:1。 */
             const gw=grid.clientWidth-20, gh=grid.clientHeight-20;
-            card.style.width=Math.max(360,Math.min(gw,Math.round(gh*0.62)))+'px';
-            card.style.height=Math.max(560,gh)+'px';
+            const pw=card.offsetWidth||480, ph=card.offsetHeight||843;
+            const sc=Math.max(1,Math.min(gw/pw,gh/ph));
+            card.style.width=Math.round(pw*sc)+'px';
+            card.style.height=Math.round(ph*sc)+'px';
           }
           card.scrollIntoView({block:'nearest'});const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(card.offsetWidth/480*100)+'%';
         };
@@ -1476,7 +1481,14 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           wv.src=src;
         })();
         card.appendChild(wv);
-        new ResizeObserver(()=>{if(card.dataset.big)return;const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
+        new ResizeObserver(()=>{if(card.dataset.big)return;
+          /* v1.5.51 保持宽高比例真生效:拖拽/旧存档把卡片拉宽会黑边+点击偏移,
+             keepRatio 开时把高度纠回 480:843(差>6px才动,防观察器循环) */
+          try{const st2=uiSettings();if(st2.keepRatio!==false&&card.offsetWidth>0){
+            const wantH=Math.round(card.offsetWidth*843/480);
+            if(Math.abs(card.offsetHeight-wantH)>6){card.style.height=wantH+'px';return;}
+          }}catch(_){}
+          const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
           all[a.key]={w:card.offsetWidth,h:card.offsetHeight};
           localStorage.setItem('xq-winsize',JSON.stringify(all));}).observe(card);
         views.set(a.key,card);

@@ -889,6 +889,41 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
+/* v1.5.51 窗口尺寸变化(双击放大/滚轮/拖拽)后同步画布与 Cocos frame:
+   旧版只在 applyOpt 时按当时 clientWidth 设画布后备,放大后画布/CSS/Cocos
+   frame 三者尺寸不一致,触摸坐标换算偏移表现为点不了东西。
+   resize 后防抖同步:画布后备=CSS*q/100;cc.view frame 与 inner 差>4 才
+   setFrameSize(引擎已自己更新则不动);日志 resize sync 可核。 */
+(function(){
+  var timer=null,lastW=window.innerWidth,lastH=window.innerHeight;
+  window.addEventListener('resize',function(){
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(function(){
+      timer=null;
+      var W=window.innerWidth,H=window.innerHeight;
+      if(!W||!H||(W===lastW&&H===lastH))return;
+      lastW=W;lastH=H;
+      var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
+      var cv=document.getElementById('GameCanvas'),frame='-';
+      try{
+        if(cv&&cv.clientWidth>0){
+          var wantW=Math.max(120,Math.round(cv.clientWidth*q/100));
+          var wantH=Math.max(200,Math.round(cv.clientHeight*q/100));
+          if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){cv.width=wantW;cv.height=wantH;}
+        }
+      }catch(e){log('resize canvas err '+e);}
+      try{
+        var v=window.cc&&window.cc.view;
+        if(v&&v.getFrameSize){var fs=v.getFrameSize();frame=Math.round(fs.width)+'x'+Math.round(fs.height);
+          if(v.setFrameSize&&(Math.abs(fs.width-W)>4||Math.abs(fs.height-H)>4)){
+            v.setFrameSize(W,H);frame+='->'+W+'x'+H;
+          }}
+      }catch(e){log('resize frame err '+e);}
+      log('resize sync inner='+W+'x'+H+' canvas='+(cv?cv.width+'x'+cv.height:'?')+
+        ' css='+(cv?cv.clientWidth+'x'+cv.clientHeight:'?')+' frame='+frame);
+    },120);
+  });
+})();
 /* 新建/池复用的 Label 会带原始小字号，字号放大开启时周期补放大 */
 setInterval(function(){
   var o=window.__xqOpt;
