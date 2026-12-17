@@ -20,7 +20,16 @@ const SIGN_PRINT = 'E6:F7:FE:A9:EC:8E:24:D0:4F:2A:32:50:28:78:E1:C5:5E:70:81:13'
 const SYS_INFO = JSON.stringify({ system: 'Android 12', hortorSDKVersion: '4.2.1-cn-release', model: 'ALN-AL80', brand: 'HUAWEI' });
 
 let win = null, tray = null, blockerId = null, quitting = false;
-let settings = { noSleep: false, autoStart: false, tray: true, timerOn: false, timerAt: '00:00' };
+let settings = { noSleep: false, autoStart: false, tray: true, timerOn: false, timerAt: '00:00', gameOpt: {} };
+let winHidden = false;
+function effectiveFps() {
+  const o = settings.gameOpt || {};
+  const fps = Math.max(1, Math.min(240, Number(o.fps) || 120));
+  const stopFps = Math.max(1, Math.min(120, Number(o.stopFps) || 30));
+  if (o.render === false) return stopFps;
+  if (winHidden && o.memOpt !== false) return stopFps;
+  return fps;
+}
 let device = null, activeLoginMatchId = '';
 
 function profile() {
@@ -63,6 +72,7 @@ async function combLogin(payload) {
 
 function applySettings(s) {
   settings = { ...settings, ...(s || {}) };
+  try { setGameFps(effectiveFps()); } catch (_) {}
   if (settings.noSleep && blockerId === null) blockerId = powerSaveBlocker.start('prevent-app-suspension');
   if (!settings.noSleep && blockerId !== null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
   try { app.setLoginItemSettings({ openAtLogin: !!settings.autoStart }); } catch (_) {}
@@ -137,7 +147,7 @@ function ensureLocalServer() {
       if (u.pathname === '/__proxy') {
         const target = u.searchParams.get('u');
         const chunks = []; for await (const c of req) chunks.push(c);
-        const useCache = req.method === 'GET' && cacheable(target);
+        const useCache = req.method === 'GET' && cacheable(target) && (settings.gameOpt || {}).fastLoad !== false;
         let cacheFile = '', cacheMeta = '';
         if (useCache) {
           const key = crypto.createHash('sha256').update(target).digest('hex');
@@ -299,11 +309,11 @@ function createWindow() {
     if (!quitting && settings.tray) { e.preventDefault(); win.hide(); }
   });
   win.on('closed', () => { win = null; });
-  // 内存/CPU 优化：主窗隐藏到托盘或最小化时游戏降到 10 帧（不冻结定时器，登录/日常不受影响），回来恢复 60
-  win.on('hide', () => setGameFps(10));
-  win.on('minimize', () => setGameFps(10));
-  win.on('show', () => setGameFps(60));
-  win.on('restore', () => setGameFps(60));
+  // 停渲染帧率：主窗隐藏/最小化时游戏降到 stopFps（内存优化开时），回来恢复 fps
+  win.on('hide', () => { winHidden = true; setGameFps(effectiveFps()); xqLog('win hide fps=' + effectiveFps()); });
+  win.on('minimize', () => { winHidden = true; setGameFps(effectiveFps()); });
+  win.on('show', () => { winHidden = false; setGameFps(effectiveFps()); xqLog('win show fps=' + effectiveFps()); });
+  win.on('restore', () => { winHidden = false; setGameFps(effectiveFps()); });
 }
 
 function createTray() {
@@ -323,9 +333,11 @@ function createTray() {
 const corsSessions = new Set();
 const gameContents = new Set();
 function setGameFps(fps){for(const c of gameContents){try{if(!c.isDestroyed())c.setFrameRate(fps);}catch(_){}}}
+// setGameFps/effectiveFps 在 applySettings 里引用，函数声明提升可用
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return;
   gameContents.add(contents);
+  try { contents.setFrameRate(effectiveFps()); } catch (_) {}
   contents.on('destroyed', () => gameContents.delete(contents));
   try { contents.setBackgroundThrottling(false); } catch (_) {}
   // 本地 file:// 游戏包 fetch 远程登录接口会被 CORS 拦（Failed to fetch），给响应补放行头
@@ -382,7 +394,7 @@ app.on('window-all-closed', () => { if (!settings.tray) app.quit(); });
 
 // ===== 自动更新：从 GitHub Pages 拉 version.json，下载代码文件替换后重启 =====
 const { dialog } = require('electron');
-const APP_VERSION = '1.5.35';
+const APP_VERSION = '1.5.36';
 const UPDATE_BASE = 'https://xyzw-xiaoqi.github.io/xiaoqi/update/';
 async function checkUpdate(manual) {
   try {

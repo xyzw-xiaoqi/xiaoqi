@@ -98,7 +98,10 @@
       var cc = window.cc;
       if (!cc || !cc.assetManager || !cc.assetManager.downloader) return false;
       var dl = cc.assetManager.downloader;
-      dl.maxConcurrency = 12; dl.maxRequestsPerFrame = 12;
+      var __opt = {}; try { __opt = JSON.parse(localStorage.getItem('xq-game-opt') || '{}'); } catch (_) {}
+      var __conc = __opt.fastLoad === false ? 4 : 12;
+      if (dl.maxConcurrency !== __conc) log('downloader concurrency=' + __conc + ' fastLoad=' + (__opt.fastLoad !== false));
+      dl.maxConcurrency = __conc; dl.maxRequestsPerFrame = __conc;
       if (xqBundleVers) {
         dl.bundleVers = dl.bundleVers || {};
         Object.keys(xqBundleVers).forEach(function (k) { dl.bundleVers[k] = xqBundleVers[k]; });
@@ -172,7 +175,7 @@
       },
     });
   } catch (_) {}
-  var xqCcTimer = setInterval(function () { if (xqApplyToCc() && xqCcHooked) clearInterval(xqCcTimer); }, 50);
+  var xqCcTimer = setInterval(function () { xqApplyToCc(); }, 1000); /* 持续应用快速加载并发开关 */
   setTimeout(function () { clearInterval(xqCcTimer); }, 120000);
   xqFetchManifest();
   function binBytes() {
