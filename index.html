@@ -804,7 +804,7 @@
       </div>
       <div class="funcchips" id="funcChips"></div>
       <div id="funcConfig"></div>
-      <p class="hint" id="funcHint">点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市购买需号主自己上线提前调好（按游戏里采购清单一键采购）。竞技场 3 场、普通钓鱼 3 次、招募 2 次、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
+      <p class="hint" id="funcHint">点哪个标签就直接对已勾选账号做哪一项；点「开始执行」跑全部日常。分享、赠送好友、招募、点金、开木质宝箱（3 次，开后回读验证）和最后领日活/周活奖励是日常基础项，开始执行时自动一起跑。黑市购买需号主自己上线提前调好（按游戏里采购清单一键采购）。竞技场 3 场、普通钓鱼 3 次、招募 2 次、俱乐部BOSS免费 2 次（第3、4次花金砖不打）、每日咸王考验、其他免费福利和咸王梦境（开放才打）都已并入日常，开始执行自动一起清理，不用再单独开开关；咸王考验阵容在「任务模板」里设置。其他分类（副本/宝库/怪异塔/资源/功法/月度）点按钮就直接对上面已勾选的号逐个执行，不用再点开始执行。</p>
     </section>
 
     <section class="card batch-progress">
@@ -1167,7 +1167,7 @@ const CLIENT_VERSION="2.43.4-a7db1319a3025acb-wx";
 const ROLE_REQUEST={clientVersion:CLIENT_VERSION,inviteUid:0,platform:"hortor",platformExt:"mix",scene:""};
 const ERROR_TEXT={
   700010:"任务未达成完成条件",700020:"已经领取过这个任务",200400:"操作太快，请稍后再试",
-  200160:"模块未开启",2300190:"今天已经签到过了",2300070:"未加入俱乐部",
+  200160:"模块未开启",2300190:"今天已经签到过了",2300070:"未加入俱乐部",2300250:"俱乐部BOSS今日攻打次数已用完",
   3500020:"没有可领取的奖励",400190:"没有可领取的签到奖励",1000020:"今天已经领取过奖励了",
   12400000:"挂机奖励领取过于频繁",400010:"物品数量不足",400000:"物品不存在",
   1500020:"能量不足",12000116:"今日已领取免费奖励",200020:"出了点小问题，请尝试重启游戏",
@@ -1461,6 +1461,7 @@ const BATCH_FUNCS=[
   {key:"saltReset",label:"重置罐子",def:true},
   {key:"saltClaim",label:"一键领取罐子",def:true},
   {key:"clubSignin",label:"一键俱乐部签到",def:true},
+  {key:"clubBoss",label:"一键俱乐部BOSS",def:true},
   {key:"arena",label:"一键竞技场战斗3次",def:true},
   {key:"blackMarket",label:"一键黑市采购",def:true},
   {key:"collection",label:"一键领取珍宝阁",def:true},
@@ -3086,6 +3087,32 @@ async function runGenie(agent,role){
   }
   log("灯神汇总：扫荡完成 "+swept+" 个国家，已扫跳过 "+skipped+"，失败 "+failed+"；免费扫荡券新领 "+tickets+" 张（今日已领过 "+claimed+" 张）。",swept||tickets?"ok":undefined);
 }
+async function runClubBoss(agent,role){
+  try{role=await readRole(agent);}catch(e){/*刷新失败用旧快照继续*/}
+  const dailyTime=Number((role.dailyTask&&role.dailyTask.dailyTime)||0);
+  const dayStart=dailyTime||Math.floor(new Date().setHours(0,0,0,0)/1000);
+  const statistics=role.statistics||{},statisticsTime=role.statisticsTime||{};
+  const already=Number(statisticsTime["legion:boss"]||0)>=dayStart?Number(statistics["legion:boss"]||0):0;
+  const left=Math.max(0,2-already); /* 只打免费2次：第3次40金砖、第4次80金砖不打 */
+  if(left<=0)return "俱乐部BOSS今天免费次数已打完，跳过";
+  return withFormation(agent,state.settings.bossFormation,"BOSS",async()=>{
+    let done=0;
+    for(let i=1;i<=left;i++){
+      throwIfStopped();
+      try{
+        const body=await agent.send("fight_startlegionboss",{},12000);
+        done++;
+        log("俱乐部BOSS第 "+(already+done)+"/2 次打完，"+respSummary(body),"ok");
+      }catch(e){
+        if(e.code===2300250||/次数已用完|未加入俱乐部|没有加入俱乐部/.test(e.message))
+          return done?"俱乐部BOSS打完 "+done+" 次":"俱乐部BOSS："+e.message+"，跳过";
+        throw e;
+      }
+      if(i<left)await sleep(350);
+    }
+    return "俱乐部BOSS免费次数打完 "+done+" 次";
+  });
+}
 async function runBoss(agent,role,times){
   times=times==null?state.settings.bossTimes:Math.max(0,Math.min(4,Math.floor(Number(times)||0)));
   if(times<=0){log("任务模板 BOSS 次数为 0，跳过咸王考验。");return 0;}
@@ -3280,7 +3307,7 @@ async function runDailyOnce(entry){
   const arenaCount=3; /* 日常清理固定竞技场3场 */
   let agent=null;
   const steps=[];
-  const ONLY_STEP={hangup:["领取挂机"],hangupShare:["一键加钟"],saltReset:["盐罐（领取/重置）"],saltClaim:["盐罐（领取/重置）"],clubSignin:["一键俱乐部签到"],arena:["竞技场 3 场"],blackMarket:["黑市采购（按采购清单）"],collection:["一键领取珍宝阁"],genie:["一键灯神扫荡"]};
+  const ONLY_STEP={hangup:["领取挂机"],hangupShare:["一键加钟"],saltReset:["盐罐（领取/重置）"],saltClaim:["盐罐（领取/重置）"],clubSignin:["一键俱乐部签到"],clubBoss:["一键俱乐部BOSS"],arena:["竞技场 3 场"],blackMarket:["黑市采购（按采购清单）"],collection:["一键领取珍宝阁"],genie:["一键灯神扫荡"]};
   const addStep=(name,taskId,fn)=>{if(state.onlyFunc&&!(ONLY_STEP[state.onlyFunc]||[]).includes(name))return;steps.push({name,taskId,fn});};
   try{
     agent=await connectRole(entry);
@@ -3399,6 +3426,7 @@ async function runDailyOnce(entry){
       try{await agent.send("legion_signin",{},10000);return "俱乐部签到完成";}
       catch(e){return "俱乐部签到："+e.message+"（多半是今天已签到或未加入俱乐部）";}
     });
+    if(funcOn("clubBoss"))addStep("一键俱乐部BOSS",null,async()=>await runClubBoss(agent,role));
     if(funcOn("collection"))addStep("一键领取珍宝阁",null,async()=>{
       try{
         try{await agent.send("collection_goodslist",{},8000);}catch(e){if(isSkipError(e))throw e;}
@@ -5646,6 +5674,6 @@ function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217f";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261217g";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
