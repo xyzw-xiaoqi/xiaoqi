@@ -30,14 +30,19 @@ window.__xqRealSize=function(){
   if(!w||!h){var cv=document.getElementById('GameCanvas');
     if(cv){w=cv.clientWidth||w;h=cv.clientHeight||h;}}
   return{w:w||442,h:h||786};};
+/* v1.5.64 坐标分母必须是真实视口:真机日志 real=397x706 但
+   canvas getBoundingClientRect()=750x1334(逻辑坐标系),旧版拿750
+   作分母恒等换算,鼠标 clientX=253(真实CSS)原样进750舞台落在
+   左中部,同意按钮(逻辑约478x948)点不中。改以 __xqRealSize()
+   (documentElement client=397x706)为分母:253x750/397=478,
+   502x1334/706=948。坐标任一轴已超过真实尺寸=已是逻辑坐标
+   (适配层回派/同步换算),透传防二次放大。canvas 恒 absolute
+   left/top=0,不再减 rect.left/top(那也是逻辑坐标系的值)。 */
 window.__xqNormXY=function(x,y){
-  var cv=document.getElementById('GameCanvas');
-  var r=cv&&cv.getBoundingClientRect?cv.getBoundingClientRect():null;
-  var rw=(r&&r.width)||window.__xqRealSize().w;
-  var rh=(r&&r.height)||window.__xqRealSize().h;
-  var lx=r?r.left:0,ly=r?r.top:0;
-  return{x:(x-lx)*window.__xqLogicalW/rw,
-         y:(y-ly)*window.__xqLogicalH/rh};};
+  var real=window.__xqRealSize();
+  if(x>real.w||y>real.h)return{x:x,y:y};
+  return{x:x*window.__xqLogicalW/real.w,
+         y:y*window.__xqLogicalH/real.h};};
 window.__xqShadowOk=false;
 try{
   Object.defineProperty(window,'innerWidth',{configurable:true,
@@ -857,16 +862,24 @@ function xqTouchLog(kind,x,y,extra){
     xqTouchLog('win-up',e.clientX,e.clientY,'button='+e.button);
   },{capture:true,passive:true});
 })();
+var __xqFireDepth=0;
 function fireTouchCbs(type,x,y,src){
-  if(window.__xqRefreshStage)window.__xqRefreshStage('pre-touch');
-  var __n=window.__xqNormXY(x,y);x=__n.x;y=__n.y; /* v1.5.62 真实CSS->design */
-  var st=window.__xqTouchStats;
-  if(type==='start'){st.synth++;
-    if(st.synth===1||st.synth%100===0)
-      xqTouchLog('synth-start',x,y,'src='+(src||'synth'));}
-  var t={identifier:0,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y};
-  var ev={type:'touch'+type,timeStamp:Date.now(),touches:type==='end'||type==='cancel'?[]:[t],changedTouches:[t]};
-  (touchCbs[type]||[]).slice().forEach(function(cb){try{cb(ev);}catch(err){log('touch cb err '+err);}});
+  /* v1.5.64 防重入:cb 执行中若被同步回派再次触发,直接丢弃,
+     与 onTouch 的 __xqAdapter 过滤一起彻底断开回环(真机一次
+     点击 canvas-cb-start/end 各重复2728次)。 */
+  if(__xqFireDepth>0){log('fireTouchCbs reentry blocked type='+type+' src='+(src||''));return;}
+  __xqFireDepth++;
+  try{
+    if(window.__xqRefreshStage)window.__xqRefreshStage('pre-touch');
+    var __n=window.__xqNormXY(x,y);x=__n.x;y=__n.y; /* 真实CSS->design,已逻辑则透传 */
+    var st=window.__xqTouchStats;
+    if(type==='start'){st.synth++;
+      if(st.synth===1||st.synth%100===0)
+        xqTouchLog('synth-start',x,y,'src='+(src||'synth'));}
+    var t={identifier:0,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y};
+    var ev={type:'touch'+type,timeStamp:Date.now(),touches:type==='end'||type==='cancel'?[]:[t],changedTouches:[t]};
+    (touchCbs[type]||[]).slice().forEach(function(cb){try{cb(ev);}catch(err){log('touch cb err '+err);}});
+  }finally{__xqFireDepth--;}
 }
 function onTouch(type,cb){
   if(touchCbs[type])touchCbs[type].push(cb);
@@ -874,6 +887,14 @@ function onTouch(type,cb){
   (map[type]||[]).forEach(function(ev){
     canvas.addEventListener(ev,function(e){
       if(e.__xqSynthetic)return; /* 连点直接走回调，避免合成鼠标被游戏层吞掉/重复触发 */
+      /* v1.5.64 断回环:cb 的普通对象被 Cocos 适配层 dispatchEvent
+         回 canvas,包装成 CustomEvent(__xqAdapter 标记)后又被这里
+         捕获->再 cb->无限循环(真机2728次)。适配层回派/非 trusted
+         的 touch 事件一律忽略(Cocos 自己的 canvas 监听仍能收到
+         那一次);真实鼠标 mousedown/mouseup(isTrusted)照常走 cb,
+         真实触摸 isTrusted=true 也不受影响。 */
+      if(e.__xqAdapter)return;
+      if(ev.indexOf('touch')===0&&!e.isTrusted)return;
       if(ev.indexOf('mouse')===0&&type==='move'&&!e.buttons)return;
       /* 右键只作连点开关，不当游戏触摸 */
       if(ev.indexOf('mouse')===0&&(e.button===2||(type==='move'&&(e.buttons&2)&&!(e.buttons&1))))return;
@@ -942,10 +963,13 @@ try{var rcSaved=JSON.parse(localStorage.getItem('xq-rightclick')||'null');if(rcS
    Cocos 适配层过滤，v1.5.32 实测从窗不跟随就是这个原因） ---- */
 window.__xqSyncApply=function(list){
   if(!list||!list.length)return 0;
-  var r=canvas.getBoundingClientRect();if(!r.width||!r.height)return 0;
+  /* v1.5.64 比例->真实CSS坐标再进 fireTouchCbs(由 NormXY 换算
+     到逻辑);旧版用 canvas rect(750逻辑)还原,靠透传兜底,窗口
+     真实尺寸>750时会被误当真实坐标再缩放。 */
+  var rs=window.__xqRealSize();if(!rs.w||!rs.h)return 0;
   var n=0;
   list.forEach(function(ev){
-    var x=r.left+ev.x*r.width,y=r.top+ev.y*r.height;
+    var x=ev.x*rs.w,y=ev.y*rs.h;
     if(ev.t==='mousedown')fireTouchCbs('start',x,y,'sync');
     else if(ev.t==='mousemove')fireTouchCbs('move',x,y,'sync');
     else if(ev.t==='mouseup')fireTouchCbs('end',x,y,'sync');
@@ -1381,6 +1405,10 @@ try{
       if(!wrapped.touches&&ev.touches)try{wrapped.touches=ev.touches;}catch(_){}
       if(!wrapped.changedTouches&&ev.changedTouches)try{wrapped.changedTouches=ev.changedTouches;}catch(_){}
       if(!wrapped.targetTouches&&ev.targetTouches)try{wrapped.targetTouches=ev.targetTouches;}catch(_){}
+      /* v1.5.64 打标记:onTouch 的 canvas 监听见此标记直接忽略,
+         否则 cb->适配层回派->canvas监听->再cb 无限回环(2728次)。
+         Cocos 自己的 canvas/document 监听不受影响,仍收到这一次。 */
+      try{wrapped.__xqAdapter=true;}catch(_){}
       /* 适配层 document.dispatchEvent(touchEvent) 且 target=canvas:
          wx环境里canvas监听转发到document注册表,真DOM里document
          派发到不了canvas监听。改派到canvas并冒泡,canvas/document/
