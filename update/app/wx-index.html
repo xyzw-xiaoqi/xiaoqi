@@ -18,7 +18,21 @@ function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
    真实innerWidth/innerHeight+真实devicePixelRatio,触摸坐标1:1不换算,
    canvas后备=实际物理像素(inner x DPR,贴图质量调低时同比降)。 */
 window.__xqRealSize=function(){return{w:window.innerWidth||442,h:window.innerHeight||786};};
-window.__xqNormXY=function(x,y){return{x:x,y:y};}; /* v1.5.58 取消归一化,1:1 */
+/* v1.5.60 点击失效根因:resize后Cocos适配层cc.view frameSize仍是开窗
+   尺寸(舞台未更新),触摸转换按旧frame算,坐标整体偏移按钮全 miss。
+   双保险:(a)resize后强制刷新舞台(见__xqRefreshStage);
+   (b)触摸坐标按 frame/inner 比例补偿,frame已更新时比例=1不影响。 */
+window.__xqNormXY=function(x,y){
+  try{
+    var v=window.cc&&window.cc.view;
+    var fs=v&&v.getFrameSize&&v.getFrameSize();
+    if(fs&&fs.width>0&&fs.height>0&&window.innerWidth>0&&window.innerHeight>0&&
+       (Math.abs(fs.width-window.innerWidth)>2||Math.abs(fs.height-window.innerHeight)>2)){
+      return{x:x*fs.width/window.innerWidth,y:y*fs.height/window.innerHeight};
+    }
+  }catch(_){}
+  return{x:x,y:y};
+};
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
   /* 后备=实际物理像素;与Cocos自设值相同则不动,防重置GL画布 */
@@ -27,8 +41,12 @@ window.__xqSetRenderWidth=function(w){
   var wantW=Math.max(120,Math.round((window.innerWidth||w||442)*dpr*q/100));
   var wantH=Math.max(200,Math.round((window.innerHeight||786)*dpr*q/100));
   window.__xqRenderW=wantW;
+  /* v1.5.60 cc.view就绪后canvas后备归Cocos自己管:外部改cv.width会重置
+     GL画布并与cc.view viewport脱节,是resize后点击/显示异常嫌疑之一。
+     只在cc未就绪时预设后备。 */
   try{var cv=document.getElementById('GameCanvas');
-    if(cv&&(Math.abs(cv.width-wantW)>2||Math.abs(cv.height-wantH)>2)){cv.width=wantW;cv.height=wantH;}
+    var ccOwns=!!(window.cc&&window.cc.view&&window.cc.view.getFrameSize);
+    if(cv&&!ccOwns&&(Math.abs(cv.width-wantW)>2||Math.abs(cv.height-wantH)>2)){cv.width=wantW;cv.height=wantH;}
   }catch(_){}
   return wantW;
 };
@@ -606,18 +624,56 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
-/* v1.5.58 resize 是真实尺寸变化:onWindowResize报真实inner让Cocos适配
-   舞台,防抖后把canvas后备对齐实际物理像素(与Cocos自设相同则不动)。
-   触摸1:1无归一化,任意尺寸点击都对。 */
+/* v1.5.60 resize后强制刷新Cocos/FairyGUI舞台:适配层不一定监听
+   onWindowResize更新frame,舞台尺寸停在开窗值导致触摸转换偏移、
+   点击全没反应。防抖后:setFrameSize(真实inner)+重设设计分辨率
+   (触发scale/viewport重算)+FairyGUI GRoot重设内容缩放,并打日志
+   对照frame/visible/scale,真机可查。 */
+window.__xqRefreshStage=function(why){
+  try{
+    var v=window.cc&&window.cc.view;
+    if(!v)return 'no-cc-view';
+    var W=window.innerWidth||442,H=window.innerHeight||786;
+    var fs0=v.getFrameSize&&v.getFrameSize();
+    var dr=v.getDesignResolutionSize&&v.getDesignResolutionSize();
+    if(v.setFrameSize&&( !fs0||Math.abs(fs0.width-W)>1||Math.abs(fs0.height-H)>1)){
+      try{v.setFrameSize(W,H);}catch(e){log('refresh setFrameSize err '+e);}
+    }
+    if(dr&&dr.width>0&&v.setDesignResolutionSize){
+      var pol=null;
+      try{pol=v.getResolutionPolicy?v.getResolutionPolicy():null;}catch(_){}
+      try{v.setDesignResolutionSize(dr.width,dr.height,
+        pol!==null&&pol!==undefined?pol:(window.cc.ResolutionPolicy?window.cc.ResolutionPolicy.SHOW_ALL:0));}
+      catch(e){log('refresh setDesignResolution err '+e);}
+    }
+    try{
+      var fg=window.fgui;
+      if(fg&&fg.GRoot&&fg.GRoot.inst&&fg.GRoot.inst.setContentScaleFactor&&dr&&dr.width>0){
+        fg.GRoot.inst.setContentScaleFactor(dr.width,dr.height);
+      }
+    }catch(e){log('refresh fgui err '+e);}
+    var fs=v.getFrameSize&&v.getFrameSize();
+    var vs=v.getVisibleSize&&v.getVisibleSize();
+    var msg='refreshStage '+(why||'')+' inner='+W+'x'+H+
+      ' frame='+(fs?Math.round(fs.width)+'x'+Math.round(fs.height):'?')+
+      ' visible='+(vs?Math.round(vs.width)+'x'+Math.round(vs.height):'?')+
+      ' design='+(dr?Math.round(dr.width)+'x'+Math.round(dr.height):'?')+
+      ' scaleX='+(v.getScaleX?Number(v.getScaleX()).toFixed(3):'?')+
+      ' scaleY='+(v.getScaleY?Number(v.getScaleY()).toFixed(3):'?')+
+      ' touchCbs='+(typeof touchCbs!=='undefined'?touchCbs.start.length:'?');
+    log(msg);
+    return msg;
+  }catch(e){log('refreshStage err '+e);return 'err '+e;}
+};
 (function(){
   var timer=null;
   window.addEventListener('resize',function(){
     if(timer)clearTimeout(timer);
     timer=setTimeout(function(){
       timer=null;
-      var rw=window.__xqSetRenderWidth?window.__xqSetRenderWidth(window.innerWidth):0;
+      window.__xqRefreshStage('resize');
       log('resize inner='+window.innerWidth+'x'+window.innerHeight+
-        ' dpr='+(window.devicePixelRatio||1)+' canvasBackingW='+rw+' touch=1:1');
+        ' dpr='+(window.devicePixelRatio||1));
     },150);
   });
 })();

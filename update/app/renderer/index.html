@@ -1279,6 +1279,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     let w=Math.round(card.offsetWidth*f);w=Math.max(300,Math.min(760,w));
     window.__xqSetCardSize(card,w); /* v1.5.59 滚轮也按游戏区高度限幅 */
     window.__xqApplyCardZoom(card);
+    try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){} /* v1.5.60 缩放后焦点回guest,防点击落宿主 */
   };
   const WHEEL_GUEST=function(on){
     if(!window.__xqWheel){
@@ -1489,6 +1490,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         const wheelZoom=(e)=>{const st=uiSettings();if(st.wheelZoom===false||e.shiftKey)return;
           e.preventDefault();window.__xqZoomCard(card,e.deltaY);};
         card.addEventListener('wheel',wheelZoom,{passive:false});
+        card.addEventListener('mouseup',()=>{window.__xqApplyCardZoom(card);
+          try{const wv3=card.querySelector('webview');if(wv3)wv3.focus();}catch(_){}}); /* v1.5.60 拖拽改大小松手后限幅+焦点回guest */
         requestAnimationFrame(zoomPct);
         card.querySelector('.gh').ondblclick=(e)=>{
           if(e.target.tagName==='BUTTON')return;
@@ -1507,6 +1510,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
             window.__xqSetCardSize(card,Math.min(av.w,Math.floor((av.h-34)*9/16)));
           }
           card.scrollIntoView({block:'nearest'});window.__xqApplyCardZoom(card);
+          try{const wv2=card.querySelector('webview');if(wv2)wv2.focus();}catch(_){}
         };
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
