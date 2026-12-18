@@ -1234,10 +1234,10 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
          Cocos 按新 frame 换算触摸与 wx 归一化叠加=点击没反应。
          无论 keepRatio 开关/双击放大,先把卡片纠回 442:779 再设 zoom,
          guest 视口恒为 442x779。 */
-      const baseW=442,baseH=779;
+      const baseW=750,baseH=1322; /* v1.5.57 guest视口=设计分辨率,zoom=卡宽/750 */
       card.dataset.baseW=baseW;card.dataset.baseH=baseH;
       let curW=card.offsetWidth||baseW;
-      const wantH=Math.round(curW*baseH/baseW)+34;
+      const wantH=Math.round(curW*779/442)+34; /* 卡片仍442:779等比 */
       if(Math.abs((card.offsetHeight||wantH)-wantH)>2){
         card.dataset.xqFixing='1';
         card.style.height=wantH+'px';
@@ -1251,7 +1251,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.dataset.lastRenderW=curW;
         try{wv.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+curW+')');}catch(_){}
       }
-      const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(z*100)+'%';
+      const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(curW/442*100)+'%';
     }catch(_){}
   };
   window.__xqZoomCard=function(card,deltaY){
@@ -1506,6 +1506,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
+        wv.addEventListener('did-start-loading',()=>{window.__xqApplyCardZoom(card);}); /* v1.5.57 加载前设zoom */
         wv.addEventListener('dom-ready',()=>{window.__xqApplyCardZoom(card);try{wv.setAudioMuted(uiSettings().mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);if(window.__xqPushOpt)window.__xqPushOpt(wv);syncInject(wv,mainKey()===a.key);wheelInject(wv);paintCrowns();});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
         (async()=>{

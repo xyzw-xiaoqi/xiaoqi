@@ -4,7 +4,7 @@
 <title>咸鱼之王</title>
 <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
 #GameCanvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
-<body><canvas id="GameCanvas"></canvas>
+<body><canvas id="GameCanvas" width="750" height="1322"></canvas>
 <script>
 (function(){
 'use strict';
@@ -17,7 +17,13 @@ function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
    修法:对游戏永远报告初始化尺寸(getSystemInfoSync/onWindowResize 固定),
    所有触摸坐标按 base/当前 比例归一化回初始化坐标系,resize 时绝不动
    画布后备与 Cocos frame。放大只是 CSS 拉伸画面,坐标 1:1 对应。 */
-window.__xqBaseSize=null;
+/* v1.5.57 设计分辨率视口:游戏UI按750宽设计,此前guest视口442x779、
+   FairyGUI舞台缩放与固定字号/图标叠加,顶部资源重叠、伤害数字巨大、
+   左侧图标挤(与正常版438x777截图对比)。改对游戏恒报750x1322
+   (与442:779同比例),卡片缩放只改webview zoom=卡宽/750,guest布局
+   视口恒750x1322,UI按设计尺寸排布;canvas后备固定750x1322保清晰,
+   不再随卡宽改后备+派发resize(那会让Cocos按新frame重算舞台)。 */
+window.__xqBaseSize={w:750,h:1322};
 window.__xqNormXY=function(x,y){
   var b=window.__xqBaseSize;
   if(!b||!window.innerWidth||!window.innerHeight)return{x:x,y:y};
@@ -25,24 +31,13 @@ window.__xqNormXY=function(x,y){
 };
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
-  w=Math.max(240,Math.min(1440,Math.round(Number(w)||0)));
-  if(!w||Math.abs(w-(window.__xqRenderW||0))<8)return window.__xqRenderW;
-  window.__xqRenderW=w;
-  try{
-    var cv=document.getElementById('GameCanvas');
-    var b=window.__xqBaseSize;
-    if(cv&&b&&b.w>0){
-      var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
-      var wantW=Math.max(120,Math.min(1440,Math.round(w*q/100)));
-      var wantH=Math.max(200,Math.round(wantW*b.h/b.w));
-      if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){cv.width=wantW;cv.height=wantH;}
-      log('renderWidth target='+w+' canvas='+cv.width+'x'+cv.height+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(window.devicePixelRatio||1));
-    }
-    /* zoom 改变 DPR 但 guest 无 resize 事件,Cocos 不重设 viewport;
-       手动派发让其按新 DPR/后备尺寸重算,wx onWindowResize 仍报 base,坐标不变 */
-    window.dispatchEvent(new Event('resize'));
-  }catch(e){log('setRenderWidth err '+e);}
-  return window.__xqRenderW;
+  /* v1.5.57:后备固定设计分辨率750x1322,不随卡宽改canvas、不派发resize,
+     防Cocos/FairyGUI舞台被frame变化打乱(UI重叠/数字巨大)。 */
+  window.__xqRenderW=750;
+  try{var cv=document.getElementById('GameCanvas');
+    if(cv&&(cv.width!==750||cv.height!==1322)){cv.width=750;cv.height=1322;}
+  }catch(_){}
+  return 750;
 };
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
@@ -510,8 +505,7 @@ window.__xqApplyOpt=function(cfg,why){
     if(cv&&cv.clientWidth>0){
       var __b=window.__xqBaseSize||{w:cv.clientWidth,h:cv.clientHeight};
       /* v1.5.56 清晰度:后备分辨率按目标物理宽渲染,不拉伸低清canvas(109%马赛克实测) */
-      var __rw=window.__xqRenderW||__b.w;
-      var wantW=Math.max(120,Math.min(1440,Math.round(__rw*q/100)));
+      var wantW=Math.max(120,Math.min(1440,Math.round(750*q/100))); /* v1.5.57 固定设计后备 */
       var wantH=Math.max(200,Math.round(wantW*__b.h/__b.w));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
@@ -987,7 +981,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){if(!window.__xqBaseSize&&window.innerWidth>0){window.__xqBaseSize={w:window.innerWidth,h:window.innerHeight};log('base size locked '+window.__xqBaseSize.w+'x'+window.__xqBaseSize.h);}var W=(window.__xqBaseSize||{}).w||window.innerWidth||380,H=(window.__xqBaseSize||{}).h||window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
+  getSystemInfoSync:function(){if(!window.__xqBaseSize){window.__xqBaseSize={w:750,h:1322};log('base size locked 750x1322 design');}var W=(window.__xqBaseSize||{}).w||window.innerWidth||380,H=(window.__xqBaseSize||{}).h||window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
@@ -1215,7 +1209,7 @@ var wxTarget={
   exitMiniProgram:function(){},
   updateShareMenu:function(o){o&&o.success&&o.success({});},
   createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
-  getMenuButtonBoundingClientRect:function(){var __bw=(window.__xqBaseSize||{}).w||window.innerWidth;return{top:0,left:__bw-90,right:__bw,bottom:32,width:90,height:32};},
+  getMenuButtonBoundingClientRect:function(){var __bw=(window.__xqBaseSize||{}).w||window.innerWidth;return{top:0,left:__bw-153,right:__bw,bottom:54,width:153,height:54}; /* v1.5.57 按750设计宽等比 */},
   getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
   getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
 };
