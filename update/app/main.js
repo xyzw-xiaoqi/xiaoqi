@@ -414,18 +414,18 @@ function arrangeExternal(cfg) {
   if (cfg.outerSort === false || !keys.length) return { ok: true, arranged: 0 };
   const perRow = Math.max(1, Math.min(8, Math.round(Number(cfg.perRow) || 8)));
   const baseW = Math.max(240, Math.min(720, Math.round(Number(cfg.w) || 442)));
-  const baseH = Math.max(420, Math.min(1280, Math.round(Number(cfg.h) || 779)));
+  const baseH = Math.round(baseW*16/9); /* v1.5.58 外部窗锁9:16真实尺寸 */
   const scale = Math.max(0.5, Math.min(3, Number(cfg.scale) || 1));
   const area = screen.getPrimaryDisplay().workArea;
   let x = area.x, y = area.y, rowH = 0, col = 0;
   for (const k of keys) {
     const w = externalWins.get(k); if (!w || w.isDestroyed()) continue;
     const f = k === cfg.mainKey ? scale : 1;
-    const ww = Math.round(baseW * f), hh = Math.round(baseH * f);
+    const ww = Math.round(baseW * f), hh = Math.round(ww*16/9);
     if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
     try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(ww/(hh+Math.max(0,_b.height-_c.height))) /* v1.5.56 恒等比 */;}catch(_){}
     w.setContentBounds({ x, y, width: ww, height: hh }); /* 宽高=游戏画面,不含系统标题栏 */
-    try{w.webContents.setZoomFactor(Math.max(0.25,Math.min(4,ww/750)));}catch(_){} /* v1.5.56 zoom按442基准,视口恒442x779 */
+    try{const _z=w.webContents.getZoomFactor?w.webContents.getZoomFactor():1;if(Math.abs(_z-1)>0.001)w.webContents.setZoomFactor(1);}catch(_){} /* v1.5.58 只清旧zoom,真实尺寸 */
     x += ww + 8; rowH = Math.max(rowH, hh); col++;
   }
   xqLog('external arrange n=' + keys.length + ' perRow=' + perRow + ' size=' + baseW + 'x' + baseH + ' scale=' + scale);
@@ -442,7 +442,7 @@ ipcMain.handle('open-external', (_e, cfg) => {
   const exist = externalWins.get(key);
   if (exist && !exist.isDestroyed()) { exist.show(); exist.focus(); applyOptToExternal(exist); return { ok: true, existed: true }; }
   const w = Math.max(240, Math.min(1440, Math.round(Number(cfg.w) || 442)));
-  const h = Math.max(360, Math.min(1600, Math.round(Number(cfg.h) || 779)));
+  const h = Math.round(w*16/9); /* v1.5.58 外部窗真实尺寸锁9:16,默认442x786 */
   const preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
     .find(p => fs.existsSync(p));
   const ext = new BrowserWindow({
@@ -453,8 +453,8 @@ ipcMain.handle('open-external', (_e, cfg) => {
       webSecurity: false, allowRunningInsecureContent: true, backgroundThrottling: false,
     },
   });
-  ext.__xqBaseW=750;ext.__xqBaseH=1322; /* v1.5.56 canonical基准 */
-  ext.on('resize',()=>{try{const c=ext.getContentBounds();const wantH=Math.round(c.width*779/442);if(Math.abs(c.height-wantH)>2&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(c.width,wantH);ext.__xqFixing=0;}ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,c.width/750)));if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
+  ext.__xqBaseW=w;ext.__xqBaseH=h; /* v1.5.58 真实尺寸 */
+  ext.on('resize',()=>{try{const c=ext.getContentBounds();const wantH=Math.round(c.width*16/9);if(Math.abs(c.height-wantH)>2&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(c.width,wantH);ext.__xqFixing=0;}(()=>{const _z=ext.webContents.getZoomFactor?ext.webContents.getZoomFactor():1;if(Math.abs(_z-1)>0.001)ext.webContents.setZoomFactor(1);})();if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
   externalWins.set(key, ext);
   try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
     const ses = ext.webContents.session;
@@ -470,7 +470,7 @@ ipcMain.handle('open-external', (_e, cfg) => {
       });
     }
   } catch (_) {}
-  try { ext.setAspectRatio(442 / 779); } catch (_) {} /* v1.5.56 恒等比 */
+  try { ext.setAspectRatio(9 / 16); } catch (_) {} /* v1.5.58 锁9:16 */
   let navs = 0;
   ext.webContents.on('will-navigate', (e, u) => {
     navs++; if (navs > 1 || String(u).includes('[object')) e.preventDefault();
@@ -478,8 +478,8 @@ ipcMain.handle('open-external', (_e, cfg) => {
   ext.webContents.on('console-message', (_ev, _lv, message) => {
     if (String(message).includes('[xq]')) xqLog('ext ' + String(message).replace(/^\[xq\]\s*/, '').slice(0, 600));
   });
-  try{ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,w/750)));}catch(_){} /* v1.5.57 加载前设zoom,guest视口恒750 */
-  ext.webContents.on('dom-ready', () => {try{const c=ext.getContentBounds();ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,c.width/750)));}catch(_){} applyOptToExternal(ext);});
+  try{ext.webContents.setZoomFactor(1);}catch(_){} /* v1.5.58 加载前清旧zoom,guest=真实窗尺寸 */
+  ext.webContents.on('dom-ready', () => {try{ext.webContents.setZoomFactor(1);}catch(_){} applyOptToExternal(ext);});
   ext.on('closed', () => {
     externalWins.delete(key);
     xqLog('external closed key=' + key);

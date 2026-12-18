@@ -4,40 +4,33 @@
 <title>咸鱼之王</title>
 <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
 #GameCanvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
-<body><canvas id="GameCanvas" width="750" height="1322"></canvas>
+<body><canvas id="GameCanvas" width="442" height="786"></canvas>
 <script>
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
-/* v1.5.52 触摸坐标彻底修复:游戏/Cocos/FairyGUI 按【初始化时】的窗口尺寸
-   (首次 getSystemInfoSync)缓存 frame/design/舞台尺寸并换算触摸。双击放大/
-   滚轮缩放后真实 clientX 变大,超出初始化尺寸,点击整体偏移到画面外=
-   点了没反应;v1.5.51 的 resize 同步改画布后备+cc.view.setFrameSize 又把
-   viewport/舞台弄乱,缩回原尺寸也恢复不了。
-   修法:对游戏永远报告初始化尺寸(getSystemInfoSync/onWindowResize 固定),
-   所有触摸坐标按 base/当前 比例归一化回初始化坐标系,resize 时绝不动
-   画布后备与 Cocos frame。放大只是 CSS 拉伸画面,坐标 1:1 对应。 */
-/* v1.5.57 设计分辨率视口:游戏UI按750宽设计,此前guest视口442x779、
-   FairyGUI舞台缩放与固定字号/图标叠加,顶部资源重叠、伤害数字巨大、
-   左侧图标挤(与正常版438x777截图对比)。改对游戏恒报750x1322
-   (与442:779同比例),卡片缩放只改webview zoom=卡宽/750,guest布局
-   视口恒750x1322,UI按设计尺寸排布;canvas后备固定750x1322保清晰,
-   不再随卡宽改后备+派发resize(那会让Cocos按新frame重算舞台)。 */
-window.__xqBaseSize={w:750,h:1322};
-window.__xqNormXY=function(x,y){
-  var b=window.__xqBaseSize;
-  if(!b||!window.innerWidth||!window.innerHeight)return{x:x,y:y};
-  return{x:x*b.w/window.innerWidth,y:y*b.h/window.innerHeight};
-};
+/* v1.5.58 真实视口(照开源参考 w1249178256/xyzw_web_helper 多开iframe):
+   此前恒报750x1322(v1.5.57)+guest zoom+触摸归一化是根因:顶部UI按伪造
+   逻辑窗宽缩放,资源药丸只占约10%窗宽、数字小挤(正常版约25%),缩放后
+   点击还要靠换算易偏移。改真实尺寸:guest视口=卡片实际尺寸锁9:16
+   (默认442x786,逻辑宽400级),无guest zoom(仅清旧版zoom到1),放大缩小
+   改webview真实宽高让Cocos自己适配;getSystemInfoSync/onWindowResize报
+   真实innerWidth/innerHeight+真实devicePixelRatio,触摸坐标1:1不换算,
+   canvas后备=实际物理像素(inner x DPR,贴图质量调低时同比降)。 */
+window.__xqRealSize=function(){return{w:window.innerWidth||442,h:window.innerHeight||786};};
+window.__xqNormXY=function(x,y){return{x:x,y:y};}; /* v1.5.58 取消归一化,1:1 */
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
-  /* v1.5.57:后备固定设计分辨率750x1322,不随卡宽改canvas、不派发resize,
-     防Cocos/FairyGUI舞台被frame变化打乱(UI重叠/数字巨大)。 */
-  window.__xqRenderW=750;
+  /* 后备=实际物理像素;与Cocos自设值相同则不动,防重置GL画布 */
+  var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
+  var dpr=window.devicePixelRatio||1;
+  var wantW=Math.max(120,Math.round((window.innerWidth||w||442)*dpr*q/100));
+  var wantH=Math.max(200,Math.round((window.innerHeight||786)*dpr*q/100));
+  window.__xqRenderW=wantW;
   try{var cv=document.getElementById('GameCanvas');
-    if(cv&&(cv.width!==750||cv.height!==1322)){cv.width=750;cv.height=1322;}
+    if(cv&&(Math.abs(cv.width-wantW)>2||Math.abs(cv.height-wantH)>2)){cv.width=wantW;cv.height=wantH;}
   }catch(_){}
-  return 750;
+  return wantW;
 };
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
@@ -495,21 +488,19 @@ window.__xqApplyOpt=function(cfg,why){
   }catch(e){log('opt mem err '+e);}
   /* 渲染开关：隐藏画布 + RAF 降到 stopFps（逻辑慢跑，WS 不断） */
   try{var cvs=document.getElementById('GameCanvas');if(cvs)cvs.style.visibility=o.render===false?'hidden':'visible';}catch(_){}
-  /* 贴图质量：画布后备分辨率按比例（CSS 仍铺满，坐标按 rect 映射不受影响）。
-     v1.5.41 紧急回滚 v1.5.40 的 2 倍像素比：pixelRatio=2 而 windowWidth
-     仍是 CSS 宽，Cocos viewport 按双倍帧尺寸算，画面缩到中间四周黑边。
-     恢复 100%=1 倍满屏；字清晰另想办法，不再动 pixelRatio/Retina。 */
+  /* 贴图质量:v1.5.58 后备=实际物理像素(inner x 真实DPR),100%=满物理
+     像素;调低同比降后备省内存变糊,CSS仍铺满、坐标1:1不受影响。
+     不再伪造pixelRatio(旧版伪造PR/恒报尺寸是顶部数字小/点击偏移根因)。 */
   try{
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var __b=window.__xqBaseSize||{w:cv.clientWidth,h:cv.clientHeight};
-      /* v1.5.56 清晰度:后备分辨率按目标物理宽渲染,不拉伸低清canvas(109%马赛克实测) */
-      var wantW=Math.max(120,Math.min(1440,Math.round(750*q/100))); /* v1.5.57 固定设计后备 */
-      var wantH=Math.max(200,Math.round(wantW*__b.h/__b.w));
+      var __dpr=window.devicePixelRatio||1;
+      var wantW=Math.max(120,Math.round((window.innerWidth||cv.clientWidth)*__dpr*q/100));
+      var wantH=Math.max(200,Math.round((window.innerHeight||cv.clientHeight)*__dpr*q/100));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
-        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(q/100)+' q='+q);
+        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+__dpr+' q='+q);
       }else st.appliedQ=q;
     }
   }catch(e){log('opt texture err '+e);}
@@ -615,19 +606,18 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
-/* v1.5.52 resize 只记录,不动任何东西:改画布后备/setFrameSize 会弄乱
-   Cocos viewport 与 FairyGUI 舞台且缩回不恢复(v1.5.51 实测点不了)。
-   触摸靠 __xqNormXY 归一化,任意尺寸点击都对。 */
+/* v1.5.58 resize 是真实尺寸变化:onWindowResize报真实inner让Cocos适配
+   舞台,防抖后把canvas后备对齐实际物理像素(与Cocos自设相同则不动)。
+   触摸1:1无归一化,任意尺寸点击都对。 */
 (function(){
   var timer=null;
   window.addEventListener('resize',function(){
     if(timer)clearTimeout(timer);
     timer=setTimeout(function(){
       timer=null;
-      var b=window.__xqBaseSize;
+      var rw=window.__xqSetRenderWidth?window.__xqSetRenderWidth(window.innerWidth):0;
       log('resize inner='+window.innerWidth+'x'+window.innerHeight+
-        ' base='+(b?b.w+'x'+b.h:'-')+
-        ' touchScale='+(b&&window.innerWidth?(b.w/window.innerWidth).toFixed(3):'-'));
+        ' dpr='+(window.devicePixelRatio||1)+' canvasBackingW='+rw+' touch=1:1');
     },150);
   });
 })();
@@ -981,7 +971,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){if(!window.__xqBaseSize){window.__xqBaseSize={w:750,h:1322};log('base size locked 750x1322 design');}var W=(window.__xqBaseSize||{}).w||window.innerWidth||380,H=(window.__xqBaseSize||{}).h||window.innerHeight||667;var __q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:__q/100,
+  getSystemInfoSync:function(){var W=window.innerWidth||442,H=window.innerHeight||786;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:window.devicePixelRatio||1, /* v1.5.58 报真实inner+真实DPR,不伪造 */
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
@@ -998,7 +988,7 @@ var wxTarget={
   offTouchStart:function(){},offTouchMove:function(){},offTouchEnd:function(){},offTouchCancel:function(){},
   onShow:function(cb){(window.__xqShowCbs=window.__xqShowCbs||[]).push(cb);log('wx.onShow registered');setTimeout(function(){try{cb&&cb({scene:1001,query:{},referrerInfo:{}});log('wx.onShow fired');}catch(e){log('onShow cb err '+e);}},500);},onHide:function(){},offShow:function(){},offHide:function(){},
   onError:function(cb){window.addEventListener('error',function(e){cb(e.message);});},
-  onWindowResize:function(cb){window.addEventListener('resize',function(){var b=window.__xqBaseSize||{w:window.innerWidth,h:window.innerHeight};cb({windowWidth:b.w,windowHeight:b.h});});},
+  onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.innerWidth,windowHeight:window.innerHeight});});}, /* v1.5.58 真实尺寸 */
   setKeepScreenOn:function(o){o.success&&o.success({});o.complete&&o.complete({});},
   setPreferredFramesPerSecond:function(f){if(!window.__xqPrefFpsLogged){window.__xqPrefFpsLogged=1;log('wx.setPreferredFramesPerSecond game='+f+' userFps='+((window.__xqOpt||{}).fps));}window.__xqGamePrefFps=f;},
   vibrateShort:function(o){o&&o.success&&o.success({});},vibrateLong:function(o){o&&o.success&&o.success({});},
@@ -1209,7 +1199,7 @@ var wxTarget={
   exitMiniProgram:function(){},
   updateShareMenu:function(o){o&&o.success&&o.success({});},
   createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
-  getMenuButtonBoundingClientRect:function(){var __bw=(window.__xqBaseSize||{}).w||window.innerWidth;return{top:0,left:__bw-153,right:__bw,bottom:54,width:153,height:54}; /* v1.5.57 按750设计宽等比 */},
+  getMenuButtonBoundingClientRect:function(){var __bw=window.innerWidth||442;var __cw=Math.round(__bw*153/750),__ch=Math.round(__bw*54/750);return{top:0,left:__bw-__cw,right:__bw,bottom:__ch,width:__cw,height:__ch}; /* v1.5.58 胶囊按真实宽等比,442时约90x32 */},
   getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
   getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
 };
