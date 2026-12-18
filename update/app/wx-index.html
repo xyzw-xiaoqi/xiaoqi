@@ -728,7 +728,7 @@ window.__xqRefreshStage=function(why){
    >26不动,按钮命中与坐标换算完全不碰。cc.Label与FairyGUI
    GTextField两路都走,标记原字号防重复放大,新节点周期补扫。 */
 window.__xqBoostSmallText=function(){
-  var boosted=0,samples=[];
+  var boosted=0,samples=[],diag=[],diagSeen={};
   function isNumText(t){
     t=String(t||'').trim();if(!t||t.length>24)return false;
     /* v1.5.68 血条HP数字不放大(628.2亿HP被误放大挤血条) */
@@ -736,11 +736,41 @@ window.__xqBoostSmallText=function(){
     /* v1.5.68 只放大顶部资源/战力:含亿/万/战力,其他数字恢复不放大 */
     return /[0-9]/.test(t)&&/(亿|万|战力)/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力\s]+$/.test(t);
   }
-  function boostLabel(c){
+  /* v1.5.69 数字诊断:顶部含亿/万却没被放大的候选文本记日志
+     (文本/字号/类型/漏扫原因/纵坐标),只记录不改字号,便于下次
+     拿 xq-game.log 定位是正则漏、字号超上限还是文本类型没覆盖。 */
+  function missReason(t,fs){
+    t=String(t||'').trim();
+    if(!fs)return 'fs0';
+    if(fs>48)return 'fs>48';
+    if(/HP/i.test(t))return 'hp';
+    if(t.length>24)return 'len>24';
+    return 'regex';
+  }
+  function addDiag(kind,type,t,fs,reason,y){
+    t=String(t||'').trim();if(!t||t.length>40)return;
+    if(!/[0-9]/.test(t)||!/(亿|万)/.test(t))return;
+    var key=kind+'|'+type+'|'+t+'|'+fs+'|'+reason;
+    if(diagSeen[key]||diag.length>=14)return;
+    diagSeen[key]=1;
+    diag.push(kind+':'+type+' "'+t.slice(0,30)+'" fs='+fs+' '+reason+' y='+(y===null||y===undefined?'?':Math.round(y)));
+  }
+  function ccWorldY(node){
+    try{
+      if(node&&node.getWorldPosition){var p=node.getWorldPosition();if(p&&typeof p.y==='number')return p.y;}
+      if(node&&node.convertToWorldSpaceAR&&window.cc&&cc.v2){var q=node.convertToWorldSpaceAR(cc.v2(0,0));if(q&&typeof q.y==='number')return q.y;}
+    }catch(_){}
+    return null;
+  }
+  function boostLabel(c,node){
     try{
       var t=c.string!==undefined?c.string:(c._string!==undefined?c._string:c.text);
       var fs=Number(c.fontSize||c._fontSize||0);
-      if(!fs||fs>48||!isNumText(t))return; /* v1.5.68 顶部资源字号>26漏扫,上限48 */
+      if(!fs||fs>48||!isNumText(t)){ /* v1.5.68 顶部资源字号>26漏扫,上限48 */
+        var y=ccWorldY(node),vh=1334;
+        try{if(window.cc&&cc.view&&cc.view.getVisibleSize)vh=cc.view.getVisibleSize().height||vh;}catch(_){}
+        if(y===null||y>vh*0.78)addDiag('cc',(c.constructor&&c.constructor.name)||'?',t,fs,missReason(t,fs),y);
+        return;}
       if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
       var want=Math.min(72,Math.round(c.__xqOrigFont*1.7));
       if(Math.abs(fs-want)>0.5){c.fontSize=want;
@@ -760,6 +790,16 @@ window.__xqBoostSmallText=function(){
           try{g.textFormat=tf;}catch(_){}
           try{if(g.applyTextFormat)g.applyTextFormat();}catch(_){}
           boosted++;if(samples.length<6)samples.push('fgui '+t+' '+g.__xqOrigFont+'->'+want);}
+      }else{
+        var td=t!==undefined&&t!==null&&String(t)!==''?t:g.title;
+        var gy=null;
+        try{if(g.localToGlobal){var gp=g.localToGlobal(0,0);if(gp&&typeof gp.y==='number')gy=gp.y;}}catch(_){}
+        var gh=1334;
+        try{if(window.fgui&&fgui.GRoot&&fgui.GRoot.inst&&fgui.GRoot.inst.height)gh=fgui.GRoot.inst.height;}catch(_){}
+        if(gy===null||gy<gh*0.24)
+          addDiag('fgui',(g.constructor&&g.constructor.name)||'?',td,
+            tf&&typeof tf.size==='number'?tf.size:0,
+            tf?missReason(td,tf.size):'noTextFormat',gy);
       }
     }catch(_){}
     var ch=g._children||[];
@@ -768,10 +808,19 @@ window.__xqBoostSmallText=function(){
   try{xqOptSceneWalk(function(node){
     var comps=node._components||node.components||[];
     for(var i=0;i<comps.length;i++){var c=comps[i];if(!c)continue;
-      boostLabel(c);
+      boostLabel(c,node);
       var ui=c._ui||c.ui;if(ui)boostG(ui,0);}
     return false;});}catch(e){log('boostText err '+e);}
   if(boosted)log('boostText boosted='+boosted+' '+samples.join(','));
+  /* 诊断去重限频:候选集合变化才记,最快5秒一条,防1秒补扫刷屏 */
+  if(diag.length){
+    var sig=diag.join(' ;; ');
+    var now=Date.now();
+    if(sig!==window.__xqBoostDiagSig&&now-(window.__xqBoostDiagAt||0)>5000){
+      window.__xqBoostDiagSig=sig;window.__xqBoostDiagAt=now;
+      log('boostText diag missed='+diag.length+' '+sig);
+    }
+  }
   return boosted;
 };
 setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},1000);

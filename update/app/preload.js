@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('xqDesktop', {
   accountsLoad: () => ipcRenderer.invoke('accounts-load'),
   accountsSave: (str) => ipcRenderer.invoke('accounts-save', str),
   checkUpdate: () => ipcRenderer.invoke('check-update'),
+  updateGamePackage: () => ipcRenderer.invoke('update-game-package'),
+  gamePackageInfo: () => ipcRenderer.invoke('game-package-info'),
   appVersion: () => ipcRenderer.invoke('app-version'),
   onTimer: (cb) => ipcRenderer.on('timer-fire', () => cb()),
   openExternal: (cfg) => ipcRenderer.invoke('open-external', cfg),

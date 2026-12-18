@@ -403,6 +403,11 @@ input,select,textarea{background:rgba(255,255,255,.66)!important;border:1px soli
       <label class="sw"><input type="checkbox" data-set="trayClose"> 关窗最小化到托盘</label>
       <div class="ctl"><span class="lb">老板键</span><input type="text" id="bossKey" readonly placeholder="点击后按任意键组合设置"></div>
     </div>
+    <div class="card"><h4>游戏包更新 <span class="desk">桌面版生效</span></h4>
+      <p style="font-size:13px;line-height:1.7;margin:4px 0">游戏提示版本过低、或想换最新客户端时点这里：自动找电脑微信里咸鱼之王的最新游戏包，换好并重新解包，重启后生效。找不到时先在电脑微信打开咸鱼之王小程序进游戏，再回来点。</p>
+      <div class="row"><button class="btn sm primary" id="btnGamePkg">更新游戏包</button></div>
+      <p style="font-size:13px;line-height:1.7;margin:6px 0" id="gamePkgState"></p>
+    </div>
     <div class="card"><h4>虚拟内存设置 <span class="desk">桌面版生效</span></h4>
       <p style="font-size:13px;margin:4px 0" id="sysMem">系统内存：网页版读不到，桌面版显示</p>
       <div class="ctl"><span class="lb">硬盘</span><select data-setsel="vmDisk">
@@ -1106,7 +1111,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   setInterval(syncSettings,3000);setTimeout(syncSettings,800);
   window.xqDesktop.onTimer(()=>{const b=document.getElementById('btnRun');if(b)b.click();});
   const ub=document.createElement('button');ub.className='btn sm';ub.style.cssText='position:fixed;left:10px;bottom:10px;z-index:999';
-  ub.textContent='v1.5.68 检查更新';ub.onclick=async()=>{ub.textContent='检查中…';try{await window.xqDesktop.checkUpdate();}catch(_){}ub.textContent='v1.5.68 检查更新';};
+  ub.textContent='v1.5.69 检查更新';ub.onclick=async()=>{const old=ub.textContent;ub.textContent='检查中…';try{await window.xqDesktop.checkUpdate();}catch(_){}ub.textContent=old;};
   document.body.appendChild(ub);
   if(window.xqDesktop.appVersion)window.xqDesktop.appVersion().then(v=>{ub.textContent='v'+v+' 检查更新';}).catch(()=>{});
   // 去掉网页版说明文字
@@ -1131,6 +1136,39 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     m.querySelector('h3').textContent=label;
     return new Promise(r=>{m.querySelector('#xqOk').onclick=()=>{close();r(true);};
       m.querySelector('#xqCancel').onclick=()=>{close();r(false);};});};
+  // 一键更新游戏包（v1.5.69）：左下角常驻按钮 + 设置页按钮共用
+  const gb=document.createElement('button');gb.className='btn sm';gb.style.cssText='position:fixed;left:10px;bottom:52px;z-index:999';
+  gb.textContent='更新游戏包';document.body.appendChild(gb);
+  let gamePkgBusy=false;
+  async function runGamePkg(){
+    if(gamePkgBusy)return;gamePkgBusy=true;
+    const state=document.getElementById('gamePkgState');
+    const setBtn=document.getElementById('btnGamePkg');
+    gb.textContent='扫描微信缓存中…';gb.disabled=true;
+    if(setBtn){setBtn.textContent='扫描微信缓存中…';setBtn.disabled=true;}
+    if(state)state.textContent='正在扫描电脑微信缓存里的游戏包，稍等几秒…';
+    let msg='';
+    try{
+      const r=await window.xqDesktop.updateGamePackage();
+      msg=(r&&r.message)||(r&&r.ok?'游戏包已更新，重启后生效。':'更新没完成，请再试一次。');
+    }catch(e){msg='更新游戏包失败：'+(e&&e.message||e);}
+    if(state)state.textContent=msg;
+    gb.textContent='更新游戏包';gb.disabled=false;
+    if(setBtn){setBtn.textContent='更新游戏包';setBtn.disabled=false;}
+    gamePkgBusy=false;
+    const {m,close}=await modal('<h3 style="margin-top:0">更新游戏包</h3><p style="font-size:14px;line-height:1.7;white-space:pre-line"></p><p style="text-align:right"><button class="btn blue" id="xqOk">知道了</button></p>');
+    m.querySelector('p').textContent=msg;
+    m.querySelector('#xqOk').onclick=()=>close();
+  }
+  gb.onclick=runGamePkg;
+  const setGamePkgBtn=document.getElementById('btnGamePkg');
+  if(setGamePkgBtn)setGamePkgBtn.onclick=runGamePkg;
+  if(window.xqDesktop.gamePackageInfo)window.xqDesktop.gamePackageInfo().then(info=>{
+    const state=document.getElementById('gamePkgState');
+    if(state&&info&&info.pkgs&&info.pkgs.length)
+      state.textContent='当前游戏包：'+info.pkgs.length+' 个，文件时间 '+new Date(info.newestMs).toLocaleString('zh-CN',{hour12:false})+'。';
+    else if(state)state.textContent='当前还没有本地游戏包，点「更新游戏包」从电脑微信缓存里取。';
+  }).catch(()=>{});
   window.__xqRename=async function(key){
     const a=(typeof accounts!=='undefined'?accounts:[]).find(x=>x.key===key);if(!a)return;
     const alias=JSON.parse(localStorage.getItem('xq-alias')||'{}');

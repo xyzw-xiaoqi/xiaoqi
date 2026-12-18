@@ -104,10 +104,11 @@ function maybeExtractWxapkg() {
   try {
     const srcDir = path.join(__dirname, 'game-client');
     if (!fs.existsSync(srcDir)) return;
-    const pkgs = fs.readdirSync(srcDir).filter(f => f.endsWith('.wxapkg'));
+    const pkgs = fs.readdirSync(srcDir).filter(f => f.endsWith('.wxapkg')).sort();
     if (!pkgs.length) return;
     const destDir = extractedDir();
-    const marker = path.join(destDir, '.extracted-' + pkgs.map(p => p.replace(/[^A-Za-z0-9_.-]/g,'_') + '-' + fs.statSync(path.join(srcDir, p)).size).join('_'));
+    const { markerName } = require('./gamepkg');
+    const marker = path.join(destDir, markerName(pkgs.map(p => ({ name: p, size: fs.statSync(path.join(srcDir, p)).size }))));
     if (fs.existsSync(marker)) return;
     const lines = [];
     const log = (m) => { lines.push(m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'xq-game.log'), new Date().toISOString() + ' [xq] unpack ' + m + '\n'); } catch (_) {} };
@@ -207,6 +208,59 @@ function gameUrl() {
   return 'https://xxz-xyzw-res.hortorgames.com/h5web/';
 }
 ipcMain.handle('game-url', () => gameUrl());
+
+// 一键更新游戏包（v1.5.69）：扫描本机电脑微信小程序缓存里最新的官方
+// .wxapkg，校验（含 game.js、可解密解析）后备份旧包、复制到
+// app/game-client、清旧解包重新解包。官方包只在本机流转，绝不上传。
+ipcMain.handle('game-package-info', () => {
+  try {
+    const { listDestPkgs } = require('./gamepkg');
+    const pkgs = listDestPkgs(path.join(__dirname, 'game-client'));
+    return { pkgs, newestMs: pkgs.length ? Math.max(...pkgs.map(p => p.mtimeMs)) : 0 };
+  } catch (_) { return { pkgs: [], newestMs: 0 }; }
+});
+let gamePkgUpdating = false;
+ipcMain.handle('update-game-package', async () => {
+  if (gamePkgUpdating) return { ok: false, reason: 'busy', message: '正在更新游戏包，请等这次跑完。' };
+  gamePkgUpdating = true;
+  try {
+    const { updateGamePackage } = require('./gamepkg');
+    const env = {
+      home: app.getPath('home'),
+      documents: (() => { try { return app.getPath('documents'); } catch (_) { return ''; } })(),
+      appData: app.getPath('appData'),
+      localAppData: process.env.LOCALAPPDATA || '',
+    };
+    const r = await updateGamePackage({
+      env,
+      destDir: path.join(__dirname, 'game-client'),
+      extractedDir: extractedDir(),
+      log: (m) => xqLog(m),
+    });
+    if (!r.ok && r.reason === 'not-found') {
+      return { ...r, message: '没找到游戏包。先在电脑微信里打开「咸鱼之王」小程序、进到游戏里面（等它加载完），然后回来再点「更新游戏包」。' };
+    }
+    if (!r.ok) {
+      const why = (r.rejected || []).map(x => x.reason).join('；');
+      return { ...r, message: '找到的包校验没通过' + (why ? '（' + why + '）' : '') + '。先在电脑微信里打开「咸鱼之王」小程序进游戏更新到最新，再回来点「更新游戏包」。' };
+    }
+    const when = new Date(r.newestMs).toLocaleString('zh-CN', { hour12: false });
+    const message = '游戏包已更新：' + r.copied.length + ' 个包（微信缓存时间 ' + when + '），已重新解包。' +
+      (r.sameAsCurrent ? '注意：这组包和当前用的完全相同，说明微信缓存里就是这一版，顶部数字小多半不是版本问题。' : '') +
+      (r.backupDir ? '旧包已备份到 ' + r.backupDir + '。' : '') + '重启小柒之王后生效。';
+    xqLog('gamepkg done sameAsCurrent=' + r.sameAsCurrent);
+    if (win && !win.isDestroyed()) {
+      const { response } = await dialog.showMessageBox(win, {
+        message, buttons: ['立即重启', '稍后重启'], defaultId: 0,
+      });
+      if (response === 0) { quitting = true; app.relaunch({ args: process.argv.slice(1) }); app.exit(0); }
+    }
+    return { ...r, message };
+  } catch (e) {
+    xqLog('gamepkg error ' + (e.message || e));
+    return { ok: false, reason: 'error', message: '更新游戏包失败：' + (e.message || e) + '。旧包已尽量恢复，可继续用；也可先在电脑微信打开咸鱼之王进游戏后再试。' };
+  } finally { gamePkgUpdating = false; }
+});
 // 账号持久化：存 userData 文件（IndexedDB/localStorage 在 file:// 下重启会丢）
 ipcMain.handle('accounts-load', () => {
   try { return fs.readFileSync(path.join(app.getPath('userData'), 'accounts.json'), 'utf8'); } catch (_) { return ''; }
