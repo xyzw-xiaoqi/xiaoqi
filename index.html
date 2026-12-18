@@ -3233,9 +3233,12 @@ async function runGenie(agent,role){
   const dayStart=dailyTime||Math.floor(new Date().setHours(0,0,0,0)/1000);
   const statistics=role.statistics||{},statisticsTime=role.statisticsTime||{};
   const names={1:"魏国灯神",2:"蜀国灯神",3:"吴国灯神",4:"群雄灯神",5:"深海灯神"};
-  const ids=CFG.daily.genieIds.slice();
+  /* 魏蜀吴群四个国家每天都扫（配置只能加不能减），周一再加深海 */
+  const ids=[1,2,3,4];
+  for(const id of CFG.daily.genieIds)if(!ids.includes(id))ids.push(id);
   const weekday=dailyTime?new Date((dailyTime+8*3600)*1000).getUTCDay():new Date().getDay();
-  if(weekday===1&&CFG.daily.genieMondayExtraId&&!ids.includes(CFG.daily.genieMondayExtraId))ids.push(CFG.daily.genieMondayExtraId); // 周一深海灯神（配置）
+  if(weekday===1&&!ids.includes(5))ids.push(5); // 周一深海灯神
+  log("灯神扫荡：本次扫 "+ids.map(id=>names[id]).join("、")+"，一个失败也继续扫下一个。");
   let swept=0,skipped=0,failed=0;
   /* 回执超时不等于没扫成：回读角色统计确认，避免误报失败/重复扫 */
   const verifySwept=async(genieId)=>{
@@ -5878,6 +5881,6 @@ async function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261219a";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261219b";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
