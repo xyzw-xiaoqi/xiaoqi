@@ -721,6 +721,57 @@ window.__xqRefreshStage=function(why){
 /* v1.5.63 首次进游戏无resize,frame可能停在真实CSS尺寸(90%=397宽),
    归一化坐标再除scale二次放大偏出同意按钮。周期纠正+点击前纠正。 */
 (function(){var n=0;var iv=setInterval(function(){n++;if(window.__xqRefreshStage)window.__xqRefreshStage('periodic');if(n>=60)clearInterval(iv);},1000);})();
+/* v1.5.67 顶部数字仍小:逻辑视口442后字号总缩放与750时相同
+   (0.589*397/442=397/750),均匀缩放改不了字/框比。顶部资源药丸
+   (2148亿/39.74万)、战力、排名等小字号数字文本的字号本身只有
+   框高一半,单独放大这类文本1.7倍填满框;大标题/伤害/聊天字号
+   >26不动,按钮命中与坐标换算完全不碰。cc.Label与FairyGUI
+   GTextField两路都走,标记原字号防重复放大,新节点周期补扫。 */
+window.__xqBoostSmallText=function(){
+  var boosted=0,samples=[];
+  function isNumText(t){
+    t=String(t||'').trim();if(!t||t.length>24)return false;
+    return /[0-9]/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力第关层排名倒计时HPxX\s]+$/.test(t);
+  }
+  function boostLabel(c){
+    try{
+      var t=c.string!==undefined?c.string:(c._string!==undefined?c._string:c.text);
+      var fs=Number(c.fontSize||c._fontSize||0);
+      if(!fs||fs>26||!isNumText(t))return;
+      if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
+      var want=Math.round(c.__xqOrigFont*1.7);
+      if(Math.abs(fs-want)>0.5){c.fontSize=want;
+        if(typeof c.lineHeight==='number'&&c.lineHeight<want)c.lineHeight=want;
+        boosted++;if(samples.length<6)samples.push('cc '+c.__xqOrigFont+'->'+want);}
+    }catch(_){}
+  }
+  function boostG(g,depth){
+    if(!g||depth>14)return;
+    try{
+      var tf=g._textFormat||g.textFormat;
+      var t=g._text!==undefined?g._text:g.text;
+      if(tf&&typeof tf.size==='number'&&tf.size<=26&&isNumText(t)){
+        if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
+        var want=Math.round(g.__xqOrigFont*1.7);
+        if(Math.abs(tf.size-want)>0.5){tf.size=want;
+          try{g.textFormat=tf;}catch(_){}
+          try{if(g.applyTextFormat)g.applyTextFormat();}catch(_){}
+          boosted++;if(samples.length<6)samples.push('fgui '+g.__xqOrigFont+'->'+want);}
+      }
+    }catch(_){}
+    var ch=g._children||[];
+    for(var i=0;i<ch.length;i++)boostG(ch[i],depth+1);
+  }
+  try{xqOptSceneWalk(function(node){
+    var comps=node._components||node.components||[];
+    for(var i=0;i<comps.length;i++){var c=comps[i];if(!c)continue;
+      boostLabel(c);
+      var ui=c._ui||c.ui;if(ui)boostG(ui,0);}
+    return false;});}catch(e){log('boostText err '+e);}
+  if(boosted)log('boostText boosted='+boosted+' '+samples.join(','));
+  return boosted;
+};
+setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},1000);
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
    拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */
