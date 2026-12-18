@@ -23,6 +23,27 @@ window.__xqNormXY=function(x,y){
   if(!b||!window.innerWidth||!window.innerHeight)return{x:x,y:y};
   return{x:x*b.w/window.innerWidth,y:y*b.h/window.innerHeight};
 };
+window.__xqRenderW=0;
+window.__xqSetRenderWidth=function(w){
+  w=Math.max(240,Math.min(1440,Math.round(Number(w)||0)));
+  if(!w||Math.abs(w-(window.__xqRenderW||0))<8)return window.__xqRenderW;
+  window.__xqRenderW=w;
+  try{
+    var cv=document.getElementById('GameCanvas');
+    var b=window.__xqBaseSize;
+    if(cv&&b&&b.w>0){
+      var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
+      var wantW=Math.max(120,Math.min(1440,Math.round(w*q/100)));
+      var wantH=Math.max(200,Math.round(wantW*b.h/b.w));
+      if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){cv.width=wantW;cv.height=wantH;}
+      log('renderWidth target='+w+' canvas='+cv.width+'x'+cv.height+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(window.devicePixelRatio||1));
+    }
+    /* zoom 改变 DPR 但 guest 无 resize 事件,Cocos 不重设 viewport;
+       手动派发让其按新 DPR/后备尺寸重算,wx onWindowResize 仍报 base,坐标不变 */
+    window.dispatchEvent(new Event('resize'));
+  }catch(e){log('setRenderWidth err '+e);}
+  return window.__xqRenderW;
+};
 window.addEventListener('error',function(e){log('error '+(e.message||e)+' @'+(e.filename||'')+':'+(e.lineno||'')+' stack='+String(e.error&&e.error.stack||'').slice(0,1800));});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;log('reject '+((r&&r.message)||r)+' '+String(r&&r.stack||'').slice(0,600)+' json='+String(JSON.stringify(r||null)).slice(0,400));});
 window.GameGlobal=window;
@@ -488,8 +509,10 @@ window.__xqApplyOpt=function(cfg,why){
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
       var __b=window.__xqBaseSize||{w:cv.clientWidth,h:cv.clientHeight};
-      var wantW=Math.max(120,Math.round(__b.w*q/100));
-      var wantH=Math.max(200,Math.round(__b.h*q/100));
+      /* v1.5.56 清晰度:后备分辨率按目标物理宽渲染,不拉伸低清canvas(109%马赛克实测) */
+      var __rw=window.__xqRenderW||__b.w;
+      var wantW=Math.max(120,Math.min(1440,Math.round(__rw*q/100)));
+      var wantH=Math.max(200,Math.round(wantW*__b.h/__b.w));
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
         cv.width=wantW;cv.height=wantH;st.appliedQ=q;
         log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+(q/100)+' q='+q);

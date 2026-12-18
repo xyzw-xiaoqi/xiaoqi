@@ -423,9 +423,9 @@ function arrangeExternal(cfg) {
     const f = k === cfg.mainKey ? scale : 1;
     const ww = Math.round(baseW * f), hh = Math.round(baseH * f);
     if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
-    try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(cfg.keepRatio===false?0:ww/(hh+Math.max(0,_b.height-_c.height)));}catch(_){}
+    try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(ww/(hh+Math.max(0,_b.height-_c.height))) /* v1.5.56 恒等比 */;}catch(_){}
     w.setContentBounds({ x, y, width: ww, height: hh }); /* 宽高=游戏画面,不含系统标题栏 */
-    try{const bw=w.__xqBaseW||baseW;w.webContents.setZoomFactor(Math.max(0.25,Math.min(4,ww/bw)));}catch(_){} /* v1.5.55 zoom保视口,防拉大点击偏移 */
+    try{w.webContents.setZoomFactor(Math.max(0.25,Math.min(4,ww/442)));}catch(_){} /* v1.5.56 zoom按442基准,视口恒442x779 */
     x += ww + 8; rowH = Math.max(rowH, hh); col++;
   }
   xqLog('external arrange n=' + keys.length + ' perRow=' + perRow + ' size=' + baseW + 'x' + baseH + ' scale=' + scale);
@@ -453,8 +453,8 @@ ipcMain.handle('open-external', (_e, cfg) => {
       webSecurity: false, allowRunningInsecureContent: true, backgroundThrottling: false,
     },
   });
-  ext.__xqBaseW=w;ext.__xqBaseH=h;
-  ext.on('resize',()=>{try{const c=ext.getContentBounds();ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,c.width/(ext.__xqBaseW||c.width))));}catch(_){}});
+  ext.__xqBaseW=442;ext.__xqBaseH=779; /* v1.5.56 canonical基准 */
+  ext.on('resize',()=>{try{const c=ext.getContentBounds();const wantH=Math.round(c.width*779/442);if(Math.abs(c.height-wantH)>2&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(c.width,wantH);ext.__xqFixing=0;}ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,c.width/442)));if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
   externalWins.set(key, ext);
   try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
     const ses = ext.webContents.session;
@@ -470,7 +470,7 @@ ipcMain.handle('open-external', (_e, cfg) => {
       });
     }
   } catch (_) {}
-  try { ext.setAspectRatio(cfg.keepRatio === false ? 0 : w / h); } catch (_) {}
+  try { ext.setAspectRatio(442 / 779); } catch (_) {} /* v1.5.56 恒等比 */
   let navs = 0;
   ext.webContents.on('will-navigate', (e, u) => {
     navs++; if (navs > 1 || String(u).includes('[object')) e.preventDefault();
