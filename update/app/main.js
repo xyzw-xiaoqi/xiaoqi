@@ -425,6 +425,7 @@ function arrangeExternal(cfg) {
     if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
     try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(cfg.keepRatio===false?0:ww/(hh+Math.max(0,_b.height-_c.height)));}catch(_){}
     w.setContentBounds({ x, y, width: ww, height: hh }); /* 宽高=游戏画面,不含系统标题栏 */
+    try{const bw=w.__xqBaseW||baseW;w.webContents.setZoomFactor(Math.max(0.25,Math.min(4,ww/bw)));}catch(_){} /* v1.5.55 zoom保视口,防拉大点击偏移 */
     x += ww + 8; rowH = Math.max(rowH, hh); col++;
   }
   xqLog('external arrange n=' + keys.length + ' perRow=' + perRow + ' size=' + baseW + 'x' + baseH + ' scale=' + scale);
@@ -452,6 +453,8 @@ ipcMain.handle('open-external', (_e, cfg) => {
       webSecurity: false, allowRunningInsecureContent: true, backgroundThrottling: false,
     },
   });
+  ext.__xqBaseW=w;ext.__xqBaseH=h;
+  ext.on('resize',()=>{try{const c=ext.getContentBounds();ext.webContents.setZoomFactor(Math.max(0.25,Math.min(4,c.width/(ext.__xqBaseW||c.width))));}catch(_){}});
   externalWins.set(key, ext);
   try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
     const ses = ext.webContents.session;
