@@ -730,7 +730,7 @@ window.__xqRefreshStage=function(why){
 window.__xqBoostSmallText=function(){
   var boosted=0,samples=[],diag=[],diagSeen={};
   function isNumText(t){
-    t=String(t||'').trim();if(!t||t.length>24)return false;
+    t=String(t||'').replace(/<[^>]*>/g,'').trim();if(!t||t.length>24)return false;
     /* v1.5.68 血条HP数字不放大(628.2亿HP被误放大挤血条) */
     if(/HP/i.test(t))return false;
     /* v1.5.68 只放大顶部资源/战力:含亿/万/战力,其他数字恢复不放大 */
@@ -764,8 +764,20 @@ window.__xqBoostSmallText=function(){
   }
   function boostLabel(c,node){
     try{
-      var t=c.string!==undefined?c.string:(c._string!==undefined?c._string:c.text);
+      var t=c.string||c._string||c.text||'';
       var fs=Number(c.fontSize||c._fontSize||0);
+      /* v1.5.70 血条HP等不再放大的文本:恢复原字号(v1.5.67误放大后
+         只排除不恢复,HP数字一直大着) */
+      if(c.__xqOrigFont!==undefined&&!isNumText(t)){
+        if(Math.abs(fs-c.__xqOrigFont)>0.5){c.fontSize=c.__xqOrigFont;
+          boosted++;if(samples.length<6)samples.push('cc restore '+t+' '+fs+'->'+c.__xqOrigFont);}
+        return;}
+      if(c.__xqOrigFont!==undefined&&isNumText(t)){
+        var want0=Math.min(72,Math.round(c.__xqOrigFont*1.7));
+        if(Math.abs(fs-want0)>0.5){c.fontSize=want0;
+          if(typeof c.lineHeight==='number'&&c.lineHeight<want0)c.lineHeight=want0;
+          boosted++;if(samples.length<6)samples.push('cc '+t+' '+c.__xqOrigFont+'->'+want0);}
+        return;}
       if(!fs||fs>48||!isNumText(t)){ /* v1.5.68 顶部资源字号>26漏扫,上限48 */
         var y=ccWorldY(node),vh=1334;
         try{if(window.cc&&cc.view&&cc.view.getVisibleSize)vh=cc.view.getVisibleSize().height||vh;}catch(_){}
@@ -778,12 +790,26 @@ window.__xqBoostSmallText=function(){
         boosted++;if(samples.length<6)samples.push('cc '+t+' '+c.__xqOrigFont+'->'+want);}
     }catch(_){}
   }
+  var seenG=[];
   function boostG(g,depth){
-    if(!g||depth>14)return;
+    if(!g||depth>14||seenG.indexOf(g)>=0)return;
+    seenG.push(g);
     try{
       var tf=g._textFormat||g.textFormat;
-      var t=g._text!==undefined?g._text:g.text;
-      if(tf&&typeof tf.size==='number'&&tf.size<=48&&isNumText(t)){
+      var t=g._text||g.text||g.title||'';
+      /* v1.5.70 血条HP等不再放大的文本恢复原字号 */
+      if(tf&&typeof tf.size==='number'&&g.__xqOrigFont!==undefined&&!isNumText(t)){
+        if(Math.abs(tf.size-g.__xqOrigFont)>0.5){tf.size=g.__xqOrigFont;
+          try{g.textFormat=tf;}catch(_){}
+          try{if(g.applyTextFormat)g.applyTextFormat();}catch(_){}
+          boosted++;if(samples.length<6)samples.push('fgui restore '+t+' ->'+g.__xqOrigFont);}
+      }else if(tf&&typeof tf.size==='number'&&g.__xqOrigFont!==undefined&&isNumText(t)){
+        var want1=Math.min(72,Math.round(g.__xqOrigFont*1.7));
+        if(Math.abs(tf.size-want1)>0.5){tf.size=want1;
+          try{g.textFormat=tf;}catch(_){}
+          try{if(g.applyTextFormat)g.applyTextFormat();}catch(_){}
+          boosted++;if(samples.length<6)samples.push('fgui '+t+' '+g.__xqOrigFont+'->'+want1);}
+      }else if(tf&&typeof tf.size==='number'&&tf.size<=48&&isNumText(t)){
         if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
         var want=Math.min(72,Math.round(g.__xqOrigFont*1.7));
         if(Math.abs(tf.size-want)>0.5){tf.size=want;
@@ -811,6 +837,9 @@ window.__xqBoostSmallText=function(){
       boostLabel(c,node);
       var ui=c._ui||c.ui;if(ui)boostG(ui,0);}
     return false;});}catch(e){log('boostText err '+e);}
+  /* v1.5.70 顶部资源药丸在FairyGUI GRoot树上,不挂cc组件_ui时
+     场景遍历扫不到(原版4290亿填满框,咱们一直小)。直扫GRoot。 */
+  try{if(window.fgui&&fgui.GRoot&&fgui.GRoot.inst)boostG(fgui.GRoot.inst,0);}catch(e){log('boostText groot err '+e);}
   if(boosted)log('boostText boosted='+boosted+' '+samples.join(','));
   /* 诊断去重限频:候选集合变化才记,最快5秒一条,防1秒补扫刷屏 */
   if(diag.length){
