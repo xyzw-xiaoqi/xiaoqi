@@ -1142,8 +1142,13 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
 
   // 右边游戏区：小窗口平铺、可拖大小、独立 session、bin 登录注入
   const style=document.createElement('style');
-  style.textContent='.gameCard{resize:both;overflow:hidden;min-width:240px;min-height:394px;width:442px;height:820px;display:flex;flex-direction:column;background:#000;border:0;border-radius:10px;box-sizing:border-box;flex:none}'+'.gameCard .gh{height:34px;box-sizing:border-box;padding:0 12px;flex:none}'+
+  /* v1.5.66 原生 resize:both 手柄在 webview 下层:往左上缩小鼠标一进
+     guest 区事件被吞,拖拽卡壳缩不了。改自制右下角手柄(指针捕获+
+     拖拽时屏蔽 webview),原生 resize 关掉防双手柄打架。 */
+  style.textContent='.gameCard{resize:none;position:relative;overflow:hidden;min-width:240px;min-height:394px;width:442px;height:820px;display:flex;flex-direction:column;background:#000;border:0;border-radius:10px;box-sizing:border-box;flex:none}'+'.gameCard .gh{height:34px;box-sizing:border-box;padding:0 12px;flex:none}'+
     '.gameCard webview{flex:1 1 auto;width:100%;min-height:0;border:0}'+
+    '.gameCard .xqResizeGrip{position:absolute;right:0;bottom:0;width:30px;height:30px;z-index:6;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,#ffffff88 56%,#ffffff88 62%,transparent 63%,transparent 72%,#ffffffcc 73%,#ffffffcc 79%,transparent 80%)}'+
+    '.gameCard.xqDragging webview{pointer-events:none!important}'+
     '#stageGrid{display:grid;gap:10px;align-content:flex-start;justify-content:center;overflow:auto;padding:10px;box-sizing:border-box}';
   document.head.appendChild(style);
   window.__xqPushRC=function(only){
@@ -1325,6 +1330,51 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){}
     console.log('[xq] dblclick toggle card '+curW+' -> '+w+' def='+defW+' big122='+bigW+' pct='+Math.round(w/442*100)+'%');
     return w;
+  };
+  /* v1.5.66 自制右下角拖拽手柄:pointer capture 锁住鼠标,拖拽期间
+     webview pointer-events:none,往左上缩小鼠标进 guest 区也不丢
+     事件。宽按 dx 与 dy*9/16 取变化大者,锁9:16,__xqSetCardSize
+     统一限幅(最小240/不超游戏区高)。松手恢复点击+焦点回 guest。 */
+  window.__xqDragWantW=function(startW,dx,dy){
+    const byX=startW+dx,byY=startW+dy*9/16;
+    return Math.round(Math.abs(byX-startW)>=Math.abs(byY-startW)?byX:byY);
+  };
+  window.__xqInstallResizeGrip=function(card){
+    if(!card||card.querySelector('.xqResizeGrip'))return;
+    const grip=document.createElement('div');
+    grip.className='xqResizeGrip';grip.title='拖拽放大/缩小窗口';
+    grip.addEventListener('pointerdown',e=>{
+      if(e.button!==0&&e.pointerType==='mouse')return;
+      e.preventDefault();e.stopPropagation();
+      const startX=e.clientX,startY=e.clientY,startW=card.offsetWidth||442;
+      card.classList.add('xqDragging');delete card.dataset.big;
+      try{grip.setPointerCapture(e.pointerId);}catch(_){}
+      let raf=0,lastW=startW;
+      const move=ev=>{
+        const want=window.__xqDragWantW(startW,ev.clientX-startX,ev.clientY-startY);
+        if(want===lastW)return;lastW=want;
+        if(raf)return;
+        raf=requestAnimationFrame(()=>{raf=0;
+          const w=window.__xqSetCardSize(card,lastW);
+          const zp=card.querySelector('.zoomPct');
+          if(zp)zp.textContent=Math.round(w/442*100)+'%';});
+      };
+      const up=ev=>{
+        grip.removeEventListener('pointermove',move);
+        grip.removeEventListener('pointerup',up);
+        grip.removeEventListener('pointercancel',up);
+        if(raf)cancelAnimationFrame(raf);
+        const w=window.__xqSetCardSize(card,lastW);
+        card.classList.remove('xqDragging');
+        window.__xqApplyCardZoom(card);
+        console.log('[xq] grip drag resize '+startW+' -> '+w+' pct='+Math.round(w/442*100)+'%');
+        try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){}
+      };
+      grip.addEventListener('pointermove',move);
+      grip.addEventListener('pointerup',up);
+      grip.addEventListener('pointercancel',up);
+    });
+    card.appendChild(grip);
   };
   const WHEEL_GUEST=function(on){
     if(!window.__xqWheel){
@@ -1569,6 +1619,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           wv.src=src;
         })();
         card.appendChild(wv);
+        window.__xqInstallResizeGrip(card); /* v1.5.66 自制拖拽手柄,缩小不卡壳 */
         new ResizeObserver(()=>{window.__xqCardResizeSettled(card); /* v1.5.61 停稳后才纠正9:16,不与拖拽打架 */
           const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
           all[a.key]={w:card.offsetWidth,h:Math.max(200,card.offsetHeight-34)};
