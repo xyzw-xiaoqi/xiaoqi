@@ -421,7 +421,8 @@ function arrangeExternal(cfg) {
   for (const k of keys) {
     const w = externalWins.get(k); if (!w || w.isDestroyed()) continue;
     const f = k === cfg.mainKey ? scale : 1;
-    const ww = Math.round(baseW * f), hh = Math.round(ww*16/9);
+    const maxW = Math.max(240, Math.min(area.width, Math.floor((area.height-40)*9/16)));
+    const ww = Math.max(240, Math.min(Math.round(baseW * f), maxW)), hh = Math.round(ww*16/9); /* v1.5.59 外部窗按工作区高度限幅 */
     if (col >= perRow) { col = 0; x = area.x; y += rowH + 8; rowH = 0; }
     try{const _b=w.getBounds(),_c=w.getContentBounds();w.setAspectRatio(ww/(hh+Math.max(0,_b.height-_c.height))) /* v1.5.56 恒等比 */;}catch(_){}
     w.setContentBounds({ x, y, width: ww, height: hh }); /* 宽高=游戏画面,不含系统标题栏 */
@@ -441,8 +442,10 @@ ipcMain.handle('open-external', (_e, cfg) => {
   if (cfg.opt) lastExternalOpt = cfg.opt;
   const exist = externalWins.get(key);
   if (exist && !exist.isDestroyed()) { exist.show(); exist.focus(); applyOptToExternal(exist); return { ok: true, existed: true }; }
-  const w = Math.max(240, Math.min(1440, Math.round(Number(cfg.w) || 442)));
-  const h = Math.round(w*16/9); /* v1.5.58 外部窗真实尺寸锁9:16,默认442x786 */
+  const _area = screen.getPrimaryDisplay().workArea;
+  const _maxW = Math.max(240, Math.min(_area.width, Math.floor((_area.height-40)*9/16)));
+  const w = Math.max(240, Math.min(_maxW, Math.round(Number(cfg.w) || 442)));
+  const h = Math.round(w*16/9); /* v1.5.59 外部窗按工作区高度限幅锁9:16 */
   const preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
     .find(p => fs.existsSync(p));
   const ext = new BrowserWindow({
@@ -454,7 +457,7 @@ ipcMain.handle('open-external', (_e, cfg) => {
     },
   });
   ext.__xqBaseW=w;ext.__xqBaseH=h; /* v1.5.58 真实尺寸 */
-  ext.on('resize',()=>{try{const c=ext.getContentBounds();const wantH=Math.round(c.width*16/9);if(Math.abs(c.height-wantH)>2&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(c.width,wantH);ext.__xqFixing=0;}(()=>{const _z=ext.webContents.getZoomFactor?ext.webContents.getZoomFactor():1;if(Math.abs(_z-1)>0.001)ext.webContents.setZoomFactor(1);})();if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
+  ext.on('resize',()=>{try{const c=ext.getContentBounds();const _a=screen.getPrimaryDisplay().workArea;const _mw=Math.max(240,Math.min(_a.width,Math.floor((_a.height-40)*9/16)));const fw=Math.max(240,Math.min(c.width,_mw));const wantH=Math.round(fw*16/9);if((Math.abs(c.height-wantH)>2||fw!==c.width)&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(fw,wantH);ext.__xqFixing=0;}(()=>{const _z=ext.webContents.getZoomFactor?ext.webContents.getZoomFactor():1;if(Math.abs(_z-1)>0.001)ext.webContents.setZoomFactor(1);})();if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
   externalWins.set(key, ext);
   try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
     const ses = ext.webContents.session;
