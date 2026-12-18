@@ -733,18 +733,19 @@ window.__xqBoostSmallText=function(){
     t=String(t||'').trim();if(!t||t.length>24)return false;
     /* v1.5.68 血条HP数字不放大(628.2亿HP被误放大挤血条) */
     if(/HP/i.test(t))return false;
-    return /[0-9]/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力第关层排名倒计时xX\s]+$/.test(t);
+    /* v1.5.68 只放大顶部资源/战力:含亿/万/战力,其他数字恢复不放大 */
+    return /[0-9]/.test(t)&&/(亿|万|战力)/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力\s]+$/.test(t);
   }
   function boostLabel(c){
     try{
       var t=c.string!==undefined?c.string:(c._string!==undefined?c._string:c.text);
       var fs=Number(c.fontSize||c._fontSize||0);
-      if(!fs||fs>38||!isNumText(t))return; /* v1.5.68 顶部资源字号>26漏扫,上限38 */
+      if(!fs||fs>48||!isNumText(t))return; /* v1.5.68 顶部资源字号>26漏扫,上限48 */
       if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
-      var want=Math.round(c.__xqOrigFont*1.7);
+      var want=Math.min(72,Math.round(c.__xqOrigFont*1.7));
       if(Math.abs(fs-want)>0.5){c.fontSize=want;
         if(typeof c.lineHeight==='number'&&c.lineHeight<want)c.lineHeight=want;
-        boosted++;if(samples.length<6)samples.push('cc '+c.__xqOrigFont+'->'+want);}
+        boosted++;if(samples.length<6)samples.push('cc '+t+' '+c.__xqOrigFont+'->'+want);}
     }catch(_){}
   }
   function boostG(g,depth){
@@ -752,13 +753,13 @@ window.__xqBoostSmallText=function(){
     try{
       var tf=g._textFormat||g.textFormat;
       var t=g._text!==undefined?g._text:g.text;
-      if(tf&&typeof tf.size==='number'&&tf.size<=38&&isNumText(t)){
+      if(tf&&typeof tf.size==='number'&&tf.size<=48&&isNumText(t)){
         if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
-        var want=Math.round(g.__xqOrigFont*1.7);
+        var want=Math.min(72,Math.round(g.__xqOrigFont*1.7));
         if(Math.abs(tf.size-want)>0.5){tf.size=want;
           try{g.textFormat=tf;}catch(_){}
           try{if(g.applyTextFormat)g.applyTextFormat();}catch(_){}
-          boosted++;if(samples.length<6)samples.push('fgui '+g.__xqOrigFont+'->'+want);}
+          boosted++;if(samples.length<6)samples.push('fgui '+t+' '+g.__xqOrigFont+'->'+want);}
       }
     }catch(_){}
     var ch=g._children||[];
