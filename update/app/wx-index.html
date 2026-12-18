@@ -4,43 +4,44 @@
 <title>咸鱼之王</title>
 <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
 #GameCanvas{display:block;position:absolute;left:0;top:0;width:100%!important;height:100%!important;touch-action:none}</style></head>
-<body><canvas id="GameCanvas" width="750" height="1334"></canvas>
+<body><canvas id="GameCanvas" width="442" height="786"></canvas>
 <script>
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
-/* v1.5.63 固定逻辑视口=design 750x1334(根因修复):
-   v1.5.61 真机日志 inner=541x962 canvas=541x962 design=750x1334
-   frame=541x962 visible=750x1334 scale=0.721:舞台按750排、显示缩
-   0.721,触摸进Cocos后还要再除scale,任一层(frame/viewportRect/
-   GRoot/DPR)在resize后没跟上就整体偏移、点击无反应,数字也随
-   0.721缩水。改法:guest逻辑视口恒为750x1334(=design,scale恒1,
-   visible恒750,GRoot恒750),卡片缩放只改canvas的CSS显示尺寸
-   (100%铺满),引擎不再参与resize适配、布局恒定、数字随卡片
-   等比放大(照参考管理器442->560只是等比放大)。wx报750x1334+
-   pixelRatio=1,window.innerWidth/innerHeight/devicePixelRatio
-   影子覆盖为逻辑值(Replaceable属性),真实CSS尺寸走
-   documentElement.clientWidth;触摸坐标按750/画布CSS宽换算到
-   design坐标再进wx回调,Cocos换算=(1*x)/1恒等,命中与卡片
-   尺寸无关。 */
-window.__xqLogicalW=750;window.__xqLogicalH=1334;
+/* v1.5.65 固定逻辑视口改442x786(顶部数字小根因修复):
+   v1.5.62-64固定750x1334(=Cocos design)时frame/visible/design
+   全750、scale=1,日志real=397x706(90%卡)css最终750:舞台框体
+   按750关系拉伸显示正常,但FairyGUI/cc.Label字号按frame/design
+   内容缩放补偿——scale=1时字号=设计字号,再被canvas CSS压到
+   397宽显示,数字只剩397/750=0.53,药丸框宽而字小一半;伤害
+   数字同理。参考管理器/开源helper逻辑宽360-480、默认卡442:
+   逻辑视口固定442x786(9:16)后frame=442、design仍750、
+   scale=442/750=0.589,字号补偿按0.589放大,100%卡(442)1:1
+   显示为设计字号,90%卡(397)等比0.9,122%卡等比放大。卡片
+   缩放只改canvas CSS显示尺寸,guest逻辑尺寸恒定不参与resize
+   适配;wx报442x786+pixelRatio=1,inner/DPR影子覆盖为逻辑值,
+   真实CSS尺寸走documentElement.clientWidth;触摸坐标按
+   442/真实宽换算到frame坐标,Cocos再除scale0.589回750设计
+   坐标,命中与卡片尺寸无关。 */
+window.__xqLogicalW=442;window.__xqLogicalH=786;
 window.__xqRealSize=function(){
   var de=document.documentElement;
   var w=(de&&de.clientWidth)||0,h=(de&&de.clientHeight)||0;
   if(!w||!h){var cv=document.getElementById('GameCanvas');
     if(cv){w=cv.clientWidth||w;h=cv.clientHeight||h;}}
   return{w:w||442,h:h||786};};
-/* v1.5.64 坐标分母必须是真实视口:真机日志 real=397x706 但
-   canvas getBoundingClientRect()=750x1334(逻辑坐标系),旧版拿750
-   作分母恒等换算,鼠标 clientX=253(真实CSS)原样进750舞台落在
-   左中部,同意按钮(逻辑约478x948)点不中。改以 __xqRealSize()
-   (documentElement client=397x706)为分母:253x750/397=478,
-   502x1334/706=948。坐标任一轴已超过真实尺寸=已是逻辑坐标
-   (适配层回派/同步换算),透传防二次放大。canvas 恒 absolute
-   left/top=0,不再减 rect.left/top(那也是逻辑坐标系的值)。 */
+/* v1.5.65 坐标换算:真实CSS->逻辑frame(442x786),分母必须是
+   真实视口__xqRealSize()(documentElement client,如90%卡
+   397x706):同意按钮真实(253,502)->逻辑(282,559),Cocos除
+   scale0.589->设计(478,948)命中。所有入口(真实鼠标/触摸、
+   右键连点pos、主窗同步比例还原)传的都是真实CSS,适配层回派
+   事件有__xqAdapter标记在onTouch被过滤,故不再做"超真实尺寸
+   即逻辑坐标"透传——逻辑442与真实397区间重叠,透传会让左上
+   区域回派坐标二次放大;恒换算才是不变量。canvas恒absolute
+   left/top=0,不减rect.left/top(逻辑坐标系的值)。 */
 window.__xqNormXY=function(x,y){
   var real=window.__xqRealSize();
-  if(x>real.w||y>real.h)return{x:x,y:y};
   return{x:x*window.__xqLogicalW/real.w,
          y:y*window.__xqLogicalH/real.h};};
 window.__xqShadowOk=false;
@@ -51,16 +52,16 @@ try{
     get:function(){return window.__xqLogicalH;}});
   Object.defineProperty(window,'devicePixelRatio',{configurable:true,
     get:function(){return 1;}});
-  window.__xqShadowOk=(window.innerWidth===750&&window.innerHeight===1334);
+  window.__xqShadowOk=(window.innerWidth===window.__xqLogicalW&&window.innerHeight===window.__xqLogicalH);
 }catch(e){log('logical viewport shadow fail '+e);}
 try{Object.defineProperty(window,'screen',{configurable:true,
-  value:{width:750,height:1334,availWidth:750,availHeight:1334,
+  value:{width:window.__xqLogicalW,height:window.__xqLogicalH,availWidth:window.__xqLogicalW,availHeight:window.__xqLogicalH,
          colorDepth:24,pixelDepth:24}});}catch(_){}
-log('logical viewport 750x1334 shadow='+window.__xqShadowOk+
+log('logical viewport '+window.__xqLogicalW+'x'+window.__xqLogicalH+' shadow='+window.__xqShadowOk+
     ' real='+window.__xqRealSize().w+'x'+window.__xqRealSize().h);
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
-  /* 后备=逻辑像素750x1334(贴图质量调低时同比降),CSS铺满卡片;
+  /* 后备=逻辑像素442x786(贴图质量调低时同比降),CSS铺满卡片;
      cc.view就绪后canvas后备归Cocos自己管,只在cc未就绪时预设。 */
   var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
   var wantW=Math.max(120,Math.round(window.__xqLogicalW*q/100));
@@ -535,7 +536,7 @@ window.__xqApplyOpt=function(cfg,why){
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var __dpr=1; /* v1.5.62 逻辑视口 pixelRatio 恒1,后备=750x1334*q */
+      var __dpr=1; /* v1.5.65 逻辑视口 pixelRatio 恒1,后备=442x786*q */
       var wantW=Math.max(120,Math.round(window.__xqLogicalW*q/100));
       var wantH=Math.max(200,Math.round(window.__xqLogicalH*q/100));
       /* v1.5.61 cc.view 就绪后 canvas 后备归 Cocos 自己管(与
@@ -683,7 +684,7 @@ window.__xqStageInfo=function(){
   return info;
 };
 window.__xqRefreshStage=function(why){
-  /* v1.5.62 不变量修复:frame 必须=逻辑750x1334(scale恒1)。
+  /* v1.5.65 不变量修复:frame 必须=逻辑442x786(scale=442/750)。
      影子覆盖生效时引擎resize读到的也是750,不会偏;万一某层把
      frame改成真实尺寸,这里在停稳后纠正回逻辑尺寸并打日志。 */
   try{
@@ -717,7 +718,7 @@ window.__xqRefreshStage=function(why){
     },250);
   });
 })();
-/* v1.5.63 首次进游戏无resize,frame可能停在真实CSS尺寸(90%=398宽),
+/* v1.5.63 首次进游戏无resize,frame可能停在真实CSS尺寸(90%=397宽),
    归一化坐标再除scale二次放大偏出同意按钮。周期纠正+点击前纠正。 */
 (function(){var n=0;var iv=setInterval(function(){n++;if(window.__xqRefreshStage)window.__xqRefreshStage('periodic');if(n>=60)clearInterval(iv);},1000);})();
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
@@ -1128,7 +1129,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){var W=window.__xqLogicalW,H=window.__xqLogicalH;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1, /* v1.5.62 报逻辑750x1334+PR1,与design一致 */
+  getSystemInfoSync:function(){var W=window.__xqLogicalW,H=window.__xqLogicalH;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1, /* v1.5.65 报逻辑442x786+PR1,frame=442/design750 scale0.589字号补偿正常 */
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
@@ -1356,7 +1357,7 @@ var wxTarget={
   exitMiniProgram:function(){},
   updateShareMenu:function(o){o&&o.success&&o.success({});},
   createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
-  getMenuButtonBoundingClientRect:function(){return{top:0,left:750-153,right:750,bottom:54,width:153,height:54}; /* v1.5.62 design坐标胶囊153x54 */},
+  getMenuButtonBoundingClientRect:function(){var W=window.__xqLogicalW,cw=Math.round(W*153/750),ch=Math.round(W*54/750);return{top:0,left:W-cw,right:W,bottom:ch,width:cw,height:ch}; /* v1.5.65 胶囊按逻辑宽等比(442->90x32,真机量级) */},
   getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
   getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
 };

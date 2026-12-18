@@ -1305,6 +1305,27 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
     window.__xqApplyCardZoom(card);
     try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){} /* v1.5.60 缩放后焦点回guest,防点击落宿主 */
   };
+  /* v1.5.65 双击蓝色标题栏两档切换:默认尺寸(设置宽/主窗倍率,
+     默认442=100%) <-> 122%大尺寸(442*1.22=539)。已是大尺寸
+     (big标记或当前宽>=122%档,含滚轮放大过头)双击回默认;
+     小尺寸双击放大到122%。__xqSetCardSize统一锁9:16+按游戏区
+     高度限幅不超高,guest逻辑视口恒442只改CSS显示,缩放后
+     坐标恒换算点击仍命中。 */
+  window.__xqToggleCardBig=function(card,key){
+    if(!card)return 0;
+    const defW=(window.__xqWinSize?window.__xqWinSize(key||card.dataset.key).w:442)||442;
+    const bigW=Math.round(defW*1.22);
+    const curW=card.offsetWidth||defW;
+    let wantW;
+    if(card.dataset.big||curW>=bigW-2){delete card.dataset.big;wantW=defW;}
+    else{card.dataset.big='1';wantW=bigW;}
+    const w=window.__xqSetCardSize(card,wantW);
+    card.scrollIntoView({block:'nearest'});
+    window.__xqApplyCardZoom(card);
+    try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){}
+    console.log('[xq] dblclick toggle card '+curW+' -> '+w+' def='+defW+' big122='+bigW+' pct='+Math.round(w/442*100)+'%');
+    return w;
+  };
   const WHEEL_GUEST=function(on){
     if(!window.__xqWheel){
       var st={on:true,queue:[]};window.__xqWheel=st;
@@ -1503,7 +1524,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         card.querySelector('.grestart').onclick=(e)=>{e.stopPropagation();window.__xqRestartCard(card,a.key);};
         card.querySelector('.nm').textContent=acctName(a)+(a.serverId?' · '+srvDisp(a.serverId)+'服':'');
         card.querySelector('.gclose').onclick=(e)=>{e.stopPropagation();if(mainKey()===a.key){try{localStorage.removeItem('xq-main-window');}catch(_){}}closedKeys.add(a.key);openedKeys.delete(a.key);a.lit=false;views.delete(a.key);try{const w=card.querySelector('webview');if(w){w.stop&&w.stop();w.src='about:blank';w.remove();}}catch(_){}card.remove();const api=xq();if(api)api.toggle(a.key,false);window.renderStage();};
-        card.querySelector('.gh').title='双击放大 / 再双击恢复 · 滚轮缩放 · 自定义排序时拖标题栏换顺序';
+        card.querySelector('.gh').title='双击标题栏:放大到122% / 再双击回默认尺寸 · 滚轮缩放 · 自定义排序时拖标题栏换顺序';
         card.dataset.key=a.key;
         const __gh=card.querySelector('.gh');__gh.draggable=true;
         __gh.addEventListener('dragstart',e=>{if(uiSettings().winSort!=='custom'){e.preventDefault();return;}e.dataTransfer.setData('text/plain',a.key);});
@@ -1519,22 +1540,8 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
         requestAnimationFrame(zoomPct);
         card.querySelector('.gh').ondblclick=(e)=>{
           if(e.target.tagName==='BUTTON')return;
-          if(card.dataset.big){
-            delete card.dataset.big;
-            window.__xqSetCardSize(card,parseInt(card.dataset.prevW)||442);
-          }else{
-            card.dataset.big='1';
-            card.dataset.prevW=card.offsetWidth+'px';
-            card.dataset.prevH=card.offsetHeight+'px';
-            /* v1.5.51 双击等比放大:旧式宽=gh*0.62、高=gh 把卡片拉宽,
-               游戏画面左右黑边且触摸坐标按全宽换算偏移,点不了东西。
-               改按原卡片宽高比等比放大到贴合游戏区,无黑边、坐标1:1。 */
-            /* v1.5.59 双击放大到游戏区能容纳的最大9:16(按高度反算宽) */
-            const av=window.__xqStageAvail();
-            window.__xqSetCardSize(card,Math.min(av.w,Math.floor((av.h-34)*9/16)));
-          }
-          card.scrollIntoView({block:'nearest'});window.__xqApplyCardZoom(card);
-          try{const wv2=card.querySelector('webview');if(wv2)wv2.focus();}catch(_){}
+          e.preventDefault();
+          window.__xqToggleCardBig(card,a.key); /* v1.5.65 默认<->122%两档 */
         };
         const wv=document.createElement('webview');
         wv.setAttribute('partition','persist:acct-'+String(a.key).replace(/[^a-zA-Z0-9_-]/g,'_'));
