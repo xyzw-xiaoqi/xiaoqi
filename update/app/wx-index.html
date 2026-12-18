@@ -18,21 +18,11 @@ function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
    真实innerWidth/innerHeight+真实devicePixelRatio,触摸坐标1:1不换算,
    canvas后备=实际物理像素(inner x DPR,贴图质量调低时同比降)。 */
 window.__xqRealSize=function(){return{w:window.innerWidth||442,h:window.innerHeight||786};};
-/* v1.5.60 点击失效根因:resize后Cocos适配层cc.view frameSize仍是开窗
-   尺寸(舞台未更新),触摸转换按旧frame算,坐标整体偏移按钮全 miss。
-   双保险:(a)resize后强制刷新舞台(见__xqRefreshStage);
-   (b)触摸坐标按 frame/inner 比例补偿,frame已更新时比例=1不影响。 */
-window.__xqNormXY=function(x,y){
-  try{
-    var v=window.cc&&window.cc.view;
-    var fs=v&&v.getFrameSize&&v.getFrameSize();
-    if(fs&&fs.width>0&&fs.height>0&&window.innerWidth>0&&window.innerHeight>0&&
-       (Math.abs(fs.width-window.innerWidth)>2||Math.abs(fs.height-window.innerHeight)>2)){
-      return{x:x*fs.width/window.innerWidth,y:y*fs.height/window.innerHeight};
-    }
-  }catch(_){}
-  return{x:x,y:y};
-};
+/* v1.5.61 回退 v1.5.60 的触摸补偿+强制刷舞台(真机缩放后点击全失效):
+   wx 触摸坐标本就是窗口 CSS 像素,Cocos 适配层内部已按 frame/visible
+   换算;外部再按 frame/inner 预缩放=双重换算,frame 与 inner 不一致时
+   所有坐标整体偏移、按钮全 miss。坐标一律 1:1 原样透传,不做任何补偿。 */
+window.__xqNormXY=function(x,y){return{x:x,y:y};};
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
   /* 后备=实际物理像素;与Cocos自设值相同则不动,防重置GL画布 */
@@ -516,9 +506,18 @@ window.__xqApplyOpt=function(cfg,why){
       var __dpr=window.devicePixelRatio||1;
       var wantW=Math.max(120,Math.round((window.innerWidth||cv.clientWidth)*__dpr*q/100));
       var wantH=Math.max(200,Math.round((window.innerHeight||cv.clientHeight)*__dpr*q/100));
+      /* v1.5.61 cc.view 就绪后 canvas 后备归 Cocos 自己管(与
+         __xqSetRenderWidth 同规矩):此前这里无条件改 cv.width,
+         opt 下发/重试定时器在缩放后触发就会重置 GL 画布、与
+         cc.view viewport 脱节。只在 cc 未就绪时预设。 */
+      var __ccOwns=!!(window.cc&&window.cc.view&&window.cc.view.getFrameSize);
       if(Math.abs(cv.width-wantW)>4||Math.abs(cv.height-wantH)>4){
-        cv.width=wantW;cv.height=wantH;st.appliedQ=q;
-        log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+__dpr+' q='+q);
+        if(__ccOwns){
+          log('opt texture skip cc-owns-canvas q='+q+' canvas='+cv.width+'x'+cv.height+' want='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight);
+        }else{
+          cv.width=wantW;cv.height=wantH;st.appliedQ=q;
+          log('opt texture canvas='+wantW+'x'+wantH+' css='+cv.clientWidth+'x'+cv.clientHeight+' dpr='+__dpr+' q='+q);
+        }
       }else st.appliedQ=q;
     }
   }catch(e){log('opt texture err '+e);}
@@ -624,46 +623,37 @@ setInterval(function(){
   var o=window.__xqOpt;
   if(o&&o.hideChat)try{window.__xqOptStats.chatHidden=xqHideChat(true);}catch(_){}
 },600);
-/* v1.5.60 resize后强制刷新Cocos/FairyGUI舞台:适配层不一定监听
-   onWindowResize更新frame,舞台尺寸停在开窗值导致触摸转换偏移、
-   点击全没反应。防抖后:setFrameSize(真实inner)+重设设计分辨率
-   (触发scale/viewport重算)+FairyGUI GRoot重设内容缩放,并打日志
-   对照frame/visible/scale,真机可查。 */
-window.__xqRefreshStage=function(why){
+/* v1.5.61 resize 只观察不干预:回退 v1.5.60 的 setFrameSize+
+   setDesignResolutionSize+FairyGUI setContentScaleFactor 强制刷舞台。
+   外部重设设计分辨率/内容缩放会让 Cocos/FairyGUI 按当时(可能未更新的)
+   visible 重算舞台缩放,触摸命中整体错位。原生 resize 事件本身已通知
+   Cocos/wx onWindowResize,让引擎自己适配;这里只打诊断日志对照
+   inner/frame/visible/design/scale/canvas,真机可查哪一层没跟上。 */
+window.__xqStageInfo=function(){
+  var info='inner='+window.innerWidth+'x'+window.innerHeight+' dpr='+(window.devicePixelRatio||1);
   try{
+    var cv=document.getElementById('GameCanvas');
+    info+=' canvas='+(cv?cv.width+'x'+cv.height:'?')+' css='+(cv?cv.clientWidth+'x'+cv.clientHeight:'?');
     var v=window.cc&&window.cc.view;
-    if(!v)return 'no-cc-view';
-    var W=window.innerWidth||442,H=window.innerHeight||786;
-    var fs0=v.getFrameSize&&v.getFrameSize();
-    var dr=v.getDesignResolutionSize&&v.getDesignResolutionSize();
-    if(v.setFrameSize&&( !fs0||Math.abs(fs0.width-W)>1||Math.abs(fs0.height-H)>1)){
-      try{v.setFrameSize(W,H);}catch(e){log('refresh setFrameSize err '+e);}
-    }
-    if(dr&&dr.width>0&&v.setDesignResolutionSize){
-      var pol=null;
-      try{pol=v.getResolutionPolicy?v.getResolutionPolicy():null;}catch(_){}
-      try{v.setDesignResolutionSize(dr.width,dr.height,
-        pol!==null&&pol!==undefined?pol:(window.cc.ResolutionPolicy?window.cc.ResolutionPolicy.SHOW_ALL:0));}
-      catch(e){log('refresh setDesignResolution err '+e);}
-    }
-    try{
-      var fg=window.fgui;
-      if(fg&&fg.GRoot&&fg.GRoot.inst&&fg.GRoot.inst.setContentScaleFactor&&dr&&dr.width>0){
-        fg.GRoot.inst.setContentScaleFactor(dr.width,dr.height);
-      }
-    }catch(e){log('refresh fgui err '+e);}
-    var fs=v.getFrameSize&&v.getFrameSize();
-    var vs=v.getVisibleSize&&v.getVisibleSize();
-    var msg='refreshStage '+(why||'')+' inner='+W+'x'+H+
-      ' frame='+(fs?Math.round(fs.width)+'x'+Math.round(fs.height):'?')+
-      ' visible='+(vs?Math.round(vs.width)+'x'+Math.round(vs.height):'?')+
-      ' design='+(dr?Math.round(dr.width)+'x'+Math.round(dr.height):'?')+
-      ' scaleX='+(v.getScaleX?Number(v.getScaleX()).toFixed(3):'?')+
-      ' scaleY='+(v.getScaleY?Number(v.getScaleY()).toFixed(3):'?')+
-      ' touchCbs='+(typeof touchCbs!=='undefined'?touchCbs.start.length:'?');
-    log(msg);
-    return msg;
-  }catch(e){log('refreshStage err '+e);return 'err '+e;}
+    if(v){
+      var fs=v.getFrameSize&&v.getFrameSize();
+      var vs=v.getVisibleSize&&v.getVisibleSize();
+      var dr=v.getDesignResolutionSize&&v.getDesignResolutionSize();
+      info+=' frame='+(fs?Math.round(fs.width)+'x'+Math.round(fs.height):'?')+
+        ' visible='+(vs?Math.round(vs.width)+'x'+Math.round(vs.height):'?')+
+        ' design='+(dr?Math.round(dr.width)+'x'+Math.round(dr.height):'?')+
+        ' scaleX='+(v.getScaleX?Number(v.getScaleX()).toFixed(3):'?')+
+        ' scaleY='+(v.getScaleY?Number(v.getScaleY()).toFixed(3):'?');
+    }else info+=' frame=? visible=? design=?';
+  }catch(e){info+=' stageErr='+e;}
+  info+=' touchCbs='+(typeof touchCbs!=='undefined'?
+    touchCbs.start.length+'/'+touchCbs.move.length+'/'+touchCbs.end.length:'?');
+  return info;
+};
+window.__xqRefreshStage=function(why){
+  var msg='stage '+(why||'')+' '+window.__xqStageInfo();
+  log(msg);
+  return msg;
 };
 (function(){
   var timer=null;
@@ -671,10 +661,13 @@ window.__xqRefreshStage=function(why){
     if(timer)clearTimeout(timer);
     timer=setTimeout(function(){
       timer=null;
-      window.__xqRefreshStage('resize');
-      log('resize inner='+window.innerWidth+'x'+window.innerHeight+
-        ' dpr='+(window.devicePixelRatio||1));
-    },150);
+      window.__xqRefreshStage('resize-settled');
+      /* 缩放后焦点回 guest canvas,防点击落到宿主/无焦点窗 */
+      try{var cv=document.getElementById('GameCanvas');
+        if(cv&&cv.focus)cv.focus({preventScroll:true});}catch(_){}
+      log('resize focus hasFocus='+(document.hasFocus&&document.hasFocus())+
+        ' active='+((document.activeElement&&(document.activeElement.id||document.activeElement.tagName))||'?'));
+    },250);
   });
 })();
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
@@ -792,8 +785,38 @@ function touchList(e){
   return out;
 }
 var touchCbs={start:[],move:[],end:[],cancel:[]};
-function fireTouchCbs(type,x,y){
-  var n=window.__xqNormXY(x,y);x=n.x;y=n.y;
+/* v1.5.61 触摸诊断日志:区分三层——win-down 没出现=事件没进 guest
+   (宿主遮罩/焦点问题);win-down 有但 canvas-cb 没有=guest 内有覆盖层
+   挡住 canvas 或游戏没注册回调(cbs=0);两者都有但游戏没反应=
+   坐标/舞台换算问题(对照日志里的 inner/frame/visible)。 */
+window.__xqTouchStats={seq:0,winDown:0,winUp:0,cbStart:0,cbMove:0,cbEnd:0,synth:0};
+function xqTouchLog(kind,x,y,extra){
+  var st=window.__xqTouchStats;st.seq++;
+  log('touch '+kind+' seq='+st.seq+' x='+Math.round(x)+' y='+Math.round(y)+
+    ' '+window.__xqStageInfo()+
+    ' counts=win'+st.winDown+'/'+st.winUp+' cb'+st.cbStart+'/'+st.cbMove+'/'+st.cbEnd+
+    ' synth='+st.synth+(extra?' '+extra:''));
+}
+(function(){
+  try{canvas.tabIndex=0;}catch(_){}
+  window.addEventListener('mousedown',function(e){
+    if(e.__xqSynthetic)return;
+    window.__xqTouchStats.winDown++;
+    var t=e.target;
+    xqTouchLog('win-down',e.clientX,e.clientY,
+      'button='+e.button+' target='+((t&&(t.id||t.tagName))||'?'));
+  },{capture:true,passive:true});
+  window.addEventListener('mouseup',function(e){
+    if(e.__xqSynthetic)return;
+    window.__xqTouchStats.winUp++;
+    xqTouchLog('win-up',e.clientX,e.clientY,'button='+e.button);
+  },{capture:true,passive:true});
+})();
+function fireTouchCbs(type,x,y,src){
+  var st=window.__xqTouchStats;
+  if(type==='start'){st.synth++;
+    if(st.synth===1||st.synth%100===0)
+      xqTouchLog('synth-start',x,y,'src='+(src||'synth'));}
   var t={identifier:0,clientX:x,clientY:y,pageX:x,pageY:y,screenX:x,screenY:y};
   var ev={type:'touch'+type,timeStamp:Date.now(),touches:type==='end'||type==='cancel'?[]:[t],changedTouches:[t]};
   (touchCbs[type]||[]).slice().forEach(function(cb){try{cb(ev);}catch(err){log('touch cb err '+err);}});
@@ -808,6 +831,12 @@ function onTouch(type,cb){
       /* 右键只作连点开关，不当游戏触摸 */
       if(ev.indexOf('mouse')===0&&(e.button===2||(type==='move'&&(e.buttons&2)&&!(e.buttons&1))))return;
       var changed=touchList(e);
+      var st=window.__xqTouchStats;
+      if(type==='start'){st.cbStart++;
+        xqTouchLog('canvas-cb-start',changed[0].clientX,changed[0].clientY,'ev='+ev);}
+      else if(type==='end'){st.cbEnd++;
+        xqTouchLog('canvas-cb-end',changed[0].clientX,changed[0].clientY,'ev='+ev);}
+      else if(type==='move')st.cbMove++;
       cb({type:'touch'+type,timeStamp:e.timeStamp,touches:type==='end'||type==='cancel'?[]:changed,changedTouches:changed});
     },{passive:false});
   });
@@ -824,9 +853,9 @@ try{var rcSaved=JSON.parse(localStorage.getItem('xq-rightclick')||'null');if(rcS
     /* 直接调游戏注册的 wx 触摸回调（与真手指同路），合成鼠标事件会被
        Cocos 适配层按 isTrusted/按钮状态过滤，实测无效。start/end 间隔一帧，
        避免同 tick 起落被按钮逻辑当无效点击丢弃。 */
-    fireTouchCbs('start',pos.x,pos.y);
+    fireTouchCbs('start',pos.x,pos.y,'rightclick');
     var p={x:pos.x,y:pos.y};
-    upTimer=setTimeout(function(){fireTouchCbs('end',p.x,p.y);},16);
+    upTimer=setTimeout(function(){fireTouchCbs('end',p.x,p.y,'rightclick');},16);
     /* 兜底：若游戏没注册 wx 触摸回调（走 DOM 事件），补发合成鼠标 */
     if(!touchCbs.start.length){
       ['mousedown','mouseup'].forEach(function(t){
@@ -869,9 +898,9 @@ window.__xqSyncApply=function(list){
   var n=0;
   list.forEach(function(ev){
     var x=r.left+ev.x*r.width,y=r.top+ev.y*r.height;
-    if(ev.t==='mousedown')fireTouchCbs('start',x,y);
-    else if(ev.t==='mousemove')fireTouchCbs('move',x,y);
-    else if(ev.t==='mouseup')fireTouchCbs('end',x,y);
+    if(ev.t==='mousedown')fireTouchCbs('start',x,y,'sync');
+    else if(ev.t==='mousemove')fireTouchCbs('move',x,y,'sync');
+    else if(ev.t==='mouseup')fireTouchCbs('end',x,y,'sync');
     else if(ev.t==='wheel'){
       var we=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:ev.dy||0,clientX:x,clientY:y});
       we.__xqSynthetic=true;canvas.dispatchEvent(we);

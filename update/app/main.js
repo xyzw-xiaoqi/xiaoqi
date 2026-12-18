@@ -457,7 +457,34 @@ ipcMain.handle('open-external', (_e, cfg) => {
     },
   });
   ext.__xqBaseW=w;ext.__xqBaseH=h; /* v1.5.58 真实尺寸 */
-  ext.on('resize',()=>{try{const c=ext.getContentBounds();const _a=screen.getPrimaryDisplay().workArea;const _mw=Math.max(240,Math.min(_a.width,Math.floor((_a.height-40)*9/16)));const fw=Math.max(240,Math.min(c.width,_mw));const wantH=Math.round(fw*16/9);if((Math.abs(c.height-wantH)>2||fw!==c.width)&&!ext.__xqFixing){ext.__xqFixing=1;ext.setContentSize(fw,wantH);ext.__xqFixing=0;}(()=>{const _z=ext.webContents.getZoomFactor?ext.webContents.getZoomFactor():1;if(Math.abs(_z-1)>0.001)ext.webContents.setZoomFactor(1);})();if(Math.abs(c.width-(ext.__xqLastRenderW||0))>=8){ext.__xqLastRenderW=c.width;ext.webContents.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+c.width+')').catch(()=>{});}}catch(_){ext.__xqFixing=0;}});
+  /* v1.5.61 外部窗 resize 只在停稳300ms后纠正一次:此前每次resize都
+     setContentSize+下发改canvas,与setAspectRatio(9/16,含标题栏时内容
+     比并非9:16)互相打架,guest收到一串resize。原生拖拽期间不干预,
+     让Cocos随原生resize自适配;停稳后限幅+焦点回guest+日志。 */
+  ext.on('resize',()=>{
+    clearTimeout(ext.__xqResizeT);
+    ext.__xqResizeT=setTimeout(()=>{
+      try{
+        if(ext.isDestroyed())return;
+        const c=ext.getContentBounds();
+        const _a=screen.getPrimaryDisplay().workArea;
+        const _mw=Math.max(240,Math.min(_a.width,Math.floor((_a.height-40)*9/16)));
+        const fw=Math.max(240,Math.min(c.width,_mw));
+        const wantH=Math.round(fw*16/9);
+        if(Math.abs(c.height-wantH)>2||fw!==c.width){
+          ext.setContentSize(fw,wantH);
+          xqLog('external resize settled fix '+c.width+'x'+c.height+' -> '+fw+'x'+wantH);
+        }else{
+          xqLog('external resize settled size='+c.width+'x'+c.height);
+        }
+        const _b=ext.getBounds(),_c=ext.getContentBounds();
+        try{ext.setAspectRatio(_c.width/(_c.height+Math.max(0,_b.height-_c.height)));}catch(_){}
+        try{const _z=ext.webContents.getZoomFactor?ext.webContents.getZoomFactor():1;
+          if(Math.abs(_z-1)>0.001)ext.webContents.setZoomFactor(1);}catch(_){}
+        try{ext.webContents.focus();}catch(_){}
+      }catch(_){}
+    },300);
+  });
   externalWins.set(key, ext);
   try { // 外部窗同分区也要补 CORS 放行头（内部 webview 那条只管 webview）
     const ses = ext.webContents.session;
@@ -473,7 +500,9 @@ ipcMain.handle('open-external', (_e, cfg) => {
       });
     }
   } catch (_) {}
-  try { ext.setAspectRatio(9 / 16); } catch (_) {} /* v1.5.58 锁9:16 */
+  try { const _b=ext.getBounds(),_c=ext.getContentBounds();
+    ext.setAspectRatio(_c.width/(_c.height+Math.max(0,_b.height-_c.height))); } catch (_) {}
+  /* v1.5.61 aspect含标题栏高度:纯9/16会让内容比偏离9:16,再被resize纠正打架 */
   let navs = 0;
   ext.webContents.on('will-navigate', (e, u) => {
     navs++; if (navs > 1 || String(u).includes('[object')) e.preventDefault();

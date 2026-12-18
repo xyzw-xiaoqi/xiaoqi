@@ -100,7 +100,7 @@ label.sw .desk{margin-left:auto}
 .ctl select,.ctl input[type=text]{flex:1;padding:6px;border:1px solid #cfd9e6;border-radius:6px;min-width:0}
 input[type=time]{padding:6px;border:1px solid #cfd9e6;border-radius:8px;font-size:15px}
 textarea{width:100%;border:1px solid #cfd9e6;border-radius:8px;padding:8px;font-size:13px}
-#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:99;max-width:92vw;text-align:center}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:99;max-width:92vw;text-align:center}
 .modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:50}
 .modal .box{background:#fff;border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto;padding:18px}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{flex:1;white-space:nowrap}
@@ -1257,18 +1257,42 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
       if(wv&&wv.setZoomFactor){
         try{const z=wv.getZoomFactor?wv.getZoomFactor():1;if(Math.abs(z-1)>0.001)wv.setZoomFactor(1);}catch(_){}
       }
-      if(wv&&Math.abs(curW-(Number(card.dataset.lastRenderW)||0))>=8){
-        card.dataset.lastRenderW=curW;
-        try{wv.executeJavaScript('window.__xqSetRenderWidth&&window.__xqSetRenderWidth('+curW+')');}catch(_){}
-      }
+      /* v1.5.61 不再向 guest 下发 __xqSetRenderWidth:canvas 后备归
+         Cocos 自己管,宿主只改卡片真实尺寸让 guest 原生 resize。 */
       const zp=card.querySelector('.zoomPct');if(zp)zp.textContent=Math.round(curW/442*100)+'%';
     }catch(_){try{delete card.dataset.xqFixing;}catch(__){}}
   };
-  /* 主窗大小变化时所有卡片重新限幅,防超高截断 */
+  /* v1.5.61 拖拽改大小期间不干预:ResizeObserver 只排队,停稳250ms后
+     才限幅回9:16+焦点回guest。此前RO每帧同步snap卡片尺寸与原生拖拽
+     打架,guest收到一串resize,缩放后点击失效嫌疑之一。 */
+  window.__xqCardResizeSettled=function(card){
+    if(!card)return;
+    clearTimeout(card.__xqSettleT);
+    card.__xqSettleT=setTimeout(()=>{
+      const before=card.offsetWidth+'x'+card.offsetHeight;
+      window.__xqApplyCardZoom(card);
+      const after=card.offsetWidth+'x'+card.offsetHeight;
+      if(card.dataset.xqSettledSize!==after){
+        card.dataset.xqSettledSize=after;
+        console.log('[xq] card resize settled '+before+' -> '+after);
+      }
+      const ae=document.activeElement;
+      const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName||'');
+      if(!typing&&window.__xqLastCard===card){
+        try{const wv=card.querySelector('webview');if(wv)wv.focus();}catch(_){}
+      }
+    },250);
+  };
+  /* 主窗大小变化时所有卡片重新限幅,防超高截断;停稳后焦点回最后用的guest */
   let __xqResizeT=null;
   window.addEventListener('resize',()=>{
     clearTimeout(__xqResizeT);
-    __xqResizeT=setTimeout(()=>{try{views.forEach(c=>window.__xqApplyCardZoom(c));}catch(_){}},120);
+    __xqResizeT=setTimeout(()=>{try{views.forEach(c=>window.__xqApplyCardZoom(c));
+      const ae=document.activeElement;
+      const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName||'');
+      if(!typing&&window.__xqLastCard){
+        const wv=window.__xqLastCard.querySelector('webview');if(wv)wv.focus();}
+    }catch(_){}},200);
   });
   window.__xqZoomCard=function(card,deltaY){
     if(!card||!deltaY)return;
@@ -1522,6 +1546,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           navCount++;
           if(navCount>1||String(e.url).includes('[object')){e.preventDefault();}
         });
+        wv.addEventListener('focus',()=>{window.__xqLastCard=card;});
         wv.addEventListener('did-start-loading',()=>{window.__xqApplyCardZoom(card);}); /* v1.5.58 加载前清旧zoom+锁9:16 */
         wv.addEventListener('dom-ready',()=>{window.__xqApplyCardZoom(card);try{wv.setAudioMuted(uiSettings().mute!==false);}catch(_){}try{wv.focus();}catch(_){}if(window.__xqPushRC)window.__xqPushRC(wv);if(window.__xqPushOpt)window.__xqPushOpt(wv);syncInject(wv,mainKey()===a.key);wheelInject(wv);paintCrowns();});
         // 同源传 bin：启动前 fragment 传入，游戏只加载一次，不再注入后 reload
@@ -1537,7 +1562,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
           wv.src=src;
         })();
         card.appendChild(wv);
-        new ResizeObserver(()=>{window.__xqApplyCardZoom(card); /* v1.5.58 真实尺寸锁9:16纠正 */
+        new ResizeObserver(()=>{window.__xqCardResizeSettled(card); /* v1.5.61 停稳后才纠正9:16,不与拖拽打架 */
           const all=JSON.parse(localStorage.getItem('xq-winsize')||'{}');
           all[a.key]={w:card.offsetWidth,h:Math.max(200,card.offsetHeight-34)};
           localStorage.setItem('xq-winsize',JSON.stringify(all));}).observe(card);
