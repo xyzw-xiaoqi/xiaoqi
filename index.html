@@ -1417,7 +1417,15 @@ class Agent{
       if(idx<0&&this.noReplyWaiters.length)idx=0;
       const w=idx>=0?this.noReplyWaiters.splice(idx,1)[0]:null;
       if(w){clearTimeout(w.timer);
-        w.resolve({cmd:w.cmd,code:res.code,error:res.error,body:res.body,synced:true});}
+        w.resolve({cmd:w.cmd,code:res.code,error:res.error,body:res.body,synced:true});return;}
+      /* 灯神扫荡可能只回 syncresp/syncrewardresp、没有 genie_sweepresp：
+         按请求序号匹配 pending，否则 send() 永远等不到回执直到超时（2026-12-19 00:07 实测）。 */
+      const gq=this.pending.get("genie_sweep");
+      if(gq&&gq.length){
+        const gi=gq.findIndex(item=>item.reqSeq===Number(res.seq));
+        if(gi>=0){const gp=gq.splice(gi,1)[0];if(!gq.length)this.pending.delete("genie_sweep");
+          clearTimeout(gp.timer);gp.resolve(res);return;}
+      }
       return;
     }
     for(let i=0;i<this.pushWaiters.length;i++){
@@ -1450,9 +1458,10 @@ class Agent{
       }
     }
   }
-  send(cmd,body,timeoutMs){
+  send(cmd,body,timeoutMs,opts){
     body=body||{};timeoutMs=timeoutMs||12000;
-    if(this.sendCapMs)timeoutMs=Math.min(timeoutMs,this.sendCapMs);
+    /* opts.noCap：慢指令（如灯神扫荡）不被单条 3.5s 上限截断 */
+    if(this.sendCapMs&&!(opts&&opts.noCap))timeoutMs=Math.min(timeoutMs,this.sendCapMs);
     const key=cmd.toLowerCase();
     return new Promise((resolve,reject)=>{
       if(!this.connected){reject(new Error("还没连上游戏服务器"));return;}
@@ -3228,19 +3237,39 @@ async function runGenie(agent,role){
   const weekday=dailyTime?new Date((dailyTime+8*3600)*1000).getUTCDay():new Date().getDay();
   if(weekday===1&&CFG.daily.genieMondayExtraId&&!ids.includes(CFG.daily.genieMondayExtraId))ids.push(CFG.daily.genieMondayExtraId); // 周一深海灯神（配置）
   let swept=0,skipped=0,failed=0;
+  /* 回执超时不等于没扫成：回读角色统计确认，避免误报失败/重复扫 */
+  const verifySwept=async(genieId)=>{
+    try{const fresh=await readRole(agent);
+      const st=fresh.statisticsTime||{};
+      return Number(st["genie:daily:free:"+genieId]||0)>=dayStart;
+    }catch(_){return false;}
+  };
   for(const genieId of ids){
     throwIfStopped();
     const key="genie:daily:free:"+genieId;
     if(Number(statisticsTime[key]||0)>=dayStart){log(names[genieId]+"今天已免费扫荡过，跳过。");skipped++;continue;}
-    try{
-      const params=genieId===5?{genieId,sweepCnt:1}:{genieId};
-      await agent.send("genie_sweep",params,8000);
-      swept++;log(names[genieId]+"免费扫荡完成。","ok");
-    }catch(e){
-      if(/已|次数|上限|不足|未开启|没有可/.test(e.message)){skipped++;log(names[genieId]+"今天已扫过/不可扫，跳过（"+e.message+"）。");}
-      else{failed++;log(names[genieId]+"扫荡失败（继续下一个国家）："+e.message,"warn");}
+    const params=genieId===5?{genieId,sweepCnt:1}:{genieId};
+    let done=false,lastErr=null;
+    for(let attempt=1;attempt<=2&&!done;attempt++){
+      try{
+        /* 扫荡回执慢且可能只回 sync：等 12s 且不被 3.5s 单条上限截断 */
+        await agent.send("genie_sweep",params,12000,{noCap:true});
+        done=true;swept++;log(names[genieId]+"免费扫荡完成。","ok");
+      }catch(e){
+        lastErr=e;
+        if(e.timeout){
+          if(await verifySwept(genieId)){done=true;swept++;
+            log(names[genieId]+"回执超时，但回读确认今天已扫荡完成。","ok");break;}
+          if(attempt<2){log(names[genieId]+"回执超时且回读未扫成，重试一次…","warn");await sleep(800);continue;}
+        }
+        break;
+      }
     }
-    await sleep(120);
+    if(!done&&lastErr){
+      if(/已|次数|上限|不足|未开启|没有可/.test(lastErr.message)){skipped++;log(names[genieId]+"今天已扫过/不可扫，跳过（"+lastErr.message+"）。");}
+      else{failed++;log(names[genieId]+"扫荡失败（继续下一个国家）："+lastErr.message,"warn");}
+    }
+    await sleep(500);
   }
   const buyKey="genie:sweep:buy";
   const claimed=Number(statisticsTime[buyKey]||0)>=dayStart?Number(statistics[buyKey]||0):0;
@@ -5849,6 +5878,6 @@ async function init(){
 init();
 </script>
 <script>/* 版本检查：微信缓存旧版时自动跳新版，避免排版旧版重叠 */
-(function(){var V="20261217h";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
+(function(){var V="20261219a";try{fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){t=(t||"").trim();if(t&&t!==V&&sessionStorage.getItem("xq-ver")!==t){sessionStorage.setItem("xq-ver",t);location.replace(location.pathname+"?v="+encodeURIComponent(t));}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
