@@ -9,7 +9,7 @@
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
-/* v1.5.62 固定逻辑视口=design 750x1334(根因修复):
+/* v1.5.63 固定逻辑视口=design 750x1334(根因修复):
    v1.5.61 真机日志 inner=541x962 canvas=541x962 design=750x1334
    frame=541x962 visible=750x1334 scale=0.721:舞台按750排、显示缩
    0.721,触摸进Cocos后还要再除scale,任一层(frame/viewportRect/
@@ -712,6 +712,9 @@ window.__xqRefreshStage=function(why){
     },250);
   });
 })();
+/* v1.5.63 首次进游戏无resize,frame可能停在真实CSS尺寸(90%=398宽),
+   归一化坐标再除scale二次放大偏出同意按钮。周期纠正+点击前纠正。 */
+(function(){var n=0;var iv=setInterval(function(){n++;if(window.__xqRefreshStage)window.__xqRefreshStage('periodic');if(n>=60)clearInterval(iv);},1000);})();
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
    拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */
@@ -855,6 +858,7 @@ function xqTouchLog(kind,x,y,extra){
   },{capture:true,passive:true});
 })();
 function fireTouchCbs(type,x,y,src){
+  if(window.__xqRefreshStage)window.__xqRefreshStage('pre-touch');
   var __n=window.__xqNormXY(x,y);x=__n.x;y=__n.y; /* v1.5.62 真实CSS->design */
   var st=window.__xqTouchStats;
   if(type==='start'){st.synth++;
@@ -873,6 +877,7 @@ function onTouch(type,cb){
       if(ev.indexOf('mouse')===0&&type==='move'&&!e.buttons)return;
       /* 右键只作连点开关，不当游戏触摸 */
       if(ev.indexOf('mouse')===0&&(e.button===2||(type==='move'&&(e.buttons&2)&&!(e.buttons&1))))return;
+      if(window.__xqRefreshStage)window.__xqRefreshStage('pre-touch');
       var changed=touchList(e);
       var st=window.__xqTouchStats;
       if(type==='start'){st.cbStart++;
