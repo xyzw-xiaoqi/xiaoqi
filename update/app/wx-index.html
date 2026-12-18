@@ -731,13 +731,15 @@ window.__xqBoostSmallText=function(){
   var boosted=0,samples=[];
   function isNumText(t){
     t=String(t||'').trim();if(!t||t.length>24)return false;
-    return /[0-9]/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力第关层排名倒计时HPxX\s]+$/.test(t);
+    /* v1.5.68 血条HP数字不放大(628.2亿HP被误放大挤血条) */
+    if(/HP/i.test(t))return false;
+    return /[0-9]/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力第关层排名倒计时xX\s]+$/.test(t);
   }
   function boostLabel(c){
     try{
       var t=c.string!==undefined?c.string:(c._string!==undefined?c._string:c.text);
       var fs=Number(c.fontSize||c._fontSize||0);
-      if(!fs||fs>26||!isNumText(t))return;
+      if(!fs||fs>38||!isNumText(t))return; /* v1.5.68 顶部资源字号>26漏扫,上限38 */
       if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
       var want=Math.round(c.__xqOrigFont*1.7);
       if(Math.abs(fs-want)>0.5){c.fontSize=want;
@@ -750,7 +752,7 @@ window.__xqBoostSmallText=function(){
     try{
       var tf=g._textFormat||g.textFormat;
       var t=g._text!==undefined?g._text:g.text;
-      if(tf&&typeof tf.size==='number'&&tf.size<=26&&isNumText(t)){
+      if(tf&&typeof tf.size==='number'&&tf.size<=38&&isNumText(t)){
         if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
         var want=Math.round(g.__xqOrigFont*1.7);
         if(Math.abs(tf.size-want)>0.5){tf.size=want;

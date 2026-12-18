@@ -1106,7 +1106,7 @@ renderGroups();renderSchemes();renderProxies();renderLS();renderEx();renderSD();
   setInterval(syncSettings,3000);setTimeout(syncSettings,800);
   window.xqDesktop.onTimer(()=>{const b=document.getElementById('btnRun');if(b)b.click();});
   const ub=document.createElement('button');ub.className='btn sm';ub.style.cssText='position:fixed;left:10px;bottom:10px;z-index:999';
-  ub.textContent='检查更新';ub.onclick=async()=>{ub.textContent='检查中…';try{await window.xqDesktop.checkUpdate();}catch(_){}ub.textContent='检查更新';};
+  ub.textContent='v1.5.68 检查更新';ub.onclick=async()=>{ub.textContent='检查中…';try{await window.xqDesktop.checkUpdate();}catch(_){}ub.textContent='v1.5.68 检查更新';};
   document.body.appendChild(ub);
   if(window.xqDesktop.appVersion)window.xqDesktop.appVersion().then(v=>{ub.textContent='v'+v+' 检查更新';}).catch(()=>{});
   // 去掉网页版说明文字
