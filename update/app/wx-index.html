@@ -3,37 +3,64 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>咸鱼之王</title>
 <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
-#GameCanvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
-<body><canvas id="GameCanvas" width="442" height="786"></canvas>
+#GameCanvas{display:block;position:absolute;left:0;top:0;width:100%!important;height:100%!important;touch-action:none}</style></head>
+<body><canvas id="GameCanvas" width="750" height="1334"></canvas>
 <script>
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
-/* v1.5.58 真实视口(照开源参考 w1249178256/xyzw_web_helper 多开iframe):
-   此前恒报750x1322(v1.5.57)+guest zoom+触摸归一化是根因:顶部UI按伪造
-   逻辑窗宽缩放,资源药丸只占约10%窗宽、数字小挤(正常版约25%),缩放后
-   点击还要靠换算易偏移。改真实尺寸:guest视口=卡片实际尺寸锁9:16
-   (默认442x786,逻辑宽400级),无guest zoom(仅清旧版zoom到1),放大缩小
-   改webview真实宽高让Cocos自己适配;getSystemInfoSync/onWindowResize报
-   真实innerWidth/innerHeight+真实devicePixelRatio,触摸坐标1:1不换算,
-   canvas后备=实际物理像素(inner x DPR,贴图质量调低时同比降)。 */
-window.__xqRealSize=function(){return{w:window.innerWidth||442,h:window.innerHeight||786};};
-/* v1.5.61 回退 v1.5.60 的触摸补偿+强制刷舞台(真机缩放后点击全失效):
-   wx 触摸坐标本就是窗口 CSS 像素,Cocos 适配层内部已按 frame/visible
-   换算;外部再按 frame/inner 预缩放=双重换算,frame 与 inner 不一致时
-   所有坐标整体偏移、按钮全 miss。坐标一律 1:1 原样透传,不做任何补偿。 */
-window.__xqNormXY=function(x,y){return{x:x,y:y};};
+/* v1.5.62 固定逻辑视口=design 750x1334(根因修复):
+   v1.5.61 真机日志 inner=541x962 canvas=541x962 design=750x1334
+   frame=541x962 visible=750x1334 scale=0.721:舞台按750排、显示缩
+   0.721,触摸进Cocos后还要再除scale,任一层(frame/viewportRect/
+   GRoot/DPR)在resize后没跟上就整体偏移、点击无反应,数字也随
+   0.721缩水。改法:guest逻辑视口恒为750x1334(=design,scale恒1,
+   visible恒750,GRoot恒750),卡片缩放只改canvas的CSS显示尺寸
+   (100%铺满),引擎不再参与resize适配、布局恒定、数字随卡片
+   等比放大(照参考管理器442->560只是等比放大)。wx报750x1334+
+   pixelRatio=1,window.innerWidth/innerHeight/devicePixelRatio
+   影子覆盖为逻辑值(Replaceable属性),真实CSS尺寸走
+   documentElement.clientWidth;触摸坐标按750/画布CSS宽换算到
+   design坐标再进wx回调,Cocos换算=(1*x)/1恒等,命中与卡片
+   尺寸无关。 */
+window.__xqLogicalW=750;window.__xqLogicalH=1334;
+window.__xqRealSize=function(){
+  var de=document.documentElement;
+  var w=(de&&de.clientWidth)||0,h=(de&&de.clientHeight)||0;
+  if(!w||!h){var cv=document.getElementById('GameCanvas');
+    if(cv){w=cv.clientWidth||w;h=cv.clientHeight||h;}}
+  return{w:w||442,h:h||786};};
+window.__xqNormXY=function(x,y){
+  var cv=document.getElementById('GameCanvas');
+  var r=cv&&cv.getBoundingClientRect?cv.getBoundingClientRect():null;
+  var rw=(r&&r.width)||window.__xqRealSize().w;
+  var rh=(r&&r.height)||window.__xqRealSize().h;
+  var lx=r?r.left:0,ly=r?r.top:0;
+  return{x:(x-lx)*window.__xqLogicalW/rw,
+         y:(y-ly)*window.__xqLogicalH/rh};};
+window.__xqShadowOk=false;
+try{
+  Object.defineProperty(window,'innerWidth',{configurable:true,
+    get:function(){return window.__xqLogicalW;}});
+  Object.defineProperty(window,'innerHeight',{configurable:true,
+    get:function(){return window.__xqLogicalH;}});
+  Object.defineProperty(window,'devicePixelRatio',{configurable:true,
+    get:function(){return 1;}});
+  window.__xqShadowOk=(window.innerWidth===750&&window.innerHeight===1334);
+}catch(e){log('logical viewport shadow fail '+e);}
+try{Object.defineProperty(window,'screen',{configurable:true,
+  value:{width:750,height:1334,availWidth:750,availHeight:1334,
+         colorDepth:24,pixelDepth:24}});}catch(_){}
+log('logical viewport 750x1334 shadow='+window.__xqShadowOk+
+    ' real='+window.__xqRealSize().w+'x'+window.__xqRealSize().h);
 window.__xqRenderW=0;
 window.__xqSetRenderWidth=function(w){
-  /* 后备=实际物理像素;与Cocos自设值相同则不动,防重置GL画布 */
+  /* 后备=逻辑像素750x1334(贴图质量调低时同比降),CSS铺满卡片;
+     cc.view就绪后canvas后备归Cocos自己管,只在cc未就绪时预设。 */
   var q=Math.max(10,Math.min(100,Number((window.__xqOpt||{}).textureQ)||100));
-  var dpr=window.devicePixelRatio||1;
-  var wantW=Math.max(120,Math.round((window.innerWidth||w||442)*dpr*q/100));
-  var wantH=Math.max(200,Math.round((window.innerHeight||786)*dpr*q/100));
+  var wantW=Math.max(120,Math.round(window.__xqLogicalW*q/100));
+  var wantH=Math.max(200,Math.round(window.__xqLogicalH*q/100));
   window.__xqRenderW=wantW;
-  /* v1.5.60 cc.view就绪后canvas后备归Cocos自己管:外部改cv.width会重置
-     GL画布并与cc.view viewport脱节,是resize后点击/显示异常嫌疑之一。
-     只在cc未就绪时预设后备。 */
   try{var cv=document.getElementById('GameCanvas');
     var ccOwns=!!(window.cc&&window.cc.view&&window.cc.view.getFrameSize);
     if(cv&&!ccOwns&&(Math.abs(cv.width-wantW)>2||Math.abs(cv.height-wantH)>2)){cv.width=wantW;cv.height=wantH;}
@@ -503,9 +530,9 @@ window.__xqApplyOpt=function(cfg,why){
     var q=Math.max(10,Math.min(100,Number(o.textureQ)||100));
     var cv=document.getElementById('GameCanvas');
     if(cv&&cv.clientWidth>0){
-      var __dpr=window.devicePixelRatio||1;
-      var wantW=Math.max(120,Math.round((window.innerWidth||cv.clientWidth)*__dpr*q/100));
-      var wantH=Math.max(200,Math.round((window.innerHeight||cv.clientHeight)*__dpr*q/100));
+      var __dpr=1; /* v1.5.62 逻辑视口 pixelRatio 恒1,后备=750x1334*q */
+      var wantW=Math.max(120,Math.round(window.__xqLogicalW*q/100));
+      var wantH=Math.max(200,Math.round(window.__xqLogicalH*q/100));
       /* v1.5.61 cc.view 就绪后 canvas 后备归 Cocos 自己管(与
          __xqSetRenderWidth 同规矩):此前这里无条件改 cv.width,
          opt 下发/重试定时器在缩放后触发就会重置 GL 画布、与
@@ -579,7 +606,7 @@ window.__xqApplyOpt=function(cfg,why){
   var viewInfo='';
   try{
     var v=window.cc&&window.cc.view,cv2=document.getElementById('GameCanvas');
-    viewInfo=' inner='+window.innerWidth+'x'+window.innerHeight+' winDpr='+(window.devicePixelRatio||1)+
+    viewInfo=' real='+window.__xqRealSize().w+'x'+window.__xqRealSize().h+' logical='+window.innerWidth+'x'+window.innerHeight+' winDpr='+(window.devicePixelRatio||1)+' shadow='+window.__xqShadowOk+
       ' canvas='+(cv2?cv2.width+'x'+cv2.height:'?')+' css='+(cv2?cv2.clientWidth+'x'+cv2.clientHeight:'?');
     if(v){
       var dr=v.getDesignResolutionSize&&v.getDesignResolutionSize();
@@ -630,7 +657,7 @@ setInterval(function(){
    Cocos/wx onWindowResize,让引擎自己适配;这里只打诊断日志对照
    inner/frame/visible/design/scale/canvas,真机可查哪一层没跟上。 */
 window.__xqStageInfo=function(){
-  var info='inner='+window.innerWidth+'x'+window.innerHeight+' dpr='+(window.devicePixelRatio||1);
+  var info='real='+window.__xqRealSize().w+'x'+window.__xqRealSize().h+' logical='+window.innerWidth+'x'+window.innerHeight+' dpr='+(window.devicePixelRatio||1)+' shadow='+window.__xqShadowOk;
   try{
     var cv=document.getElementById('GameCanvas');
     info+=' canvas='+(cv?cv.width+'x'+cv.height:'?')+' css='+(cv?cv.clientWidth+'x'+cv.clientHeight:'?');
@@ -651,6 +678,21 @@ window.__xqStageInfo=function(){
   return info;
 };
 window.__xqRefreshStage=function(why){
+  /* v1.5.62 不变量修复:frame 必须=逻辑750x1334(scale恒1)。
+     影子覆盖生效时引擎resize读到的也是750,不会偏;万一某层把
+     frame改成真实尺寸,这里在停稳后纠正回逻辑尺寸并打日志。 */
+  try{
+    var v=window.cc&&window.cc.view;
+    if(v&&v.getFrameSize&&v.setFrameSize){
+      var fs=v.getFrameSize();
+      if(fs&&(Math.abs(fs.width-window.__xqLogicalW)>1||
+              Math.abs(fs.height-window.__xqLogicalH)>1)){
+        log('stage repair frame '+Math.round(fs.width)+'x'+Math.round(fs.height)+
+            ' -> '+window.__xqLogicalW+'x'+window.__xqLogicalH+' why='+(why||''));
+        v.setFrameSize(window.__xqLogicalW,window.__xqLogicalH);
+      }
+    }
+  }catch(e){log('stage repair err '+e);}
   var msg='stage '+(why||'')+' '+window.__xqStageInfo();
   log(msg);
   return msg;
@@ -813,6 +855,7 @@ function xqTouchLog(kind,x,y,extra){
   },{capture:true,passive:true});
 })();
 function fireTouchCbs(type,x,y,src){
+  var __n=window.__xqNormXY(x,y);x=__n.x;y=__n.y; /* v1.5.62 真实CSS->design */
   var st=window.__xqTouchStats;
   if(type==='start'){st.synth++;
     if(st.synth===1||st.synth%100===0)
@@ -1056,7 +1099,7 @@ var wxTarget={
         NativeImage.prototype.__lookupSetter__('src').call(img,v);
       }});}catch(e){log('createImage patch fail '+e);}
     return img;},
-  getSystemInfoSync:function(){var W=window.innerWidth||442,H=window.innerHeight||786;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:window.devicePixelRatio||1, /* v1.5.58 报真实inner+真实DPR,不伪造 */
+  getSystemInfoSync:function(){var W=window.__xqLogicalW,H=window.__xqLogicalH;return{brand:'xiaoqi',model:'xiaoqi-desktop',pixelRatio:1, /* v1.5.62 报逻辑750x1334+PR1,与design一致 */
     screenWidth:W,screenHeight:H,windowWidth:W,windowHeight:H,
     statusBarHeight:0,language:'zh_CN',version:'8.0.40',system:'Android 12',platform:'android',fontSizeSetting:16,
     SDKVersion:'3.4.0',benchmarkLevel:50,safeArea:{left:0,top:0,right:W,bottom:H,width:W,height:H}};},
@@ -1073,7 +1116,7 @@ var wxTarget={
   offTouchStart:function(){},offTouchMove:function(){},offTouchEnd:function(){},offTouchCancel:function(){},
   onShow:function(cb){(window.__xqShowCbs=window.__xqShowCbs||[]).push(cb);log('wx.onShow registered');setTimeout(function(){try{cb&&cb({scene:1001,query:{},referrerInfo:{}});log('wx.onShow fired');}catch(e){log('onShow cb err '+e);}},500);},onHide:function(){},offShow:function(){},offHide:function(){},
   onError:function(cb){window.addEventListener('error',function(e){cb(e.message);});},
-  onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.innerWidth,windowHeight:window.innerHeight});});}, /* v1.5.58 真实尺寸 */
+  onWindowResize:function(cb){window.addEventListener('resize',function(){cb({windowWidth:window.__xqLogicalW,windowHeight:window.__xqLogicalH});});}, /* v1.5.62 逻辑尺寸恒定,真实尺寸只改CSS */
   setKeepScreenOn:function(o){o.success&&o.success({});o.complete&&o.complete({});},
   setPreferredFramesPerSecond:function(f){if(!window.__xqPrefFpsLogged){window.__xqPrefFpsLogged=1;log('wx.setPreferredFramesPerSecond game='+f+' userFps='+((window.__xqOpt||{}).fps));}window.__xqGamePrefFps=f;},
   vibrateShort:function(o){o&&o.success&&o.success({});},vibrateLong:function(o){o&&o.success&&o.success({});},
@@ -1284,7 +1327,7 @@ var wxTarget={
   exitMiniProgram:function(){},
   updateShareMenu:function(o){o&&o.success&&o.success({});},
   createSelectorQuery:function(){return{select:function(){return this;},boundingClientRect:function(){return this;},exec:function(cb){cb&&cb([null]);}};},
-  getMenuButtonBoundingClientRect:function(){var __bw=window.innerWidth||442;var __cw=Math.round(__bw*153/750),__ch=Math.round(__bw*54/750);return{top:0,left:__bw-__cw,right:__bw,bottom:__ch,width:__cw,height:__ch}; /* v1.5.58 胶囊按真实宽等比,442时约90x32 */},
+  getMenuButtonBoundingClientRect:function(){return{top:0,left:750-153,right:750,bottom:54,width:153,height:54}; /* v1.5.62 design坐标胶囊153x54 */},
   getRealtimeLogManager:function(){return{info:function(){},warn:function(){},error:function(){},setFilterMsg:function(){},addFilterMsg:function(){}};},
   getLogManager:function(){return{log:function(){},info:function(){},warn:function(){},debug:function(){}};}
 };
@@ -1318,6 +1361,12 @@ window.addEventListener('beforeunload',function(e){log('beforeunload');});
 try{
   var origDispatch=EventTarget.prototype.dispatchEvent;
   EventTarget.prototype.dispatchEvent=function(ev){
+    /* v1.5.62 适配层 window.dispatchEvent('resize') 传字符串:
+       旧包装把字符串当普通对象、type兜底成touchstart,缩放后
+       凭空多一个假touchstart污染触摸状态。字符串按真事件派发。 */
+    if(typeof ev==='string'){
+      return origDispatch.call(this,new Event(ev,{bubbles:true,cancelable:true}));
+    }
     if(ev&&!(ev instanceof Event)){
       var type=ev.type||'touchstart';
       var wrapped;
@@ -1326,8 +1375,20 @@ try{
       for(var k in ev){try{if(!(k in wrapped))wrapped[k]=ev[k];}catch(_){}}
       if(!wrapped.touches&&ev.touches)try{wrapped.touches=ev.touches;}catch(_){}
       if(!wrapped.changedTouches&&ev.changedTouches)try{wrapped.changedTouches=ev.changedTouches;}catch(_){}
-      log('dispatchEvent wrap '+type);
-      return origDispatch.call(this,wrapped);
+      if(!wrapped.targetTouches&&ev.targetTouches)try{wrapped.targetTouches=ev.targetTouches;}catch(_){}
+      /* 适配层 document.dispatchEvent(touchEvent) 且 target=canvas:
+         wx环境里canvas监听转发到document注册表,真DOM里document
+         派发到不了canvas监听。改派到canvas并冒泡,canvas/document/
+         window三层监听都收到且只收到一次。 */
+      var dest=this;
+      try{
+        var cv=document.getElementById('GameCanvas');
+        if(cv&&type.indexOf('touch')===0&&(this===document||ev.target===cv))dest=cv;
+      }catch(_){}
+      var __t=(ev.changedTouches&&ev.changedTouches[0])||(ev.touches&&ev.touches[0]);
+      log('dispatchEvent wrap '+type+(__t?' x='+Math.round(__t.clientX)+' y='+Math.round(__t.clientY):'')+
+          ' dest='+((dest&&(dest.id||dest.tagName))||'?'));
+      return origDispatch.call(dest,wrapped);
     }
     return origDispatch.call(this,ev);
   };
@@ -1352,11 +1413,11 @@ try{
 /* 诊断：RAF 帧循环是否在跑（不再覆盖 window.WebSocket，避免与游戏适配层互相递归） */
 /* RAF 诊断已移除：每 5 秒日志写盘+唤醒，纯占用 */
 window.__xqT0=Date.now();
-log('shim ready '+window.innerWidth+'x'+window.innerHeight);
+log('shim ready logical='+window.innerWidth+'x'+window.innerHeight+' real='+window.__xqRealSize().w+'x'+window.__xqRealSize().h);
 })();
 </script>
 <script>
-(function waitSize(n){if(window.innerWidth>0&&window.innerHeight>0||n>50){console.log('[xq] wxshim start game.js size='+window.innerWidth+'x'+window.innerHeight);window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded ms='+(Date.now()-(window.__xqT0||Date.now())));}).catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});}else setTimeout(function(){waitSize(n+1);},100);})(0);
+(function waitSize(n){if(window.innerWidth>0&&window.innerHeight>0||n>50){console.log('[xq] wxshim start game.js logical='+window.innerWidth+'x'+window.innerHeight);window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded ms='+(Date.now()-(window.__xqT0||Date.now())));}).catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});}else setTimeout(function(){waitSize(n+1);},100);})(0);
 if(false)window.__xqLoadScript('game.js').then(function(){console.log('[xq] wxshim game.js loaded ms='+(Date.now()-(window.__xqT0||Date.now())));})
 .catch(function(e){console.log('[xq] wxshim game.js load fail '+(e&&e.stack||e));});
 </script>
