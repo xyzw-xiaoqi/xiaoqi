@@ -755,6 +755,45 @@ window.__xqBoostSmallText=function(){
     /* v1.5.68 只放大顶部资源/战力:含亿/万/战力,其他数字恢复不放大 */
     return /[0-9]/.test(t)&&/(亿|万|战力)/.test(t)&&/^[0-9.,:：%+\-\/亿万千百十战力\s]+$/.test(t);
   }
+  /* v1.5.75 顶部药丸是纯数字(8512/10000,无亿/万),旧正则一直漏;
+     且亿/万不限位置会误放大伤害数字。改按顶部带位置判定:
+     纯整数在最顶药丸带、亿/万在药丸下方资源带、战力在顶部带,
+     其余(HP/伤害/倒计时/等级/聊天)一律原样并恢复。 */
+  function cleanText(t){return String(t||'').replace(/<[^>]*>/g,'').trim();}
+  function gPos(g){
+    try{if(g&&g.localToGlobal){var p=g.localToGlobal(0,0);
+      if(p&&typeof p.x==='number'&&typeof p.y==='number')return p;}}catch(_){}
+    return null;
+  }
+  function gRootSize(){
+    var w=750,h=1334;
+    try{var r=window.fgui&&fgui.GRoot&&fgui.GRoot.inst;
+      if(r&&r.width>200)w=r.width;if(r&&r.height>400)h=r.height;}catch(_){}
+    return{w:w,h:h};
+  }
+  function isTargetG(t,g){
+    t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
+    var p=gPos(g),sz=gRootSize();
+    var gw=(g&&typeof g.width==='number')?g.width:0;
+    var gh=(g&&typeof g.height==='number')?g.height:0;
+    if(/^战力/.test(t))return !p||p.y<sz.h*0.28;
+    if(!p)return false;
+    if(/^[0-9][0-9,]*$/.test(t))
+      return p.y<sz.h*0.13&&gw>=55&&(gh===0||gh<=56);
+    if(isNumText(t))
+      return p.y>=sz.h*0.09&&p.y<sz.h*0.26&&(gh===0||gh<=56);
+    return false;
+  }
+  function isTargetCC(t,node){
+    t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
+    var y=ccWorldY(node),vh=1334;
+    try{if(window.cc&&cc.view&&cc.view.getVisibleSize)vh=cc.view.getVisibleSize().height||vh;}catch(_){}
+    if(/^战力/.test(t))return y===null||y>vh*0.72;
+    if(y===null)return false; /* 位置不明不放大,防隐藏副本/伤害误伤 */
+    if(/^[0-9][0-9,]*$/.test(t))return y>vh*0.87;
+    if(isNumText(t))return y>vh*0.74&&y<vh*0.91;
+    return false;
+  }
   /* v1.5.69 数字诊断:顶部含亿/万却没被放大的候选文本记日志
      (文本/字号/类型/漏扫原因/纵坐标),只记录不改字号,便于下次
      拿 xq-game.log 定位是正则漏、字号超上限还是文本类型没覆盖。 */
@@ -776,6 +815,7 @@ window.__xqBoostSmallText=function(){
   }
   function ccWorldY(node){
     try{
+      if(node&&node.worldPosition&&typeof node.worldPosition.y==='number')return node.worldPosition.y;
       if(node&&node.getWorldPosition){var p=node.getWorldPosition();if(p&&typeof p.y==='number')return p.y;}
       if(node&&node.convertToWorldSpaceAR&&window.cc&&cc.v2){var q=node.convertToWorldSpaceAR(cc.v2(0,0));if(q&&typeof q.y==='number')return q.y;}
     }catch(_){}
@@ -802,23 +842,25 @@ window.__xqBoostSmallText=function(){
           c.fontSize=hpW;
           boosted++;sample('cc hp-restore '+t+' '+fs+'->'+hpW);}
         return;}
-      /* v1.5.70 非目标文本恢复原字号 */
-      if(c.__xqOrigFont!==undefined&&!isNumText(t)){
-        if(Math.abs(fs-c.__xqOrigFont)>0.5){c.fontSize=c.__xqOrigFont;
+      /* v1.5.75 非顶部目标恢复原字号+原overflow,其余原样 */
+      if(!isTargetCC(t,node)){
+        if(c.__xqOrigFont!==undefined&&Math.abs(fs-c.__xqOrigFont)>0.5){
+          c.fontSize=c.__xqOrigFont;
           boosted++;sample('cc restore '+t+' '+fs+'->'+c.__xqOrigFont);}
+        if(c.__xqOrigOverflow!==undefined&&c.overflow!==c.__xqOrigOverflow){
+          try{c.overflow=c.__xqOrigOverflow;}catch(_){}}
         return;}
-      if(c.__xqOrigFont!==undefined&&isNumText(t)){
-        var want0=Math.min(72,Math.round(c.__xqOrigFont*1.7));
-        if(Math.abs(fs-want0)>0.5){c.fontSize=want0;
-          if(typeof c.lineHeight==='number'&&c.lineHeight<want0)c.lineHeight=want0;
-          boosted++;sample('cc '+t+' '+c.__xqOrigFont+'->'+want0);}
-        return;}
-      if(!fs||fs>48||!isNumText(t)){ /* v1.5.68 顶部资源字号>26漏扫,上限48 */
+      if(!fs||fs>48){
         var y=ccWorldY(node),vh=1334;
         try{if(window.cc&&cc.view&&cc.view.getVisibleSize)vh=cc.view.getVisibleSize().height||vh;}catch(_){}
         if(y===null||y>vh*0.78)addDiag('cc',(c.constructor&&c.constructor.name)||'?',t,fs,missReason(t,fs),y);
         return;}
       if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
+      /* overflow=SHRINK时字号放大被自动缩小抵消,是旧版没效果
+         的原因之一;目标文本关shrink(NONE=0),非目标上面已恢复 */
+      if(c.__xqOrigOverflow===undefined&&typeof c.overflow==='number')
+        c.__xqOrigOverflow=c.overflow;
+      try{if(typeof c.overflow==='number'&&c.overflow!==0)c.overflow=0;}catch(_){}
       var want=Math.min(72,Math.round(c.__xqOrigFont*1.7));
       if(Math.abs(fs-want)>0.5){c.fontSize=want;
         if(typeof c.lineHeight==='number'&&c.lineHeight<want)c.lineHeight=want;
@@ -845,6 +887,9 @@ window.__xqBoostSmallText=function(){
     try{if(g.setPivot){g.setPivot(x,y);return;}}catch(_){}
     try{g.pivotX=x;g.pivotY=y;}catch(_){}
   }
+  function gDisplayNode(g){
+    try{return g.displayObject||g._displayObject||g.node||null;}catch(_){return null;}
+  }
   function gRestoreScale(g,t,why){
     if(!g.__xqScaleOrig)return false;
     var o=g.__xqScaleOrig,cur=gScale(g);
@@ -852,21 +897,47 @@ window.__xqBoostSmallText=function(){
     if(Math.abs(cur.x-o.x)>0.01||Math.abs(cur.y-o.y)>0.01){
       if(gSetScale(g,o.x,o.y)){boosted++;
         sample('fgui '+why+'-restore-scale '+t+' ->'+o.x.toFixed(2));}}
+    var dn=gDisplayNode(g);
+    if(dn&&o.dnx!==undefined){
+      try{if(dn.setScale)dn.setScale(o.dnx,o.dny,1);
+        else{dn.scaleX=o.dnx;dn.scaleY=o.dny;}}catch(_){}}
+    if(g.__xqOrigAutoSize!==undefined){
+      try{g.autoSize=g.__xqOrigAutoSize;}catch(_){}
+      delete g.__xqOrigAutoSize;}
     delete g.__xqScaleOrig;
     return true;
   }
   function gScaleBoost(g,t){
-    var cur=gScale(g);
+    var cur=gScale(g),dn=gDisplayNode(g);
     if(!g.__xqScaleOrig){
       g.__xqScaleOrig={x:cur.x,y:cur.y,
         px:(typeof g.pivotX==='number'?g.pivotX:0),
-        py:(typeof g.pivotY==='number'?g.pivotY:0)};
+        py:(typeof g.pivotY==='number'?g.pivotY:0),
+        dnx:(dn&&typeof dn.scaleX==='number')?dn.scaleX:undefined,
+        dny:(dn&&typeof dn.scaleY==='number')?dn.scaleY:undefined};
     }
+    /* autoSize=Shrink(3)会把放大抵消,目标文本先关;恢复时还原 */
+    if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
+      g.__xqOrigAutoSize=g.autoSize;
+    try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
+    try{if(g.wordWrap)g.wordWrap=false;}catch(_){}
     gSetPivot(g,0.5,0.5); /* 中心pivot原地放大,不漂移 */
     var o=g.__xqScaleOrig,wx=o.x*1.7,wy=o.y*1.7;
-    if(Math.abs(cur.x-wx)<=0.01&&Math.abs(cur.y-wy)<=0.01)return true;
-    if(gSetScale(g,wx,wy)){boosted++;sample('fgui scale '+t+' x1.7');return true;}
-    return false;
+    var ok=gSetScale(g,wx,wy);
+    /* v1.5.75 GObject scale在minified fgui里可能只存字段不落到
+       渲染节点,同步把displayObject cc节点scale设到同倍数;
+       它与GObject是同一渲染节点时同值不叠乘。 */
+    if(dn&&o.dnx!==undefined){
+      var dwx=o.dnx*1.7,dwy=o.dny*1.7;
+      try{if(dn.setScale)dn.setScale(dwx,dwy,1);
+        else{dn.scaleX=dwx;dn.scaleY=dwy;}
+        ok=ok||Math.abs((dn.scaleX||0)-dwx)<0.01;}catch(_){}}
+    if(ok&&Math.abs(cur.x-wx)>0.01){boosted++;
+      var p=gPos(g);
+      sample('fgui scale '+t+' x1.7 name='+(g.name||'?')+
+        ' xy='+(p?Math.round(p.x)+','+Math.round(p.y):'?')+
+        ' wh='+Math.round(g.width||0)+'x'+Math.round(g.height||0));}
+    return ok;
   }
   function cloneTextFormat(g){
     var cand=[];
@@ -906,7 +977,7 @@ window.__xqBoostSmallText=function(){
   }
   var seenG=[];
   function boostG(g,depth){
-    if(!g||depth>14||seenG.indexOf(g)>=0)return;
+    if(!g||depth>22||seenG.indexOf(g)>=0)return;
     seenG.push(g);
     try{
       var tf=g._textFormat||g.textFormat;
@@ -930,8 +1001,8 @@ window.__xqBoostSmallText=function(){
             sample('fgui hp-restore '+t+' '+hpOld+'->'+hpW2);}
         }
         gRestoreScale(g,t,'hp');
-      }else if(!isNumText(t)){
-        /* 非目标:恢复原字号与原scale,其他字不动 */
+      }else if(!isTargetG(t,g)){
+        /* 非顶部目标:恢复原字号与原scale,其他字不动 */
         if(hasTF&&g.__xqOrigFont!==undefined&&
            Math.abs(tf.size-g.__xqOrigFont)>0.5){
           tf.size=g.__xqOrigFont;
@@ -950,6 +1021,9 @@ window.__xqBoostSmallText=function(){
           gDiagMaybe(g,t,tf.size,'fs>48');
         }else{
           if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
+          if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
+            g.__xqOrigAutoSize=g.autoSize;
+          try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
           var want=Math.min(72,Math.round(g.__xqOrigFont*1.7));
           if(Math.abs(tf.size-want)>0.5){
             tf.size=want;
@@ -964,37 +1038,23 @@ window.__xqBoostSmallText=function(){
           sample('fgui fontSize '+t+' '+g.__xqOrigFont+'->'+wantF);}
         gRestoreScale(g,t,'fontSize');
       }else{
-        /* 无textFormat目标文本:先委托titleObject,再克隆
-           TextFormat,最后setScale 1.7中心pivot */
+        /* v1.5.75 无textFormat:旧版克隆TextFormat赋值是假成功
+           (渲染label不更新),删掉克隆路,直接scale放大对象+
+           displayObject;titleObject是真文本时委托它。 */
         var to=null;
         try{to=g.titleObject||g._titleObject;}catch(_){}
         var toText=to?(to._text||to.text||to.title||''):'';
-        if(to&&to!==g&&isNumText(toText)&&
+        if(to&&to!==g&&cleanText(toText)===cleanText(t)&&
            ((to._textFormat||to.textFormat)||
             (typeof to.fontSize==='number'&&to.fontSize>0))){
           boostG(to,depth+1);
-        }else{
-          var done=false;
-          var looksText=('textFormat' in g)||('_textFormat' in g)||
-            !!g.applyTextFormat||
-            /text/i.test((g.constructor&&g.constructor.name)||'');
-          if(looksText){
-            var ctf=cloneTextFormat(g);
-            if(ctf){
-              var base=ctf.__xqBaseSize;delete ctf.__xqBaseSize;
-              if(g.__xqOrigFont===undefined)g.__xqOrigFont=base;
-              ctf.size=Math.min(72,Math.round(g.__xqOrigFont*1.7));
-              if(gApplyTF(g,t,ctf)){boosted++;done=true;
-                sample('fgui tf-clone '+t+' '+base+'->'+ctf.size);}
-              else if(g.__xqOrigFont===base)delete g.__xqOrigFont;
-            }
-          }
-          if(!done&&!gScaleBoost(g,t))
-            gDiagMaybe(g,t,0,'noTextFormat-scaleFail');
+          if(!to.__xqScaleOrig&&!to.__xqOrigFont)gScaleBoost(g,t);
+        }else if(!gScaleBoost(g,t)){
+          gDiagMaybe(g,t,0,'noTextFormat-scaleFail');
         }
       }
     }catch(_){}
-    var ch=g._children||[];
+    var ch=g._children||g.children||[];
     for(var i=0;i<ch.length;i++)boostG(ch[i],depth+1);
   }
   try{xqOptSceneWalk(function(node){
@@ -1018,7 +1078,7 @@ window.__xqBoostSmallText=function(){
   }
   return boosted;
 };
-setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},1000);
+setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},700);
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
    拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */
