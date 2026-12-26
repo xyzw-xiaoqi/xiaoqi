@@ -23,20 +23,25 @@ function candidateRoots(env) {
   const raw = [];
   const add = (dir, maxDepth) => { if (dir) raw.push({ dir, maxDepth }); };
   if (docs) {
-    add(path.join(docs, 'WeChat Files'), 7);
-    add(path.join(docs, 'xwechat_files'), 7);
+    add(path.join(docs, 'WeChat Files'), 9);
+    add(path.join(docs, 'xwechat_files'), 9);
   }
   if (home) {
-    add(path.join(home, 'xwechat_files'), 7);
-    add(path.join(home, 'Documents', 'WeChat Files'), 7);
-    add(path.join(home, 'Documents', 'xwechat_files'), 7);
+    add(path.join(home, 'xwechat_files'), 9);
+    add(path.join(home, 'Documents', 'WeChat Files'), 9);
+    add(path.join(home, 'Documents', 'xwechat_files'), 9);
   }
-  if (appData) add(path.join(appData, 'Tencent'), 6);
-  if (localAppData) add(path.join(localAppData, 'Tencent'), 5);
+  if (appData) {
+    add(path.join(appData, 'Tencent', 'xwechat'), 9);
+    add(path.join(appData, 'Tencent', 'WeChat'), 9);
+    add(path.join(appData, 'Tencent'), 9);
+  }
+  if (localAppData) add(path.join(localAppData, 'Tencent'), 9);
   // 微信文件常被挪到 D/E 盘
-  for (const drive of ['D:', 'E:']) {
-    add(drive + '\\WeChat Files', 7);
-    add(drive + '\\xwechat_files', 7);
+  for (const drive of ['C:', 'D:', 'E:', 'F:']) {
+    add(drive + '\\WeChat Files', 9);
+    add(drive + '\\xwechat_files', 9);
+    add(drive + '\\xwechat', 9);
   }
   const seen = new Set(); const roots = [];
   for (const r of raw) {
@@ -85,7 +90,7 @@ async function scanWxapkg(roots, opts) {
       } else if (ent.isDirectory() && depth < maxDepth) {
         const name = ent.name.toLowerCase();
         if (SKIP_DIRS.has(name)) continue;
-        if (parentIsApplet && name !== APPID) continue; // 只看咸鱼之王
+        if (parentIsApplet && name !== APPID && !APPLET_DIRS.has(name)) continue; // applet/packages/<appid> 新版微信结构
         stack.push({ dir: full, depth: depth + 1, maxDepth });
       }
     }
@@ -165,7 +170,6 @@ function detectVersion(extractedDir, group) {
     [/GAME_VERSION["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)(?:-wx)?["']/g, 100],
     [/CODE_VERSION["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)["']/g, 95],
     [/["'](\d+\.\d+\.\d+)-wx["']/g, 90],
-    [/version["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)["']/g, 40],
   ];
   const walk = (dir, depth) => {
     if (depth > 3) return;
@@ -177,8 +181,7 @@ function detectVersion(extractedDir, group) {
       if (!/\.(js|json|txt|html)$/i.test(ent.name)) continue;
       try {
         const st = fs.statSync(full);
-        if (st.size > 8 * 1024 * 1024) continue;
-        const text = fs.readFileSync(full, 'utf8');
+        const text = fs.readFileSync(full, 'utf8'); // game.js 可达数十MB，旧8MB上限会漏掉真实版本
         for (const [re, score] of patterns) {
           re.lastIndex = 0;
           let m; let n = 0;

@@ -253,7 +253,7 @@ ipcMain.handle('update-game-package', async () => {
     }
     const when = new Date(r.newestMs).toLocaleString('zh-CN', { hour12: false });
     const message = '游戏包已更新：' + r.copied.length + ' 个包（微信缓存时间 ' + when + (r.detectedVersion ? '，识别版本 ' + r.detectedVersion : '，未识别到语义版本号，沿用旧版本号') + '），已重新解包。' +
-      (r.sameAsCurrent ? '注意：这组包和当前用的完全相同，说明微信缓存里就是这一版，顶部数字小多半不是版本问题。' : '') +
+      (r.sameAsCurrent ? '注意：这组包和当前用的完全相同。来源：' + (r.sourceDir || '未知') + '。若刚在微信进过游戏仍是旧时间，说明新版微信缓存不在已扫描目录，请截图此弹窗。' : '来源：' + (r.sourceDir || '未知') + '。') +
       (r.backupDir ? '旧包已备份到 ' + r.backupDir + '。' : '') + '重启小柒之王后生效。';
     xqLog('gamepkg done sameAsCurrent=' + r.sameAsCurrent);
     if (win && !win.isDestroyed()) {
