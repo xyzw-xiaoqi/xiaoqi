@@ -780,7 +780,7 @@ window.__xqBoostSmallText=function(){
      已接近原版只补1.35倍,资源/战力/关卡放大2.6倍填满框。 */
   function factorFor(t){
     t=cleanText(t);
-    return /^[0-9][0-9,]*$/.test(t)?1.35:2.6;
+    return /^[0-9][0-9,]*$/.test(t)?1.35:2.4; /* v1.5.77 */
   }
   function isTargetG(t,g){
     t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
@@ -920,36 +920,66 @@ window.__xqBoostSmallText=function(){
     delete g.__xqScaleOrig;
     return true;
   }
+  /* v1.5.77 1.5.76实测:右边资源数字消失、战力截断(94.87丢亿)。
+     根因:GObject scale与displayObject scale双写叠乘(2.6^2)把
+     资源字吹出药丸裁剪区;tf路字号放大但文本框宽不变被截断。
+     修法:无tf时找displayObject子树里真渲染的cc.Label改字号
+     并加宽contentSize(与战力tf路同理);找不到label才单路
+     GObject scale(不碰displayObject/pivot/autoSize,倍数封顶1.9)。 */
+  function gFindLabel(g,t){
+    var dn=gDisplayNode(g);if(!dn)return null;
+    var stack=[dn],seen=[];
+    while(stack.length){
+      var n=stack.pop();if(!n||seen.indexOf(n)>=0)continue;seen.push(n);
+      var comps=n._components||n.components||[];
+      for(var i=0;i<comps.length;i++){var c=comps[i];if(!c)continue;
+        var ct=c.string||c._string||c.text||'';
+        if(typeof c.fontSize==='number'&&c.fontSize>0&&cleanText(ct)===cleanText(t))
+          return{label:c,node:n};}
+      var ch=n._children||n.children||[];
+      for(var j=0;j<ch.length;j++)stack.push(ch[j]);
+      if(seen.length>60)break;
+    }
+    return null;
+  }
+  function gLabelBoost(g,t,factor){
+    var hit=gFindLabel(g,t);if(!hit)return false;
+    var c=hit.label,node=hit.node;
+    if(c.__xqOrigFont===undefined){
+      c.__xqOrigFont=c.fontSize>36?Math.round(c.fontSize/1.7):c.fontSize;
+      try{var cs=node.getContentSize?node.getContentSize():node._contentSize;
+        if(cs)c.__xqOrigCS={w:cs.width,h:cs.height};}catch(_){}
+      if(typeof c.overflow==='number')c.__xqOrigOverflow=c.overflow;
+    }
+    var want=Math.min(64,Math.round(c.__xqOrigFont*(factor||2.4)));
+    try{if(typeof c.overflow==='number'&&c.overflow!==0)c.overflow=0;}catch(_){}
+    /* 加宽文本框防截断(战力丢亿就是框宽不够),高度同步防裁剪 */
+    if(c.__xqOrigCS){
+      var nw=Math.ceil(c.__xqOrigCS.w*(factor||2.4)*1.08),
+          nh=Math.max(c.__xqOrigCS.h,Math.ceil(want*1.25));
+      try{if(node.setContentSize)node.setContentSize(nw,nh);}catch(_){}
+    }
+    if(Math.abs(c.fontSize-want)>0.5){c.fontSize=want;
+      if(typeof c.lineHeight==='number'&&c.lineHeight<want)c.lineHeight=want;
+      boosted++;var p=gPos(g);
+      sample('fgui label '+t+' '+c.__xqOrigFont+'->'+want+
+        ' xy='+(p?Math.round(p.x)+','+Math.round(p.y):'?'));}
+    return true;
+  }
   function gScaleBoost(g,t,factor){
-    var cur=gScale(g),dn=gDisplayNode(g);
+    if(gLabelBoost(g,t,factor))return true;
+    var cur=gScale(g);
     if(!g.__xqScaleOrig){
       g.__xqScaleOrig={x:cur.x,y:cur.y,
         px:(typeof g.pivotX==='number'?g.pivotX:0),
-        py:(typeof g.pivotY==='number'?g.pivotY:0),
-        dnx:(dn&&typeof dn.scaleX==='number')?dn.scaleX:undefined,
-        dny:(dn&&typeof dn.scaleY==='number')?dn.scaleY:undefined};
+        py:(typeof g.pivotY==='number'?g.pivotY:0)};
     }
-    /* autoSize=Shrink(3)会把放大抵消,目标文本先关;恢复时还原 */
-    if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
-      g.__xqOrigAutoSize=g.autoSize;
-    try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
-    try{if(g.wordWrap)g.wordWrap=false;}catch(_){}
-    gSetPivot(g,0.5,0.5); /* 中心pivot原地放大,不漂移 */
-    var o=g.__xqScaleOrig,fc=factor||2.6,wx=o.x*fc,wy=o.y*fc;
+    var o=g.__xqScaleOrig,fc=Math.min(factor||1.9,1.9),wx=o.x*fc,wy=o.y*fc;
     var ok=gSetScale(g,wx,wy);
-    /* v1.5.75 GObject scale在minified fgui里可能只存字段不落到
-       渲染节点,同步把displayObject cc节点scale设到同倍数;
-       它与GObject是同一渲染节点时同值不叠乘。 */
-    if(dn&&o.dnx!==undefined){
-      var dwx=o.dnx*fc,dwy=o.dny*fc;
-      try{if(dn.setScale)dn.setScale(dwx,dwy,1);
-        else{dn.scaleX=dwx;dn.scaleY=dwy;}
-        ok=ok||Math.abs((dn.scaleX||0)-dwx)<0.01;}catch(_){}}
     if(ok&&Math.abs(cur.x-wx)>0.01){boosted++;
       var p=gPos(g);
-      sample('fgui scale '+t+' x'+fc+' name='+(g.name||'?')+
-        ' xy='+(p?Math.round(p.x)+','+Math.round(p.y):'?')+
-        ' wh='+Math.round(g.width||0)+'x'+Math.round(g.height||0));}
+      sample('fgui scale1 '+t+' x'+fc+' name='+(g.name||'?')+
+        ' xy='+(p?Math.round(p.x)+','+Math.round(p.y):'?'));}
     return ok;
   }
   function cloneTextFormat(g){
@@ -1026,6 +1056,9 @@ window.__xqBoostSmallText=function(){
           g.fontSize=g.__xqOrigFont;boosted++;
           sample('fgui restore '+t+' ->'+g.__xqOrigFont);
         }
+        if(g.__xqOrigW!==undefined){
+          try{g.width=g.__xqOrigW;g.x=g.__xqOrigX;}catch(_){}
+          delete g.__xqOrigW;delete g.__xqOrigX;}
         gRestoreScale(g,t,'nontarget');
         gDiagMaybe(g,t,hasTF?tf.size:(hasFS?g.fontSize:0),
           hasTF?missReason(t,tf.size):(hasFS?missReason(t,g.fontSize):'noTextFormat'));
@@ -1039,6 +1072,13 @@ window.__xqBoostSmallText=function(){
           try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
           try{if(g.wordWrap)g.wordWrap=false;}catch(_){}
           var want=Math.min(120,Math.round(g.__xqOrigFont*factorFor(t)));
+          /* v1.5.77 加宽文本框防截断(战力94.87亿丢亿),居中扩宽 */
+          if(g.__xqOrigW===undefined&&typeof g.width==='number'&&g.width>0){
+            g.__xqOrigW=g.width;g.__xqOrigX=(typeof g.x==='number'?g.x:0);}
+          if(g.__xqOrigW){
+            var nw2=Math.ceil(g.__xqOrigW*factorFor(t)*1.08);
+            if(Math.abs(g.width-nw2)>1){
+              try{g.width=nw2;g.x=g.__xqOrigX-(nw2-g.__xqOrigW)/2;}catch(_){}}}
           if(Math.abs(tf.size-want)>0.5){
             tf.size=want;
             if(gApplyTF(g,t,tf)){boosted++;
