@@ -771,27 +771,38 @@ window.__xqBoostSmallText=function(){
       if(r&&r.width>200)w=r.width;if(r&&r.height>400)h=r.height;}catch(_){}
     return{w:w,h:h};
   }
+  /* v1.5.76 实测1.5.75顶部仍小:右边资源/战力字高只有原版约1/3
+     (原版4311亿填满框,咱们2168亿只占框高1/5),1.7倍不够;
+     且旧判定用GRoot高比例+宽>=55/高<=56过滤,文本框本身宽高
+     不等于字大小,把右边资源/战力漏扫。改用设计坐标绝对带+
+     横坐标区分(日志铁证:资源y=186/242、战力y=282,伤害在
+     中下屏y>450),不再看文本框宽高。倍数按截图量测:药丸
+     已接近原版只补1.35倍,资源/战力/关卡放大2.6倍填满框。 */
+  function factorFor(t){
+    t=cleanText(t);
+    return /^[0-9][0-9,]*$/.test(t)?1.35:2.6;
+  }
   function isTargetG(t,g){
     t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
-    var p=gPos(g),sz=gRootSize();
-    var gw=(g&&typeof g.width==='number')?g.width:0;
-    var gh=(g&&typeof g.height==='number')?g.height:0;
-    if(/^战力/.test(t))return !p||p.y<sz.h*0.28;
+    var p=gPos(g);
+    if(/^战力/.test(t))return !p||(p.y<430&&p.x>100&&p.x<620);
     if(!p)return false;
+    if(/^第[0-9]+关$/.test(t))return p.y<430&&p.x>120&&p.x<620;
     if(/^[0-9][0-9,]*$/.test(t))
-      return p.y<sz.h*0.13&&gw>=55&&(gh===0||gh<=56);
+      return p.y<190&&p.x>60&&p.x<560;
     if(isNumText(t))
-      return p.y>=sz.h*0.09&&p.y<sz.h*0.26&&(gh===0||gh<=56);
+      return p.y>=110&&p.y<430&&p.x>330;
     return false;
   }
   function isTargetCC(t,node){
     t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
     var y=ccWorldY(node),vh=1334;
     try{if(window.cc&&cc.view&&cc.view.getVisibleSize)vh=cc.view.getVisibleSize().height||vh;}catch(_){}
-    if(/^战力/.test(t))return y===null||y>vh*0.72;
+    if(/^战力/.test(t))return y===null||y>vh*0.62;
     if(y===null)return false; /* 位置不明不放大,防隐藏副本/伤害误伤 */
-    if(/^[0-9][0-9,]*$/.test(t))return y>vh*0.87;
-    if(isNumText(t))return y>vh*0.74&&y<vh*0.91;
+    if(/^第[0-9]+关$/.test(t))return y>vh*0.62;
+    if(/^[0-9][0-9,]*$/.test(t))return y>vh*0.84;
+    if(isNumText(t))return y>vh*0.64&&y<vh*0.92;
     return false;
   }
   /* v1.5.69 数字诊断:顶部含亿/万却没被放大的候选文本记日志
@@ -856,6 +867,8 @@ window.__xqBoostSmallText=function(){
         if(y===null||y>vh*0.78)addDiag('cc',(c.constructor&&c.constructor.name)||'?',t,fs,missReason(t,fs),y);
         return;}
       if(c.__xqOrigFont===undefined)c.__xqOrigFont=fs;
+      /* fgui路已把字号放大到2.6倍时cc路不许压回1.7倍打架 */
+      if(fs>=c.__xqOrigFont*2.2)return;
       /* overflow=SHRINK时字号放大被自动缩小抵消,是旧版没效果
          的原因之一;目标文本关shrink(NONE=0),非目标上面已恢复 */
       if(c.__xqOrigOverflow===undefined&&typeof c.overflow==='number')
@@ -907,7 +920,7 @@ window.__xqBoostSmallText=function(){
     delete g.__xqScaleOrig;
     return true;
   }
-  function gScaleBoost(g,t){
+  function gScaleBoost(g,t,factor){
     var cur=gScale(g),dn=gDisplayNode(g);
     if(!g.__xqScaleOrig){
       g.__xqScaleOrig={x:cur.x,y:cur.y,
@@ -922,19 +935,19 @@ window.__xqBoostSmallText=function(){
     try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
     try{if(g.wordWrap)g.wordWrap=false;}catch(_){}
     gSetPivot(g,0.5,0.5); /* 中心pivot原地放大,不漂移 */
-    var o=g.__xqScaleOrig,wx=o.x*1.7,wy=o.y*1.7;
+    var o=g.__xqScaleOrig,fc=factor||2.6,wx=o.x*fc,wy=o.y*fc;
     var ok=gSetScale(g,wx,wy);
     /* v1.5.75 GObject scale在minified fgui里可能只存字段不落到
        渲染节点,同步把displayObject cc节点scale设到同倍数;
        它与GObject是同一渲染节点时同值不叠乘。 */
     if(dn&&o.dnx!==undefined){
-      var dwx=o.dnx*1.7,dwy=o.dny*1.7;
+      var dwx=o.dnx*fc,dwy=o.dny*fc;
       try{if(dn.setScale)dn.setScale(dwx,dwy,1);
         else{dn.scaleX=dwx;dn.scaleY=dwy;}
         ok=ok||Math.abs((dn.scaleX||0)-dwx)<0.01;}catch(_){}}
     if(ok&&Math.abs(cur.x-wx)>0.01){boosted++;
       var p=gPos(g);
-      sample('fgui scale '+t+' x1.7 name='+(g.name||'?')+
+      sample('fgui scale '+t+' x'+fc+' name='+(g.name||'?')+
         ' xy='+(p?Math.round(p.x)+','+Math.round(p.y):'?')+
         ' wh='+Math.round(g.width||0)+'x'+Math.round(g.height||0));}
     return ok;
@@ -1020,20 +1033,24 @@ window.__xqBoostSmallText=function(){
         if(g.__xqOrigFont===undefined&&tf.size>48){
           gDiagMaybe(g,t,tf.size,'fs>48');
         }else{
-          if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size;
+          if(g.__xqOrigFont===undefined)g.__xqOrigFont=tf.size>36?Math.round(tf.size/1.7):tf.size;
           if(g.__xqOrigAutoSize===undefined&&typeof g.autoSize==='number')
             g.__xqOrigAutoSize=g.autoSize;
           try{if(typeof g.autoSize==='number'&&g.autoSize!==0)g.autoSize=0;}catch(_){}
-          var want=Math.min(72,Math.round(g.__xqOrigFont*1.7));
+          try{if(g.wordWrap)g.wordWrap=false;}catch(_){}
+          var want=Math.min(120,Math.round(g.__xqOrigFont*factorFor(t)));
           if(Math.abs(tf.size-want)>0.5){
             tf.size=want;
             if(gApplyTF(g,t,tf)){boosted++;
-              sample('fgui '+t+' '+g.__xqOrigFont+'->'+want);}}
+              var pp=gPos(g);
+              sample('fgui tf '+t+' '+g.__xqOrigFont+'->'+want+
+                ' xy='+(pp?Math.round(pp.x)+','+Math.round(pp.y):'?')+
+                ' wh='+Math.round(g.width||0)+'x'+Math.round(g.height||0));}}
         }
         gRestoreScale(g,t,'tf');
       }else if(hasFS&&g.fontSize<=48){
-        if(g.__xqOrigFont===undefined)g.__xqOrigFont=g.fontSize;
-        var wantF=Math.min(72,Math.round(g.__xqOrigFont*1.7));
+        if(g.__xqOrigFont===undefined)g.__xqOrigFont=g.fontSize>36?Math.round(g.fontSize/1.7):g.fontSize;
+        var wantF=Math.min(120,Math.round(g.__xqOrigFont*factorFor(t)));
         if(Math.abs(g.fontSize-wantF)>0.5){g.fontSize=wantF;boosted++;
           sample('fgui fontSize '+t+' '+g.__xqOrigFont+'->'+wantF);}
         gRestoreScale(g,t,'fontSize');
@@ -1048,8 +1065,8 @@ window.__xqBoostSmallText=function(){
            ((to._textFormat||to.textFormat)||
             (typeof to.fontSize==='number'&&to.fontSize>0))){
           boostG(to,depth+1);
-          if(!to.__xqScaleOrig&&!to.__xqOrigFont)gScaleBoost(g,t);
-        }else if(!gScaleBoost(g,t)){
+          if(!to.__xqScaleOrig&&!to.__xqOrigFont)gScaleBoost(g,t,factorFor(t));
+        }else if(!gScaleBoost(g,t,factorFor(t))){
           gDiagMaybe(g,t,0,'noTextFormat-scaleFail');
         }
       }
@@ -1078,7 +1095,7 @@ window.__xqBoostSmallText=function(){
   }
   return boosted;
 };
-setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},700);
+setInterval(function(){try{window.__xqBoostSmallText();}catch(_){}},250); /* v1.5.76 资源数值频繁刷新可能重置scale,补扫加密防闪回小字 */
 /* Cocos 微信适配层会 Object.defineProperty(window,'navigator'/'location'/...)，
    这些在 Chromium 是不可重定义的（LegacyUnforgeable），直接抛错导致黑屏。
    拦截 defineProperty(s)：对 window/document 上失败的定义跳过，用浏览器原生对象。 */
