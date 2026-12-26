@@ -722,7 +722,7 @@ window.__xqRefreshStage=function(why){window.__xqSyncLogical();
    >26不动,按钮命中与坐标换算完全不碰。cc.Label与FairyGUI
    GTextField两路都走,标记原字号防重复放大,新节点周期补扫。 */
 window.__xqBoostSmallText=function(){
-  return 0; /* v1.5.78 真实视口适配后停用放大补丁,干净验证顶部数字 */
+  /* v1.5.79 真实视口后总体好但顶部仍小:按新基数重校倍数,只顶部 */
   var boosted=0,samples=[],diag=[],diagSeen={};
   function sample(s){if(samples.length<8)samples.push(s);}
   function isHPText(t){
@@ -761,7 +761,7 @@ window.__xqBoostSmallText=function(){
      已接近原版只补1.35倍,资源/战力/关卡放大2.6倍填满框。 */
   function factorFor(t){
     t=cleanText(t);
-    return /^[0-9][0-9,]*$/.test(t)?1.35:2.4; /* v1.5.77 */
+    return /^[0-9][0-9,]*$/.test(t)?1.2:1.75; /* v1.5.79 真实视口基数:药丸小补,资源/战力填满框 */
   }
   function isTargetG(t,g){
     t=cleanText(t);if(!t||t.length>24||isHPText(t))return false;
