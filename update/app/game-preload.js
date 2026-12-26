@@ -4,7 +4,8 @@
   window.__xqHooked = true;
   try {
     // 官方格式是 <版本>-<渠道>（如 1.90.3-h5web / 2.3.9-wx），带 v 前缀服务端不认
-    var spoof = { GAME_VERSION: '2.58.1-wx', CODE_VERSION: '2.58.1' };
+    var XQ_GAME_VER = '__XQ_GAME_VERSION__'; if (!/^\d+\.\d+\.\d+$/.test(XQ_GAME_VER)) XQ_GAME_VER = '2.58.1';
+    var spoof = { GAME_VERSION: XQ_GAME_VER + '-wx', CODE_VERSION: XQ_GAME_VER };
     Object.keys(spoof).forEach(function (k) {
       Object.defineProperty(window, k, { configurable: true, enumerable: true,
         get: function () { return spoof[k]; }, set: function () {} });
@@ -84,7 +85,7 @@
       var bv = d.bundleVers;
       if (typeof bv === 'string') bv = JSON.parse(bv);
       if (bv && typeof bv === 'object') xqBundleVers = bv;
-      log('manifest:ok codeVersion=2.58.1 bundles=' + (xqBundleVers ? Object.keys(xqBundleVers).length : 0) +
+      log('manifest:ok codeVersion=' + XQ_GAME_VER + ' bundles=' + (xqBundleVers ? Object.keys(xqBundleVers).length : 0) +
         ' dataBundleVer=' + xqDataBundleVer + ' battleVersion=' + d.battleVersion);
       xqApplyToCc();
     }).catch(function (e) { log('manifest 拉取失败，退回本地 bundle: ' + (e && e.message || e)); });

@@ -100,6 +100,13 @@ ipcMain.handle('apply-settings', (_e, s) => applySettings(s));
 // 没有本地包时退回官方 h5web（旧代码 1.90.3 + 新版远程资源）。
 const { pathToFileURL } = require('url');
 function extractedDir() { return path.join(app.getPath('userData'), 'game-client'); }
+function currentGameVersion() {
+  for (const f of [path.join(__dirname, 'game-client', 'version.json'), path.join(extractedDir(), 'xq-version.json')]) {
+    try { const v = JSON.parse(fs.readFileSync(f, 'utf8')).version; if (/^\d+\.\d+\.\d+$/.test(v || '')) return v; } catch (_) {}
+  }
+  return '2.58.1';
+}
+function injectGameVersion(text) { return String(text).split('__XQ_GAME_VERSION__').join(currentGameVersion()); }
 function maybeExtractWxapkg() {
   try {
     const srcDir = path.join(__dirname, 'game-client');
@@ -197,7 +204,7 @@ function gameUrl() {
     const extDir = extractedDir();
     if (fs.existsSync(path.join(extDir, 'game.js'))) {
       const tpl = path.join(__dirname, 'wx-index.html');
-      if (fs.existsSync(tpl)) { fs.copyFileSync(tpl, path.join(extDir, 'game.html')); fs.copyFileSync(tpl, path.join(extDir, 'index.html')); }
+      if (fs.existsSync(tpl)) { const html = injectGameVersion(fs.readFileSync(tpl, 'utf8')); fs.writeFileSync(path.join(extDir, 'game.html'), html); fs.writeFileSync(path.join(extDir, 'index.html'), html); }
       const port = ensureLocalServer();
       if (port) return 'http://127.0.0.1:' + port + '/game.html?v=' + Date.now();
       return pathToFileURL(path.join(extDir, 'index.html')).href;
@@ -245,7 +252,7 @@ ipcMain.handle('update-game-package', async () => {
       return { ...r, message: '找到的包校验没通过' + (why ? '（' + why + '）' : '') + '。先在电脑微信里打开「咸鱼之王」小程序进游戏更新到最新，再回来点「更新游戏包」。' };
     }
     const when = new Date(r.newestMs).toLocaleString('zh-CN', { hour12: false });
-    const message = '游戏包已更新：' + r.copied.length + ' 个包（微信缓存时间 ' + when + '），已重新解包。' +
+    const message = '游戏包已更新：' + r.copied.length + ' 个包（微信缓存时间 ' + when + (r.detectedVersion ? '，识别版本 ' + r.detectedVersion : '，未识别到语义版本号，沿用旧版本号') + '），已重新解包。' +
       (r.sameAsCurrent ? '注意：这组包和当前用的完全相同，说明微信缓存里就是这一版，顶部数字小多半不是版本问题。' : '') +
       (r.backupDir ? '旧包已备份到 ' + r.backupDir + '。' : '') + '重启小柒之王后生效。';
     xqLog('gamepkg done sameAsCurrent=' + r.sameAsCurrent);
@@ -421,7 +428,7 @@ app.on('web-contents-created', (_e, contents) => {
   try {
     contents.debugger.attach('1.3');
     const scriptPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')].find(p => fs.existsSync(p));
-    const source = scriptPath ? fs.readFileSync(scriptPath, 'utf8') : '';
+    const source = scriptPath ? injectGameVersion(fs.readFileSync(scriptPath, 'utf8')) : '';
     contents.debugger.sendCommand('Page.enable').then(() =>
       contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source })
     ).catch(() => {});
@@ -500,8 +507,13 @@ ipcMain.handle('open-external', (_e, cfg) => {
   const _maxW = Math.max(240, Math.min(_area.width, Math.floor((_area.height-40)*9/16)));
   const w = Math.max(240, Math.min(_maxW, Math.round(Number(cfg.w) || 442)));
   const h = Math.round(w*16/9); /* v1.5.59 外部窗按工作区高度限幅锁9:16 */
-  const preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
+  let preloadPath = [path.join(__dirname, 'game-preload.js'), path.join(__dirname, 'game-preload.txt')]
     .find(p => fs.existsSync(p));
+  try { // 外部窗 preload 是文件加载，生成注入当前游戏版本号的副本
+    const injected = path.join(app.getPath('userData'), 'game-preload-injected.js');
+    fs.writeFileSync(injected, injectGameVersion(fs.readFileSync(preloadPath, 'utf8')));
+    preloadPath = injected;
+  } catch (_) {}
   const ext = new BrowserWindow({
     width: w, height: h, useContentSize: true, title: String(cfg.title || '小柒之王'), autoHideMenuBar: true,
     webPreferences: {

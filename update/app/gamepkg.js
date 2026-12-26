@@ -151,6 +151,53 @@ function markerName(pkgEntries) {
     .map(p => p.name.replace(/[^A-Za-z0-9_.-]/g, '_') + '-' + p.size).join('_');
 }
 
+
+// 从解包文件/来源路径识别小程序语义版本（x.y.z）。微信缓存目录常是
+// 纯数字构建号（如 373），不能当 GAME_VERSION；优先包内显式版本串。
+function detectVersion(extractedDir, group) {
+  const candidates = [];
+  const add = (v, score) => { if (/^\d+\.\d+\.\d+$/.test(v || '')) candidates.push({ v, score }); };
+  // 来源路径里若直接有 x.y.z 目录段
+  for (const f of (group && group.files) || []) {
+    for (const part of f.path.split(/[\\/]+/)) add(part.replace(/-wx$/i, ''), 50);
+  }
+  const patterns = [
+    [/GAME_VERSION["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)(?:-wx)?["']/g, 100],
+    [/CODE_VERSION["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)["']/g, 95],
+    [/["'](\d+\.\d+\.\d+)-wx["']/g, 90],
+    [/version["']?\s*[:=]\s*["'](\d+\.\d+\.\d+)["']/g, 40],
+  ];
+  const walk = (dir, depth) => {
+    if (depth > 3) return;
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) { walk(full, depth + 1); continue; }
+      if (!/\.(js|json|txt|html)$/i.test(ent.name)) continue;
+      try {
+        const st = fs.statSync(full);
+        if (st.size > 8 * 1024 * 1024) continue;
+        const text = fs.readFileSync(full, 'utf8');
+        for (const [re, score] of patterns) {
+          re.lastIndex = 0;
+          let m; let n = 0;
+          while ((m = re.exec(text)) && n++ < 20) add(m[1], score);
+        }
+      } catch (_) {}
+    }
+  };
+  walk(extractedDir, 0);
+  if (!candidates.length) return '';
+  const cmp = (a, b) => {
+    const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+    for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    return 0;
+  };
+  candidates.sort((a, b) => b.score - a.score || cmp(b.v, a.v));
+  return candidates[0].v;
+}
+
 function listDestPkgs(destDir) {
   try {
     return fs.readdirSync(destDir).filter(f => /\.wxapkg$/i.test(f)).sort()
@@ -193,6 +240,7 @@ function installGroup(group, opts) {
     backupDir = path.join(path.dirname(destDir), 'game-client-bak-' + stamp);
     fs.mkdirSync(backupDir, { recursive: true });
     for (const p of oldPkgs) fs.copyFileSync(path.join(destDir, p.name), path.join(backupDir, p.name));
+    try { fs.copyFileSync(path.join(destDir, 'version.json'), path.join(backupDir, 'version.json')); } catch (_) {}
     log('gamepkg backup old=' + oldPkgs.length + ' -> ' + backupDir);
   }
 
@@ -218,18 +266,24 @@ function installGroup(group, opts) {
     if (!fs.existsSync(path.join(extractedDir, 'game.js')))
       throw new Error('解包后没有 game.js');
     fs.writeFileSync(path.join(extractedDir, markerName(copied.slice().sort((a, b) => a.name.localeCompare(b.name)))), 'ok');
+    const detectedVersion = detectVersion(extractedDir, group);
+    const versionMeta = { version: detectedVersion || '', sourceDir: group.dir, newestMs: group.newestMs, updatedAt: new Date().toISOString(), pkgs: copied.map(c => ({ name: c.name, size: c.size })) };
+    try { fs.writeFileSync(path.join(destDir, 'version.json'), JSON.stringify(versionMeta, null, 2)); } catch (_) {}
+    try { fs.writeFileSync(path.join(extractedDir, 'xq-version.json'), JSON.stringify(versionMeta, null, 2)); } catch (_) {}
+    log('gamepkg detectedVersion=' + (detectedVersion || 'unknown'));
     log('gamepkg installed pkgs=' + copied.length + ' inner=' + listing.length +
       ' sameAsCurrent=' + sameAsCurrent + ' newest=' +
       new Date(group.newestMs).toISOString());
-    return { ok: true, copied, backupDir, sameAsCurrent, innerCount: listing.length, newestMs: group.newestMs, sourceDir: group.dir };
+    return { ok: true, copied, backupDir, sameAsCurrent, innerCount: listing.length, newestMs: group.newestMs, sourceDir: group.dir, detectedVersion };
   } catch (e) {
     log('gamepkg install failed: ' + (e.message || e) + '，尝试回滚旧包');
     try {
       for (const f of fs.readdirSync(destDir).filter(x => /\.wxapkg$/i.test(x)))
         fs.unlinkSync(path.join(destDir, f));
       if (backupDir) {
-        for (const name of fs.readdirSync(backupDir))
+        for (const name of fs.readdirSync(backupDir).filter(x => /\.wxapkg$/i.test(x)))
           fs.copyFileSync(path.join(backupDir, name), path.join(destDir, name));
+        try { fs.copyFileSync(path.join(backupDir, 'version.json'), path.join(destDir, 'version.json')); } catch (_) {}
         fs.rmSync(extractedDir, { recursive: true, force: true });
         fs.mkdirSync(extractedDir, { recursive: true });
         extractAll(destDir, extractedDir, appid, log);
@@ -266,5 +320,5 @@ async function updateGamePackage(opts) {
 
 module.exports = {
   APPID, candidateRoots, scanWxapkg, groupKey, groupFiles,
-  validateGroup, markerName, listDestPkgs, installGroup, updateGamePackage,
+  validateGroup, markerName, listDestPkgs, installGroup, updateGamePackage, detectVersion,
 };
