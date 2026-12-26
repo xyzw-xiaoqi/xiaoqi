@@ -71,22 +71,31 @@
     }
     return val();
   }
-  function xqFetchManifest() {
-    if (!window.fetch) return;
-    var body = xqBonEncodeMap({ version: XQ_MANIFEST_VERSION, platform: 'hortor' });
-    fetch('https://xxz-xyzw.hortorgames.com/login/manifest?_seq=1', {
-      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: body,
+  function xqManifestOnce(ver) {
+    var body = xqBonEncodeMap({ version: ver, platform: 'hortor' });
+    return fetch('https://xxz-xyzw.hortorgames.com/login/manifest?_seq=1', {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: body, cache: 'no-store',
     }).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
       var msg = xqBonDecode(new Uint8Array(ab));
-      var d = (msg && msg.body instanceof Uint8Array) ? xqBonDecode(msg.body)
+      return (msg && msg.body instanceof Uint8Array) ? xqBonDecode(msg.body)
         : (msg && msg.body && typeof msg.body === 'object' ? msg.body : msg);
+    });
+  }
+  function xqFetchManifest() {
+    if (!window.fetch) return;
+    /* v1.5.74 当前版本manifest决定dataBundleVer/config(新活动)，旧构建manifest只补bundleVers */
+    Promise.allSettled([xqManifestOnce(XQ_GAME_VER + '-wx'), xqManifestOnce(XQ_MANIFEST_VERSION)])
+    .then(function (rs) {
+      var cur = rs[0].status === 'fulfilled' ? rs[0].value : null;
+      var old = rs[1].status === 'fulfilled' ? rs[1].value : null;
+      var d = cur || old;
       if (!d) throw new Error('manifest 空');
       xqDataBundleVer = d.dataBundleVer || null;
-      var bv = d.bundleVers;
+      var bv = old && old.bundleVers;
       if (typeof bv === 'string') bv = JSON.parse(bv);
       if (bv && typeof bv === 'object') xqBundleVers = bv;
       log('manifest:ok codeVersion=' + XQ_GAME_VER + ' bundles=' + (xqBundleVers ? Object.keys(xqBundleVers).length : 0) +
-        ' dataBundleVer=' + xqDataBundleVer + ' battleVersion=' + d.battleVersion);
+        ' dataBundleVer=' + xqDataBundleVer + ' battleVersion=' + d.battleVersion + ' curManifest=' + !!cur);
       xqApplyToCc();
     }).catch(function (e) { log('manifest 拉取失败，退回本地 bundle: ' + (e && e.message || e)); });
   }

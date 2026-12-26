@@ -6,6 +6,20 @@
 #GameCanvas{display:block;position:absolute;left:0;top:0;width:100%!important;height:100%!important;touch-action:none}</style></head>
 <body><canvas id="GameCanvas" width="442" height="786"></canvas>
 <script>
+/* v1.5.74 版本注入必须在game.js之前同步完成，不依赖preload/CDP时序 */
+(function(){var v='__XQ_GAME_VERSION__';if(/^\d+\.\d+\.\d+$/.test(v)){
+  var spoof={GAME_VERSION:v+'-wx',CODE_VERSION:v};
+  Object.keys(spoof).forEach(function(k){try{Object.defineProperty(window,k,{configurable:true,enumerable:true,get:function(){return spoof[k];},set:function(){}});}catch(_){window[k]=spoof[k];}});
+  try{var seen=localStorage.getItem('xq_game_version_seen');
+    if(seen!==v){var drop=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+      if(k&&k.indexOf('wx_')===0&&/version|bundle|manifest|config|activity/i.test(k))drop.push(k);}
+      drop.forEach(function(k){localStorage.removeItem(k);});
+      localStorage.setItem('xq_game_version_seen',v);
+      console.log('[xq] gameVersion '+(seen||'none')+' -> '+v+' cleared stale wx keys='+drop.length);}
+  }catch(_){}
+}})();
+</script>
+<script>
 (function(){
 'use strict';
 function log(m){try{console.log('[xq] wxshim '+m);}catch(_){}}
@@ -1657,7 +1671,7 @@ window.wx=new Proxy(wxTarget,{
 /* 游戏脚本在严格模式下给 window.navigator 等只读属性赋值会抛错黑屏；
    去掉 'use strict' 后赋值静默失败，用浏览器原生对象继续跑。 */
 window.__xqLoadScript=function(src){
-  return fetch(src).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+' '+src);return r.text();})
+  return fetch(src+(src.indexOf('?')>=0?'&':'?')+'xqver=__XQ_GAME_VERSION__',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+' '+src);return r.text();})
   .then(function(code){
     code=code.replace(/(['"])use strict\1;?/g,'');
     (0,eval)(code+'\n//# sourceURL='+src);

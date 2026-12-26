@@ -1,5 +1,5 @@
 // 小柒之王桌面版主进程：窗口/托盘/防休眠/自启/定时 + 微信扫码与手机登录本地转发
-const { app, BrowserWindow, Tray, Menu, ipcMain, powerSaveBlocker, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, powerSaveBlocker, nativeImage, screen, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -139,6 +139,16 @@ function ensureLocalServer() {
   const root = extractedDir();
   const cacheDir = path.join(app.getPath('userData'), 'res-cache');
   try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (_) {}
+  try { // v1.5.74 游戏版本变化时清远程资源缓存，防旧活动/config bundle残留
+    const marker = path.join(cacheDir, '.xq-game-version');
+    const cur = currentGameVersion();
+    let seen = ''; try { seen = fs.readFileSync(marker, 'utf8').trim(); } catch (_) {}
+    if (seen !== cur) {
+      for (const f of fs.readdirSync(cacheDir)) { try { fs.rmSync(path.join(cacheDir, f), { recursive: true, force: true }); } catch (_) {} }
+      fs.writeFileSync(marker, cur);
+      xqLog('res-cache cleared gameVersion ' + (seen || 'none') + ' -> ' + cur);
+    }
+  } catch (_) {}
   const mime = {'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.mp3':'audio/mpeg','.wasm':'application/wasm','.bin':'application/octet-stream','.txt':'text/plain'};
   // 远程资源磁盘缓存：CDN bundle/图片文件名带版本哈希，内容不变，
   // 第二次进游戏直接读本地盘，不再重下几百个文件。只缓存资源域 GET，
@@ -189,7 +199,7 @@ function ensureLocalServer() {
       let fp = path.join(root, decodeURIComponent(u.pathname));
       if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(root, 'index.html');
       const isHtml = path.extname(fp) === '.html';
-      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': isHtml ? 'no-store' : 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': mime[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-store' /* v1.5.74 代码包更新后禁止HTTP缓存旧game.js */ });
       fs.createReadStream(fp).pipe(res);
     } catch (e) { xqLog('proxy error ' + (e.message || e)); try { res.writeHead(502); res.end(String(e.message || e)); } catch (_) {} }
   });
@@ -405,6 +415,7 @@ app.on('web-contents-created', (_e, contents) => {
   try {
     const ses = contents.session;
     if (!corsSessions.has(ses)) {
+      try { ses.clearCache().then(() => xqLog('http cache cleared gameVersion=' + currentGameVersion())).catch(() => {}); } catch (_) {} /* v1.5.74 清旧game.js HTTP缓存，不动登录storage */
       corsSessions.add(ses);
       ses.webRequest.onHeadersReceived((details, cb) => {
         const h = Object.assign({}, details.responseHeaders);
@@ -583,7 +594,8 @@ ipcMain.handle('open-external', (_e, cfg) => {
     xqLog('external closed key=' + key);
     if (win && !win.isDestroyed()) win.webContents.send('external-closed', key);
   });
-  ext.loadURL(url);
+  try { ext.webContents.session.clearCache().catch(() => {}).finally(() => { if (!ext.isDestroyed()) ext.loadURL(url); }); }
+  catch (_) { ext.loadURL(url); }
   xqLog('external open key=' + key + ' size=' + w + 'x' + h);
   return { ok: true };
 });
