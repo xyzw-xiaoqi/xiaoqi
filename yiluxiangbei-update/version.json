@@ -1,5 +1,5 @@
 {
- "version": "2.1.29",
+ "version": "2.1.30",
  "files": [
   {
    "path": "1733492491706148.png",
@@ -1596,8 +1596,8 @@
    "path": "builtin.cjs",
    "url": "shell/builtin.cjs.b64",
    "encoding": "base64",
-   "sha256": "eedc446e4aed7c96659db4b6eb0b12508e3d4e227a6bd46046652cfbb59766f2",
-   "size": 27491
+   "sha256": "d10a5118bd6a4e9cddd234a0561517e7b232720e24c0ab710687409615989fa0",
+   "size": 32928
   },
   {
    "path": "preload.cjs",
